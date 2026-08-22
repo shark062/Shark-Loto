@@ -3,7 +3,7 @@ services:
   - type: web
     name: loto-shark-frontend
     runtime: static
-    buildCommand: cd artifacts/loto-shark && npm install --legacy-peer-deps && npm run build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/loto-shark run build
     staticPublishPath: artifacts/loto-shark/dist/public
     pullRequestPreviewsEnabled: false
     envVars:
@@ -22,10 +22,21 @@ services:
   - type: web
     name: loto-shark-api
     runtime: node
-    buildCommand: cd artifacts/api-server && npm install --legacy-peer-deps && npm run build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
     startCommand: node artifacts/api-server/dist/index.mjs
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 8080
+      - key: NEON_DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

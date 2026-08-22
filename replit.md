@@ -124,6 +124,13 @@ Motor de geração de jogos em `artifacts/api-server/src/core/sharkEngine.ts`:
 - **Start application** — porta 5000, webview. Comando: `PORT=5000 pnpm --filter @workspace/loto-shark run dev`
 - O Vite proxy redireciona `/api` → `http://localhost:8080` automaticamente.
 
+## Deploy no Render
+
+- O blueprint está em `render.yaml` e mantém frontend estático e API como serviços separados.
+- Os builds usam `pnpm install --frozen-lockfile` na raiz do workspace; não usar `npm install` nas subpastas.
+- No serviço da API, configure os valores reais de `NEON_DATABASE_URL` e `SESSION_SECRET`; as chaves opcionais de IA podem ser adicionadas para habilitar o ensemble.
+- O healthcheck da API é `GET /api/health`.
+
 ## Correções Realizadas
 
 - **Workflows configurados**: App agora inicia automaticamente com API na porta 8080 e frontend na 5000.
