@@ -262,7 +262,15 @@ function adaptSuperfacil(raw: Record<string, unknown>): Record<string, unknown> 
 
 function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<string, unknown> | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const el = raw[0] as Record<string, unknown>;
+  // O Heroku nem sempre devolve o histórico ordenado: o elemento [0] já foi
+  // visto desatualizado (concurso anterior ao mais recente). Ordena por
+  // concurso desc e usa o maior — nunca assume que [0] é o mais recente.
+  const sorted = [...raw].sort((a, b) => {
+    const ca = Number((a as Record<string, unknown>).concurso ?? 0);
+    const cb = Number((b as Record<string, unknown>).concurso ?? 0);
+    return cb - ca;
+  });
+  const el = sorted[0] as Record<string, unknown>;
   const concurso = Number(el.concurso);
   const dezenas = el.dezenas as string[] | undefined;
   const data = typeof el.data === 'string' ? el.data : '';
@@ -369,15 +377,34 @@ export async function fetchLatestDraw(
 }
 
 async function fetchDraw(lotteryId: string, contestNumber: number): Promise<number[] | null> {
+  const rule = LOTTERIES.find(l => l.id === lotteryId);
   for (const fb of CAIXA_FALLBACKS) {
+    // superfacil só serve o último concurso (/{id}/ultimo/) — não há rota
+    // por concurso (/{id}/{concurso} dá 301 → {"erro": "rota não encontrada"}).
+    // Pular aqui evita a requisição inútil; o último concurso já vem de
+    // fetchLatestDraw. Verificado ao vivo em 2026-12-08.
+    if (fb.format === 'superfacil') continue;
     try {
       const resp = await fetch(`${fb.baseUrl}/${lotteryId}/${contestNumber}`, {
         headers: CAIXA_HEADERS,
         signal: AbortSignal.timeout(fb.timeout),
       });
       if (!resp.ok) continue;
-      const data = (await resp.json()) as { dezenas?: string[]; listaDezenas?: string[] };
-      const nums = data.dezenas?.map(Number) || data.listaDezenas?.map(Number) || [];
+      const data = await resp.json() as unknown;
+      // Heroku devolve array no /{id} e objeto no /{id}/{concurso} — adapta
+      // nos dois casos (o array é ordenado por concurso desc em adaptArrayDraw).
+      let adapted: Record<string, unknown> | null = null;
+      if (Array.isArray(data)) {
+        adapted = adaptArrayDraw(data, rule);
+      } else if (data && typeof data === 'object') {
+        adapted = data as Record<string, unknown>;
+      }
+      if (!adapted) continue;
+      // Guarda: o mirror pode devolver outro concurso — só aceita o pedido.
+      const got = Number(adapted.numero ?? adapted.contestNumber ?? 0);
+      if (got !== 0 && got !== contestNumber) continue;
+      const nums = (adapted.dezenas as string[] | undefined)?.map(Number)
+        || (adapted.listaDezenas as string[] | undefined)?.map(Number) || [];
       if (nums.length > 0) return nums;
     } catch { /* tenta próximo */ }
   }
