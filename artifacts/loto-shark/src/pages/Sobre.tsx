@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-const PIX_PAYLOAD = "00020101021126580014br.gov.bcb.pix01365d237461-0a79-4ff3-9c8d-40afadf909b15204000053039865802BR5910ALEX SOUSA6007GOIANIA62070503***6304C7B4";
+const PIX_PAYLOAD = "00020126460014BR.GOV.BCB.PIX0124alex_sousa_062@proton.me5204000053039865802BR5901N6001C62130509lotoshark63042C64";
 const NOME_BENEFICIARIO = "Alex Sousa";
 
 const FEATURES = [
@@ -45,7 +45,7 @@ export default function Sobre() {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
   // (2.13) QR gerado LOCALMENTE com a lib `qrcode` — antes era
-  // api.qrserver.com (serviço externo). Mesmo payload PIX (CRC16 C7B4).
+  // api.qrserver.com (serviço externo). Mesmo payload PIX (CRC16 2C64).
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
