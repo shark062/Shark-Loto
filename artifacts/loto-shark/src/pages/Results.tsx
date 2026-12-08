@@ -745,7 +745,7 @@ export default function Results() {
               <Tv2 className="h-4 w-4 shrink-0" />
               <span>
                 Nenhum sorteio ao vivo agora. O card de transmissão aparece automaticamente quando houver sorteio em andamento.
-                {liveStatus.nextDrawAt ? ` Próximo sorteio: ${new Date(liveStatus.nextDrawAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}
+                {liveStatus.nextDrawAt ? ` Próximo sorteio: ${new Date(liveStatus.nextDrawAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}
               </span>
             </CardContent>
           </Card>
