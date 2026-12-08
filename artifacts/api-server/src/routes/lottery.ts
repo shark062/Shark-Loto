@@ -17,9 +17,14 @@ function normalizeDrawData(data: LatestDraw | null, lotteryId: string) {
     lotteryId,
     contestNumber: data.numero || data.contestNumber || 1,
     drawnNumbers: numbers,
-    drawDate: data.dataApuracao || data.data || data.drawDate || new Date().toISOString(),
+    // Sem data na fonte, devolve null — nunca fabrica "hoje" como data do
+    // sorteio. O frontend já tolera null (latest-all usa `?? null` e
+    // Results.tsx renderiza `drawDate ?? ''`).
+    drawDate: data.dataApuracao || data.data || data.drawDate || null,
     prizeAmount: formatBRL(data.valorArrecadado ?? data.premio ?? data.prizeAmount),
-    nextContestNumber: (data.numero || 1) + 1,
+    // Prefere o próximo concurso informado pela fonte; só calcula numero+1
+    // quando ela não informa.
+    nextContestNumber: data.numeroConcursoProximo ?? ((data.numero || 0) + 1),
     estimatedPrize: formatBRL(data.valorEstimadoProximoConcurso),
     accumulated: data.acumulado ?? false,
   };
@@ -310,7 +315,10 @@ router.get("/:id/next-draw", async (req, res) => {
     const seconds = Math.floor((diff % (1000 * 60)) / 1000);
     const isLive  = getIsLive(lottery.drawDays, lottery.drawTime);
     res.json({
-      contestNumber: 1,
+      // Sem dados da Caixa não há como saber o próximo concurso — null em
+      // vez de inventar 1. O frontend mostra "---" (LotteryCard usa
+      // `nextDraw?.contestNumber || "---"`).
+      contestNumber: null,
       drawDate: nextDrawDate.toISOString(),
       drawTime: lottery.drawTime,
       timeRemaining: { days, hours, minutes, seconds },
