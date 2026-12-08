@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   LOTTERIES,
+  getLotteryRules,
   fetchHistoricalDraws,
   computeFrequencies,
 } from "../lib/lotteryData";
@@ -10,17 +11,10 @@ import { logger } from "../lib/logger";
 
 const router = Router();
 
-// ── Regras por modalidade (espelha LOTTERIES, adiciona range) ─────────────────
-const LOTTERY_RULES: Record<string, { min: number; max: number; count: number; totalNumbers: number; startNumber: number }> = {
-  megasena:   { min: 1,  max: 60,  count: 6,  totalNumbers: 60,  startNumber: 1 },
-  quina:      { min: 1,  max: 80,  count: 5,  totalNumbers: 80,  startNumber: 1 },
-  lotofacil:  { min: 1,  max: 25,  count: 15, totalNumbers: 25,  startNumber: 1 },
-  lotomania:  { min: 0,  max: 99,  count: 50, totalNumbers: 100, startNumber: 0 },
-  duplasena:  { min: 1,  max: 50,  count: 6,  totalNumbers: 50,  startNumber: 1 },
-  timemania:  { min: 1,  max: 80,  count: 10, totalNumbers: 80,  startNumber: 1 },
-  diadesorte: { min: 1,  max: 31,  count: 7,  totalNumbers: 31,  startNumber: 1 },
-  supersete:  { min: 0,  max: 9,   count: 7,  totalNumbers: 10,  startNumber: 0 },
-};
+// ── Regras por modalidade (6.3) ──────────────────────────────────────────────
+// Fonte única: derivadas de LOTTERIES (lotteryData.ts). Antes este mapa era
+// uma cópia manual que podia divergir das regras reais.
+const LOTTERY_RULES = getLotteryRules();
 
 // ── Tool definitions para o Claude ───────────────────────────────────────────
 const mcpTools: Anthropic.Tool[] = [

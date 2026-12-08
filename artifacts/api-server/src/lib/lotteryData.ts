@@ -44,29 +44,99 @@ export interface NumberFrequency {
 }
 
 // Dados estáticos usados como último recurso quando TODAS as APIs falham
-// (ex: Render bloqueando outbound para servicebus2.caixa.gov.br)
-// Valores aproximados — o app mostra algo em vez de ficar em branco.
-const STATIC_DRAW_FALLBACKS: Record<string, any> = {
+// (ex: Render bloqueando outbound para servicebus2.caixa.gov.br).
+// ATENÇÃO (4.2): são dados de junho/2026 e NUNCA devem ser apresentados como
+// resultado atual — fetchLatestDraw os devolve marcados com
+// `stale: true, source: "static-fallback"` e o frontend deve avisar o usuário.
+export interface StaticDrawFallback {
+  numero: number;
+  dezenas: string[];
+  dataApuracao: string;
+  valorEstimadoProximoConcurso: number;
+  numeroConcursoProximo: number;
+  dataProximoConcurso: string;
+}
+
+const STATIC_DRAW_FALLBACKS: Record<string, StaticDrawFallback> = {
   megasena:   { numero: 3025, dezenas: ['04','16','28','36','48','60'], dataApuracao: '2026-06-28', valorEstimadoProximoConcurso: 23000000, numeroConcursoProximo: 3026, dataProximoConcurso: '01/07/2026' },
   lotofacil:  { numero: 3722, dezenas: ['01','03','05','07','09','11','13','15','17','19','21','23','24','25','04'], dataApuracao: '2026-06-28', valorEstimadoProximoConcurso: 1500000,  numeroConcursoProximo: 3723, dataProximoConcurso: '29/06/2026' },
   quina:      { numero: 7052, dezenas: ['03','15','27','44','68'], dataApuracao: '2026-06-28', valorEstimadoProximoConcurso: 500000,    numeroConcursoProximo: 7053, dataProximoConcurso: '29/06/2026' },
-  lotomania:  { numero: 2943, dezenas: ['00','06','12','18','24','30','36','42','48','54','60','66','72','78','84','90','96','09','17','25','31','37','43','49','55','61','67','73','79','85','91','97','02','08','14','20','26','32','38','44','50','56','62','68','74','80','86','92','98','03','10'], dataApuracao: '2026-06-27', valorEstimadoProximoConcurso: 500000, numeroConcursoProximo: 2944, dataProximoConcurso: '30/06/2026' },
+  // Lotomania (4.1): 20 dezenas REAIS do concurso 2943, sorteado em 29/06/2026
+  // (conferido em oficinadanet, lotonacional e lotto.dev.br):
+  // 03-09-10-11-13-14-18-23-29-32-51-64-65-70-78-84-85-87-95-96.
+  // O valor anterior (50 dezenas em progressão aritmética) era inválido.
+  lotomania:  { numero: 2943, dezenas: ['03','09','10','11','13','14','18','23','29','32','51','64','65','70','78','84','85','87','95','96'], dataApuracao: '2026-06-29', valorEstimadoProximoConcurso: 1100000, numeroConcursoProximo: 2944, dataProximoConcurso: '01/07/2026' },
   duplasena:  { numero: 2976, dezenas: ['05','12','24','38','42','50'], dataApuracao: '2026-06-28', valorEstimadoProximoConcurso: 5800000,  numeroConcursoProximo: 2977, dataProximoConcurso: '01/07/2026' },
   timemania:  { numero: 2410, dezenas: ['01','07','14','21','28','35','42','49','56','63'], dataApuracao: '2026-06-28', valorEstimadoProximoConcurso: 2700000,  numeroConcursoProximo: 2411, dataProximoConcurso: '01/07/2026' },
   diadesorte: { numero: 1232, dezenas: ['04','08','12','16','20','24','28'], dataApuracao: '2026-06-26', valorEstimadoProximoConcurso: 100000,    numeroConcursoProximo: 1233, dataProximoConcurso: '01/07/2026' },
   supersete:  { numero:  866, dezenas: ['0','1','2','3','4','5','6'],       dataApuracao: '2026-06-26', valorEstimadoProximoConcurso: 2400000,  numeroConcursoProximo:  867, dataProximoConcurso: '01/07/2026' },
 };
 
+// ── Regras por modalidade derivadas de LOTTERIES (6.3) ───────────────────────
+// Fonte única de verdade: o MCP gateway (e qualquer outro consumidor) deve
+// usar getLotteryRule(s) em vez de manter uma cópia das regras.
+export interface LotteryRule {
+  min: number;
+  max: number;
+  count: number;
+  totalNumbers: number;
+  startNumber: number;
+}
+
+export function getLotteryRule(lotteryId: string): LotteryRule | undefined {
+  const l = LOTTERIES.find(x => x.id === lotteryId);
+  if (!l) return undefined;
+  return {
+    min: l.startNumber,
+    max: l.startNumber + l.totalNumbers - 1,
+    count: l.minNumbers,
+    totalNumbers: l.totalNumbers,
+    startNumber: l.startNumber,
+  };
+}
+
+export function getLotteryRules(): Record<string, LotteryRule> {
+  const rules: Record<string, LotteryRule> = {};
+  for (const l of LOTTERIES) {
+    const rule = getLotteryRule(l.id);
+    if (rule) rules[l.id] = rule;
+  }
+  return rules;
+}
+
+// ── Tipo do último sorteio (dados brutos da Caixa + marcação de origem) ──────
+// `stale`/`source` (4.2): todo dado devolvido por fetchLatestDraw carrega de
+// onde veio — "caixa-principal" | mirror | "cache-expirado" | "static-fallback".
+// O frontend usa `stale: true` para avisar que o resultado pode estar
+// desatualizado; `fallbackDate` é a data do sorteio estático (junho/2026).
+export interface LatestDraw {
+  numero?: number;
+  contestNumber?: number;
+  dezenas?: string[];
+  listaDezenas?: string[];
+  dezenasOrdemSorteio?: string[];
+  dataApuracao?: string;
+  valorEstimadoProximoConcurso?: number;
+  numeroConcursoProximo?: number;
+  dataProximoConcurso?: string;
+  valorArrecadado?: string | number;
+  acumulado?: boolean;
+  stale: boolean;
+  source: string;
+  fallbackDate?: string;
+  [key: string]: unknown;
+}
+
 type DrawCache = { draws: number[][]; latestContest: number; fetchedAt: number; cachedCount: number };
 const cache: Record<string, DrawCache> = {};
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutos
 
 // Cache separado para fetchLatestDraw (dado bruto da Caixa) — TTL 2 minutos
-type LatestCache = { data: any; fetchedAt: number };
+type LatestCache = { data: LatestDraw; fetchedAt: number };
 const latestCache: Record<string, LatestCache> = {};
 const LATEST_TTL = 2 * 60 * 1000; // 2 minutos
 
-async function tryFetchCaixa(url: string, timeout = 10000): Promise<any | null> {
+async function tryFetchCaixa(url: string, timeout = 10000): Promise<Record<string, unknown> | null> {
   try {
     const resp = await fetch(url, {
       headers: CAIXA_HEADERS,
@@ -80,7 +150,7 @@ async function tryFetchCaixa(url: string, timeout = 10000): Promise<any | null> 
   return null;
 }
 
-export async function fetchLatestDraw(lotteryId: string): Promise<any | null> {
+export async function fetchLatestDraw(lotteryId: string): Promise<LatestDraw | null> {
   // Devolve do cache se ainda válido (evita hammer na API da Caixa)
   const cached = latestCache[lotteryId];
   if (cached && Date.now() - cached.fetchedAt < LATEST_TTL) {
@@ -88,10 +158,12 @@ export async function fetchLatestDraw(lotteryId: string): Promise<any | null> {
   }
 
   // Tenta cada fallback em ordem de prioridade
-  let data: any = null;
+  let data: Record<string, unknown> | null = null;
+  let source = "";
   for (const fb of CAIXA_FALLBACKS) {
     data = await tryFetchCaixa(`${fb.baseUrl}/${lotteryId}`, fb.timeout);
     if (data) {
+      source = fb.name;
       console.info(`[Caixa] ${fb.name} → OK para ${lotteryId}`);
       break;
     }
@@ -113,15 +185,27 @@ export async function fetchLatestDraw(lotteryId: string): Promise<any | null> {
         data.dataProximoConcurso = staticFb.dataProximoConcurso;
       }
     }
-    latestCache[lotteryId] = { data, fetchedAt: Date.now() };
-    return data;
+    // Dado fresco da API (4.2): marca a origem para o frontend não confundir
+    // com fallback.
+    const fresh: LatestDraw = { ...data, stale: false, source };
+    latestCache[lotteryId] = { data: fresh, fetchedAt: Date.now() };
+    return fresh;
   }
 
-  // Retorna cache expirado se disponível (fallback gracioso)
-  if (cached?.data) return cached.data;
+  // Retorna cache expirado se disponível (fallback gracioso) — marcado como
+  // desatualizado (4.2) para o frontend avisar o usuário.
+  if (cached?.data) return { ...cached.data, stale: true, source: "cache-expirado" };
 
-  // Último recurso: dados estáticos para não deixar o frontend em branco
-  return STATIC_DRAW_FALLBACKS[lotteryId] ?? null;
+  // Último recurso: dados estáticos de junho/2026 — marcados como
+  // desatualizados (4.2). Nunca apresentar como resultado atual.
+  const staticFb = STATIC_DRAW_FALLBACKS[lotteryId];
+  if (!staticFb) return null;
+  return {
+    ...staticFb,
+    stale: true,
+    source: "static-fallback",
+    fallbackDate: staticFb.dataApuracao,
+  };
 }
 
 async function fetchDraw(lotteryId: string, contestNumber: number): Promise<number[] | null> {

@@ -7,6 +7,7 @@
 
 import { Router } from "express";
 import { fetchLatestDraw } from "../lib/lotteryData";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -18,6 +19,9 @@ interface SimpleResult {
   dezenasOrdemSorteio: string[];
   atualizado_em: string;
   fonte: string;
+  // (4.2) true quando o dado veio de fallback estático (jun/2026) ou cache
+  // expirado — o frontend deve avisar que o resultado pode estar desatualizado.
+  stale: boolean;
 }
 
 interface CachedEntry {
@@ -47,7 +51,8 @@ async function buscarResultadoSimples(tipo: string): Promise<SimpleResult & { ca
     dezenas,
     dezenasOrdemSorteio: ordemSorteio,
     atualizado_em: new Date().toISOString(),
-    fonte: (raw.fonte as string) ?? "api_caixa",
+    fonte: raw.source ?? "api_caixa",
+    stale: raw.stale ?? false,
   };
 
   simpleCache[tipo] = { data: result, fetchedAt: Date.now() };
@@ -59,8 +64,8 @@ router.get("/megasena", async (req, res) => {
   try {
     res.json(await buscarResultadoSimples("megasena"));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ erro: "Não foi possível obter dados da Mega-Sena", mensagem: msg });
+    logger.error({ err }, "simpleResults: falha ao buscar Mega-Sena");
+    res.status(500).json({ erro: "Não foi possível obter dados da Mega-Sena" });
   }
 });
 
@@ -69,8 +74,8 @@ router.get("/lotofacil", async (req, res) => {
   try {
     res.json(await buscarResultadoSimples("lotofacil"));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ erro: "Não foi possível obter dados da Lotofácil", mensagem: msg });
+    logger.error({ err }, "simpleResults: falha ao buscar Lotofácil");
+    res.status(500).json({ erro: "Não foi possível obter dados da Lotofácil" });
   }
 });
 
@@ -79,8 +84,8 @@ router.get("/quina", async (req, res) => {
   try {
     res.json(await buscarResultadoSimples("quina"));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ erro: "Não foi possível obter dados da Quina", mensagem: msg });
+    logger.error({ err }, "simpleResults: falha ao buscar Quina");
+    res.status(500).json({ erro: "Não foi possível obter dados da Quina" });
   }
 });
 
@@ -89,8 +94,8 @@ router.get("/lotomania", async (req, res) => {
   try {
     res.json(await buscarResultadoSimples("lotomania"));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ erro: "Não foi possível obter dados da Lotomania", mensagem: msg });
+    logger.error({ err }, "simpleResults: falha ao buscar Lotomania");
+    res.status(500).json({ erro: "Não foi possível obter dados da Lotomania" });
   }
 });
 

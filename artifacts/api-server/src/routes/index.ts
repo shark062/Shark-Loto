@@ -3,7 +3,7 @@ import healthRouter from "./health";
 import lotteryRouter from "./lottery";
 import simpleResultsRouter from "./simpleResults";
 import { Request, Response } from "express";
-import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies } from "../lib/lotteryData";
+import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import { db, userGamesTable, usersTable } from "@workspace/db";
@@ -28,45 +28,86 @@ router.use("/lotteries", lotteryRouter);
 router.use("/", simpleResultsRouter);
 
 router.get("/lottery/games", async (req: Request, res: Response) => {
+  // (4.3) Reusa fetchLatestDraw — cadeia de fallbacks (Caixa → mirrors →
+  // cache → estático) + cache de 2 min — em vez de chamar a Caixa direto
+  // (no Render dá 403 por geo-IP e a rota devolvia [] silenciosamente).
   try {
-    const { type, limit = 20 } = req.query;
-    const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
+    const type = typeof req.query.type === "string" ? req.query.type : undefined;
+    const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? "20"), 10) || 20, 1), 50);
+
+    const toGame = (lotteryId: string, data: LatestDraw) => {
+      const numbers = (data.dezenas?.map(Number) ?? data.listaDezenas?.map(Number) ?? []) as number[];
+      return {
+        type: lotteryId,
+        contestNumber: data.numero ?? data.contestNumber ?? 1,
+        drawnNumbers: numbers,
+        drawDate: data.dataApuracao ?? new Date().toISOString(),
+        prizeAmount: data.valorArrecadado ?? "R$ 0,00",
+        stale: data.stale,
+        source: data.source,
+        fallbackDate: data.fallbackDate,
+      };
+    };
+
     if (type) {
-      const resp = await fetch(`${CAIXA_API}/${type}`, {
-        headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0' }
-      });
-      if (resp.ok) {
-        const data = await resp.json() as any;
-        res.json([data]); return;
+      if (!LOTTERIES.some(l => l.id === type)) {
+        res.status(404).json({ message: "Loteria não encontrada" });
+        return;
       }
+      const data = await fetchLatestDraw(type);
+      if (!data) {
+        res.status(503).json({ message: "Resultados indisponíveis no momento" });
+        return;
+      }
+      res.json([toGame(type, data)]);
+      return;
     }
-    res.json([]);
+
+    const results = await Promise.allSettled(
+      LOTTERIES.map(async l => {
+        const d = await fetchLatestDraw(l.id);
+        return d ? toGame(l.id, d) : null;
+      }),
+    );
+    const games = results
+      .filter((r): r is PromiseFulfilledResult<ReturnType<typeof toGame>> =>
+        r.status === "fulfilled" && r.value !== null)
+      .map(r => r.value)
+      .slice(0, limit);
+    res.json(games);
   } catch {
-    res.json([]);
+    res.status(503).json({ message: "Resultados indisponíveis no momento" });
   }
 });
 
 router.get("/lottery/latest/:type", async (req: Request, res: Response) => {
+  // (4.3) Reusa fetchLatestDraw (fallbacks + cache) em vez de chamar a Caixa
+  // direto. A resposta carrega `stale`/`source` (4.2) para o frontend avisar
+  // quando o dado é fallback desatualizado.
   try {
     const type = req.params.type as string;
-    const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
-    const resp = await fetch(`${CAIXA_API}/${type}`, {
-      headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0' }
-    });
-    if (resp.ok) {
-      const data = await resp.json() as any;
-      const numbers = data.dezenas?.map(Number) || data.listaDezenas?.map(Number) || [];
-      res.json({
-        type,
-        contestNumber: data.numero || 1,
-        drawnNumbers: numbers,
-        drawDate: data.dataApuracao || new Date().toISOString(),
-        prizeAmount: data.valorArrecadado || 'R$ 0,00',
-      }); return;
+    if (!LOTTERIES.some(l => l.id === type)) {
+      res.status(404).json({ message: "Loteria não encontrada" });
+      return;
     }
-    res.status(404).json({ message: 'Not found' });
+    const data = await fetchLatestDraw(type);
+    if (!data) {
+      res.status(503).json({ message: "Resultado indisponível no momento" });
+      return;
+    }
+    const numbers = data.dezenas?.map(Number) || data.listaDezenas?.map(Number) || [];
+    res.json({
+      type,
+      contestNumber: data.numero ?? data.contestNumber ?? 1,
+      drawnNumbers: numbers,
+      drawDate: data.dataApuracao || new Date().toISOString(),
+      prizeAmount: data.valorArrecadado || "R$ 0,00",
+      stale: data.stale,
+      source: data.source,
+      fallbackDate: data.fallbackDate,
+    });
   } catch {
-    res.status(404).json({ message: 'Not found' });
+    res.status(503).json({ message: "Resultado indisponível no momento" });
   }
 });
 
