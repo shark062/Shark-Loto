@@ -34,7 +34,13 @@ function detectPersona(message: string): "normal" | "lek_do_black" {
   return triggers.some(t => lower.includes(t)) ? "lek_do_black" : "normal";
 }
 
-async function handleLotteryCommand(message: string): Promise<{ handled: boolean; response?: any }> {
+// Respostas estruturadas dos comandos de loteria (6.5: sem `any`).
+export type LotteryCommandResponse =
+  | { type: "games"; lottery: string; lotteryId: string; games: number[][]; strategy: string; drawsUsed: number }
+  | { type: "heatmap"; lottery: string; lotteryId: string; maxNumbers: number; frequencies: import("../lib/lotteryData").NumberFrequency[]; stats: { hot: number; warm: number; cold: number }; totalDraws: number }
+  | { type: "analysis"; lottery: string; lotteryId: string; mostFrequent: import("../lib/lotteryData").NumberFrequency[]; leastFrequent: import("../lib/lotteryData").NumberFrequency[]; sequences: never[]; totalAnalyzed: number };
+
+async function handleLotteryCommand(message: string): Promise<{ handled: boolean; response?: LotteryCommandResponse }> {
   const lower = message.toLowerCase();
 
   // Detect lottery game in message
@@ -186,7 +192,7 @@ router.post("/", async (req, res) => {
       persona,
       provider,
     });
-  } catch (err: any) {
+  } catch {
     res.status(500).json({
       reply: "❌ Erro ao processar sua mensagem. Tente novamente em instantes.",
       visualizations: [],

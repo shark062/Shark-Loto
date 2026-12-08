@@ -179,7 +179,7 @@ if (isRenderProxyEnabled()) {
 app.use("/api/admin",        adminRouter);
 
 // ── Meta-reasoning routes (alias for AIMetrics page) ─────────
-function buildCtx(lotteryId: string, lottery: any, draws: number[][]): LotteryContext {
+function buildCtx(lotteryId: string, lottery: (typeof LOTTERIES)[number], draws: number[][]): LotteryContext {
   const freqs = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
   const sorted = [...freqs].sort((a, b) => b.frequency - a.frequency);
   const hotCut  = Math.floor(sorted.length * 0.25);
@@ -285,16 +285,16 @@ app.post("/api/meta-reasoning/feedback", async (req: Request, res: Response) => 
   try {
     await runMigrations();
     logger.info("Migrations executadas com sucesso");
-  } catch (err: any) {
+  } catch (err) {
     logger.error(
-      { err: err.message },
+      { err },
       "FALHA ao executar migrations — banco indisponível: app em modo degradado (jogos/auth/admin indisponíveis, /api/health = 503). Verifique NEON_DATABASE_URL.",
     );
   }
   try {
     await initDefaultProviders();
-  } catch (err: any) {
-    logger.error({ err: err.message }, "Falha ao inicializar providers (banco indisponível?)");
+  } catch (err) {
+    logger.error({ err }, "Falha ao inicializar providers (banco indisponível?)");
   }
 })();
 

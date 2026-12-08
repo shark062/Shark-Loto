@@ -9,7 +9,7 @@ import { generateEnsemble, getStrategyMemory } from "../core/sharkEnsembleEngine
 
 const router = Router();
 
-function buildContext(lotteryId: string, lottery: any, draws: number[][]): LotteryContext {
+function buildContext(lotteryId: string, lottery: (typeof LOTTERIES)[number], draws: number[][]): LotteryContext {
   const freqs = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
   const sorted = [...freqs].sort((a, b) => b.frequency - a.frequency);
 
@@ -105,7 +105,7 @@ router.get("/generate/:lotteryId", async (req, res) => {
       hotNumbers: ctx.hotNumbers.slice(0, 8),
       coldNumbers: ctx.coldNumbers.slice(0, 8),
     });
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, "prediction: falha ao gerar previsão ensemble");
     res.status(500).json({ message: "Erro interno ao gerar previsão" });
   }
@@ -153,7 +153,7 @@ router.post("/ensemble", async (req, res) => {
       },
       drawsAnalyzed: draws.length,
     });
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, "prediction/ensemble: falha no ensemble");
     res.status(500).json({ message: "Erro interno no ensemble" });
   }
@@ -201,7 +201,7 @@ router.get("/shark-ensemble/:lotteryId", async (req, res) => {
       strategyMemory: getStrategyMemory(),
       drawsAnalyzed:  draws.length,
     });
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, "prediction: falha no Shark Ensemble");
     res.status(500).json({ message: "Erro interno no Shark Ensemble" });
   }

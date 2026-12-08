@@ -144,8 +144,8 @@ async function tryFetchCaixa(url: string, timeout = 10000): Promise<Record<strin
     });
     if (resp.ok) return (await resp.json()) as Record<string, unknown>;
     console.error(`[Caixa] ${url} → HTTP ${resp.status}`);
-  } catch (err: any) {
-    console.error(`[Caixa] ${url} → ERRO: ${err?.message ?? err}`);
+  } catch (err) {
+    console.error(`[Caixa] ${url} → ERRO: ${err instanceof Error ? err.message : String(err)}`);
   }
   return null;
 }
@@ -216,7 +216,7 @@ async function fetchDraw(lotteryId: string, contestNumber: number): Promise<numb
         signal: AbortSignal.timeout(fb.timeout),
       });
       if (!resp.ok) continue;
-      const data = await resp.json() as any;
+      const data = (await resp.json()) as { dezenas?: string[]; listaDezenas?: string[] };
       const nums = data.dezenas?.map(Number) || data.listaDezenas?.map(Number) || [];
       if (nums.length > 0) return nums;
     } catch { /* tenta próximo */ }

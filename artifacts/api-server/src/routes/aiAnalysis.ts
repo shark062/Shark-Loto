@@ -7,10 +7,10 @@ import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "../lib/lott
 import type { LotteryContext, DrawData } from "../lib/aiEnsemble";
 
 const router = Router();
-const analysisCache = new Map<string, { data: any; ts: number }>();
+const analysisCache = new Map<string, { data: unknown; ts: number }>();
 const CACHE_TTL = 5 * 60 * 1000;
 
-function buildContext(lotteryId: string, lottery: any, draws: number[][]): LotteryContext {
+function buildContext(lotteryId: string, lottery: (typeof LOTTERIES)[number], draws: number[][]): LotteryContext {
   const freqs = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
   const sorted = [...freqs].sort((a, b) => b.frequency - a.frequency);
   const hotCut  = Math.floor(sorted.length * 0.25);
@@ -54,7 +54,7 @@ router.get("/analysis/:lotteryId", async (req, res) => {
     const ctx = buildContext(lotteryId, lottery, draws);
     const { stats } = listProviders();
 
-    let result: any;
+    let result: unknown;
 
     if (stats.active > 0) {
       let prompt = "";
@@ -132,7 +132,7 @@ Responda em JSON: {"primaryPrediction":[exatamente ${lottery.minNumbers} número
 
     analysisCache.set(key, { data: result, ts: Date.now() });
     res.json(result);
-  } catch (err: any) {
+  } catch (err) {
     const draws = await fetchHistoricalDraws(lotteryId, 5).catch(() => [] as number[][]);
     const ctx = buildContext(lotteryId, lottery, draws);
     res.json(buildStatisticalAnalysis(type, lotteryId, lottery, ctx, draws));
@@ -197,7 +197,7 @@ router.get("/meta-reasoning/:lotteryId", async (req, res) => {
       coldNumbers: ctx.coldNumbers.slice(0, 8),
       avgSum: ctx.avgSum,
     });
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, "aiAnalysis: falha na análise");
     res.status(500).json({ message: "Erro interno ao analisar" });
   }
@@ -229,14 +229,14 @@ router.get("/optimal-combination/:lotteryId", async (req, res) => {
       source: "ensemble",
       providers: ensemble.successfulProviders,
     });
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, "aiAnalysis: falha na análise");
     res.status(500).json({ message: "Erro interno ao analisar" });
   }
 });
 
-function buildStatisticalAnalysis(type: string, lotteryId: string, lottery: any, ctx: LotteryContext, draws: number[][]) {
-  let result: any;
+function buildStatisticalAnalysis(type: string, lotteryId: string, lottery: (typeof LOTTERIES)[number], ctx: LotteryContext, draws: number[][]) {
+  let result: Record<string, unknown>;
   if (type === "pattern") {
     result = {
       patterns: [

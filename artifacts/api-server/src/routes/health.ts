@@ -30,7 +30,7 @@ router.get("/health", async (_req: Request, res: Response) => {
         ORDER BY table_name
       `);
 
-      const existingTables = tablesResult.rows.map((r: any) => r.table_name) as string[];
+      const existingTables = tablesResult.rows.map((r: { table_name: string }) => r.table_name) as string[];
       const expectedTables = ["ai_providers", "user_games"];
 
       for (const t of expectedTables) {
@@ -47,8 +47,8 @@ router.get("/health", async (_req: Request, res: Response) => {
     } finally {
       client.release();
     }
-  } catch (err: any) {
-    checks.database = { status: "error", detail: err?.message ?? "falha na conexão" };
+  } catch (err) {
+    checks.database = { status: "error", detail: err instanceof Error ? err.message : "falha na conexão" };
   }
 
   const allOk = Object.values(checks).every((c) => c.status === "ok");

@@ -1,15 +1,15 @@
-import { Router } from "express";
-import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies } from "../lib/lotteryData";
+import { Router, type Request, type Response } from "express";
+import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 
 const router = Router();
 
-function formatBRL(value: any): string {
+function formatBRL(value: unknown): string {
   const n = Number(value);
   if (!n || n <= 0) return 'R$ 0,00';
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(n);
 }
 
-function normalizeDrawData(data: any, lotteryId: string) {
+function normalizeDrawData(data: LatestDraw | null, lotteryId: string) {
   if (!data) return null;
   const numbers = data.dezenas?.map(Number) || data.listaDezenas?.map(Number) || data.numbers || [];
   return {
@@ -123,7 +123,7 @@ function getIsLive(drawDays: string[], drawTime: string): boolean {
   return minutesFromMidnight >= drawMinutes - 30 && minutesFromMidnight <= drawMinutes + 90;
 }
 
-function getIsLiveVerified(data: any, drawTime: string): boolean {
+function getIsLiveVerified(data: LatestDraw | null, drawTime: string): boolean {
   if (!data) return false;
   const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
   const now = new Date();
@@ -183,7 +183,7 @@ router.get("/:id", async (req, res) => {
   res.json(lottery);
 });
 
-async function drawsHandler(req: any, res: any) {
+async function drawsHandler(req: Request<{ id: string }>, res: Response) {
   const lottery = LOTTERIES.find(l => l.id === req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   try {
@@ -276,9 +276,9 @@ router.get("/:id/prizes", async (req, res) => {
     const drawDate        = data.dataApuracao || data.data || null;
     const accumulated     = data.acumulado ?? false;
 
-    const rawPrizes: any[] = (data.premiacao ?? data.premiacoes ?? data.listaRateioPremio ?? []) as any[];
+    const rawPrizes: Array<Record<string, unknown>> = (data.premiacao ?? data.premiacoes ?? data.listaRateioPremio ?? []) as Array<Record<string, unknown>>;
 
-    const prizes = rawPrizes.map((p: any, i: number) => {
+    const prizes = rawPrizes.map((p: Record<string, unknown>, i: number) => {
       const valor   = p.valorPremio ?? p.valor ?? p.premio ?? p.valorLiquido ?? 0;
       const winners = p.ganhadores ?? p.numeroPessoas ?? p.vencedores ?? 0;
       const desc    = p.descricao ?? p.faixaDescricao ?? p.nome ?? `${i + 1}ª Faixa`;

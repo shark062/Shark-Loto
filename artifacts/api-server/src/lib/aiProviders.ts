@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { logger } from "./logger";
-import { db } from "@workspace/db";
+import { db, type AiProvider } from "@workspace/db";
 import { aiProvidersTable } from "@workspace/db";
 import { eq, ne } from "drizzle-orm";
 import {
@@ -121,7 +121,7 @@ function maskApiKey(key: string): string {
 
 // ─── DB row → ProviderConfig ──────────────────────────────────────────────────
 
-function rowToConfig(row: any): ProviderConfig {
+function rowToConfig(row: AiProvider): ProviderConfig {
   return {
     id: row.id,
     type: row.type,
@@ -160,8 +160,8 @@ export async function loadProvidersFromDB(): Promise<void> {
       logger.info({ scrubbed: dirty.length }, "Chaves de IA antigas removidas do banco (fonte única: env)");
     }
     logger.info({ count: rows.length }, "Providers carregados do banco de dados");
-  } catch (err: any) {
-    logger.error({ err: err.message }, "Falha ao carregar providers do banco");
+  } catch (err) {
+    logger.error({ err }, "Falha ao carregar providers do banco");
   }
 }
 
@@ -203,8 +203,8 @@ async function persistProvider(p: ProviderConfig): Promise<void> {
         updatedAt: new Date(),
       },
     });
-  } catch (err: any) {
-    logger.warn({ err: err.message, id: p.id }, "Falha ao persistir provider no banco");
+  } catch (err) {
+    logger.warn({ err, id: p.id }, "Falha ao persistir provider no banco");
   }
 }
 
@@ -270,7 +270,7 @@ export async function updateProvider(id: string, updates: Partial<ProviderConfig
   const immutable = ["id", "apiKey", "totalCalls", "successCalls", "successRate"];
   for (const [key, value] of Object.entries(updates)) {
     if (!immutable.includes(key)) {
-      (provider as any)[key] = value;
+      (provider as unknown as Record<string, unknown>)[key] = value;
     }
   }
   evolutionLog.unshift({ providerName: provider.name, action: "updated", timestamp: new Date().toISOString() });
@@ -285,8 +285,8 @@ export async function deleteProvider(id: string): Promise<boolean> {
   evolutionLog.unshift({ providerName: provider.name, action: "removed", timestamp: new Date().toISOString() });
   try {
     await db.delete(aiProvidersTable).where(eq(aiProvidersTable.id, id));
-  } catch (err: any) {
-    logger.warn({ err: err.message }, "Falha ao remover provider do banco");
+  } catch (err) {
+    logger.warn({ err }, "Falha ao remover provider do banco");
   }
   return true;
 }
@@ -326,12 +326,12 @@ async function executeProviderCall(
     if (!response.ok) {
       const body = await response.text().catch(() => "");
       const errInfo = classifyHttpError(response.status, body);
-      const err = new Error(`HTTP ${response.status}: ${errInfo.message}`);
-      (err as any).body = body;
+      const err = new Error(`HTTP ${response.status}: ${errInfo.message}`) as Error & { body?: string };
+      err.body = body;
       throw err;
     }
 
-    const data = await response.json() as any;
+    const data = (await response.json()) as { content?: Array<{ text?: string }>; usage?: { output_tokens?: number } };
     const latencyMs = Date.now() - start;
     const text = data.content?.[0]?.text || "";
 
@@ -354,7 +354,7 @@ async function executeProviderCall(
   }
 
   const fullPrompt = systemPrompt ? `${systemPrompt}\n\n${prompt}` : prompt;
-  const body: Record<string, any> = {
+  const body: Record<string, unknown> = {
     model: provider.model,
     max_tokens: maxTokens,
     temperature: 0.7,
@@ -376,12 +376,12 @@ async function executeProviderCall(
   if (!response.ok) {
     const respBody = await response.text().catch(() => "");
     const errInfo = classifyHttpError(response.status, respBody);
-    const err = new Error(`HTTP ${response.status}: ${errInfo.message}`);
-    (err as any).body = respBody;
+    const err = new Error(`HTTP ${response.status}: ${errInfo.message}`) as Error & { body?: string };
+    err.body = respBody;
     throw err;
   }
 
-  const data = await response.json() as any;
+  const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { completion_tokens?: number } };
   const latencyMs = Date.now() - start;
   const text = data.choices?.[0]?.message?.content || "";
 
@@ -420,12 +420,13 @@ export async function testProvider(id: string): Promise<{
     evolutionLog.unshift({ providerName: provider.name, action: "success", latencyMs, details: "test", timestamp: new Date().toISOString() });
     persistProvider(provider).catch(() => {});
     return { success: true, latencyMs, message: "Provider funcionando corretamente" };
-  } catch (err: any) {
+  } catch (err) {
     const latencyMs = Date.now() - start;
-    provider.lastError = err.message?.slice(0, 120);
-    evolutionLog.unshift({ providerName: provider.name, action: "error", latencyMs, details: `test: ${err.message?.slice(0, 60)}`, timestamp: new Date().toISOString() });
+    const msg = err instanceof Error ? err.message : String(err);
+    provider.lastError = msg.slice(0, 120);
+    evolutionLog.unshift({ providerName: provider.name, action: "error", latencyMs, details: `test: ${msg.slice(0, 60)}`, timestamp: new Date().toISOString() });
     persistProvider(provider).catch(() => {});
-    return { success: false, latencyMs, message: err.message };
+    return { success: false, latencyMs, message: msg };
   }
 }
 
@@ -474,13 +475,13 @@ export async function callBestProvider(prompt: string, systemPrompt?: string): P
         persistProvider(provider).catch(() => {});
         return text;
       }
-    } catch (err: any) {
+    } catch (err) {
       const latencyMs = Date.now() - start;
       provider.totalCalls++;
       provider.successRate = provider.successCalls / Math.max(provider.totalCalls, 1);
-      provider.lastError = err.message?.slice(0, 120);
+      provider.lastError = (err instanceof Error ? err.message : String(err)).slice(0, 120);
       persistProvider(provider).catch(() => {});
-      logger.warn({ provider: provider.name, latencyMs, err: err.message }, "callBestProvider: tentando próximo");
+      logger.warn({ provider: provider.name, latencyMs, err }, "callBestProvider: tentando próximo");
     }
   }
 

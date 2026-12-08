@@ -95,7 +95,7 @@ router.post("/sync-env", async (_req, res) => {
       message: "Providers sincronizados das variáveis de ambiente",
       before,
       after,
-      providers: list.map(p => ({ name: p.name, type: p.type, enabled: p.enabled, hasEnvKey: (p as any).hasEnvKey })),
+      providers: list.map(p => ({ name: p.name, type: p.type, enabled: p.enabled, hasEnvKey: p.hasEnvKey })),
     });
   } catch (err) {
     logger.error({ err }, "aiProviders: falha ao sincronizar providers do env");

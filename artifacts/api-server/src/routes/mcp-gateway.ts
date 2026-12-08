@@ -141,7 +141,7 @@ async function toolFetchLotteryDraws(lotteryId: string, limit = 30): Promise<obj
       })),
       note: "Dados históricos reais. Cada sorteio é um evento independente e aleatório.",
     };
-  } catch (err: any) {
+  } catch (err) {
     logger.error({ err }, "mcp-gateway: falha ao buscar dados da Caixa");
     return { success: false, error: "Não foi possível buscar os dados da Caixa no momento" };
   }
@@ -268,21 +268,32 @@ async function toolComputeStatistics(lotteryId: string, limit = 30): Promise<obj
 
 // ── Dispatcher de ferramentas ─────────────────────────────────────────────────
 
-async function dispatchTool(toolName: string, input: any): Promise<string> {
+interface ToolInput {
+  lottery_id?: string;
+  limit?: number;
+  numbers?: number[];
+}
+
+async function dispatchTool(toolName: string, input: ToolInput): Promise<string> {
   let result: object;
+
+  if (!input.lottery_id) {
+    return JSON.stringify({ success: false, error: "lottery_id é obrigatório" });
+  }
+  const lotteryId = input.lottery_id;
 
   switch (toolName) {
     case "fetch_lottery_draws":
-      result = await toolFetchLotteryDraws(input.lottery_id, input.limit ?? 30);
+      result = await toolFetchLotteryDraws(lotteryId, input.limit ?? 30);
       break;
     case "validate_lottery_combination":
-      result = toolValidateCombination(input.lottery_id, input.numbers);
+      result = toolValidateCombination(lotteryId, input.numbers ?? []);
       break;
     case "analyze_frequency":
-      result = await toolAnalyzeFrequency(input.lottery_id, input.limit ?? 30);
+      result = await toolAnalyzeFrequency(lotteryId, input.limit ?? 30);
       break;
     case "compute_statistics":
-      result = await toolComputeStatistics(input.lottery_id, input.limit ?? 30);
+      result = await toolComputeStatistics(lotteryId, input.limit ?? 30);
       break;
     default:
       result = { error: `Ferramenta desconhecida: ${toolName}` };
@@ -407,7 +418,7 @@ Seu trabalho: Análises honestas de dados históricos. Você não pode prever o 
 
       const toolResults: Anthropic.ToolResultBlockParam[] = [];
       for (const tb of toolBlocks) {
-        const result = await dispatchTool(tb.name, tb.input);
+        const result = await dispatchTool(tb.name, (tb.input ?? {}) as ToolInput);
         toolResults.push({ type: "tool_result", tool_use_id: tb.id, content: result });
       }
 
@@ -445,12 +456,13 @@ Seu trabalho: Análises honestas de dados históricos. Você não pode prever o 
         timestamp: new Date().toISOString(),
       },
     });
-  } catch (err: any) {
-    logger.error({ err: err.message }, "MCP analyze error");
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : "Erro interno";
+    logger.error({ err }, "MCP analyze error");
     res.status(500).json({
       success: false,
       error: "Erro na análise MCP",
-      details: process.env.NODE_ENV === "development" ? err.message : "Erro interno",
+      details: process.env.NODE_ENV === "development" ? detail : "Erro interno",
     });
   }
 });
