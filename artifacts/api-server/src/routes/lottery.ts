@@ -61,8 +61,7 @@ function getNextDrawDate(drawDays: string[], drawTime: string, caixaNextDate?: s
 
   // Horário de Brasília = UTC-3
   const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
-  const now = new Date();
-  const brazilNow = new Date(now.getTime() - BRAZIL_OFFSET_MS);
+  const brazilNow = new Date(Date.now() - BRAZIL_OFFSET_MS);
   const today = brazilNow.getUTCDay();
   const [h, m] = drawTime.split(':').map(Number);
 
@@ -80,14 +79,14 @@ function getNextDrawDate(drawDays: string[], drawTime: string, caixaNextDate?: s
   if (drawDayNumbers.includes(today)) {
     // Ainda antes do sorteio de hoje
     if (minutesFromMidnight < drawMinutes - LIVE_BEFORE_MIN) {
-      const todayDraw = new Date(now);
-      todayDraw.setUTCHours(h + 3, m, 0, 0);
+      // A data é a de Brasília (brazilNow), não a UTC de `now`: entre
+      // 21:00–21:30 BRT a data UTC já virou e o sorteio saía um dia adiantado.
+      const todayDraw = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(), h + 3, m, 0, 0));
       return todayDraw;
     }
     // Dentro da janela ao vivo (inclui antes + logo depois)
     if (minutesFromMidnight <= drawMinutes + LIVE_AFTER_MIN) {
-      const todayDraw = new Date(now);
-      todayDraw.setUTCHours(h + 3, m, 0, 0);
+      const todayDraw = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(), h + 3, m, 0, 0));
       return todayDraw;
     }
   }
