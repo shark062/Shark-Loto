@@ -171,7 +171,11 @@ export async function loadProvidersFromDB(): Promise<void> {
 
 // ─── Persist provider to DB ───────────────────────────────────────────────────
 
-async function persistProvider(p: ProviderConfig): Promise<void> {
+// Devolve true só quando a persistência no banco deu certo — o chamador
+// decide o que contar/logar. Antes retornava void e o erro era engolido
+// aqui dentro, então initDefaultProviders contava como "registrado no banco"
+// provider que ficou só em memória.
+async function persistProvider(p: ProviderConfig): Promise<boolean> {
   try {
     await db.insert(aiProvidersTable).values({
       id: p.id,
@@ -207,8 +211,10 @@ async function persistProvider(p: ProviderConfig): Promise<void> {
         updatedAt: new Date(),
       },
     });
+    return true;
   } catch (err) {
     logger.warn({ err, id: p.id }, "Falha ao persistir provider no banco");
+    return false;
   }
 }
 
@@ -242,7 +248,7 @@ export async function addProvider(input: {
   // (2.9) apiKey NÃO é mais aceito aqui: chaves de IA só vivem em env vars.
   model?: string;
   baseUrl?: string;
-}): Promise<ProviderConfig> {
+}): Promise<{ provider: ProviderConfig; persisted: boolean }> {
   const id = randomUUID();
   const provider: ProviderConfig = {
     id,
@@ -263,8 +269,8 @@ export async function addProvider(input: {
   providers.set(id, provider);
   evolutionLog.unshift({ providerName: provider.name, action: "added", timestamp: new Date().toISOString() });
   logger.info({ id, type: provider.type, name: provider.name }, "Provider adicionado");
-  await persistProvider(provider);
-  return provider;
+  const persisted = await persistProvider(provider);
+  return { provider, persisted };
 }
 
 export async function updateProvider(id: string, updates: Partial<ProviderConfig>): Promise<ProviderConfig | null> {
@@ -515,6 +521,7 @@ export async function initDefaultProviders(): Promise<void> {
   ];
 
   let added = 0;
+  let addedMemoryOnly = 0;
   let withKey = 0;
 
   for (const ep of envProviders) {
@@ -522,8 +529,11 @@ export async function initDefaultProviders(): Promise<void> {
     const existing = [...providers.values()].find((p) => p.type === ep.type);
 
     if (!existing) {
-      await addProvider({ type: ep.type, name: ep.name });
-      added++;
+      const { persisted } = await addProvider({ type: ep.type, name: ep.name });
+      // Só conta como "registrado no banco" o que persistiu de verdade;
+      // persistência falha = provider só em memória (some no restart).
+      if (persisted) added++;
+      else addedMemoryOnly++;
     } else if (envKey && existing.lastError) {
       // Se o provider tem chave válida e ainda carrega um lastError antigo, limpa
       existing.lastError = null;
@@ -534,6 +544,12 @@ export async function initDefaultProviders(): Promise<void> {
   }
 
   if (added > 0) logger.info({ added }, "Novos providers registrados no banco");
+  if (addedMemoryOnly > 0) {
+    logger.warn(
+      { addedMemoryOnly },
+      "Providers criados só em memória — persistência no banco falhou (ver 'Falha ao persistir provider'); eles somem no restart",
+    );
+  }
 
   const activeWithKey = [...providers.values()].filter(p => p.enabled && !!getProviderApiKey(p));
   logger.info({ withKey, activeWithKey: activeWithKey.length }, "Providers prontos");

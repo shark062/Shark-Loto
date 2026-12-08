@@ -29,7 +29,7 @@ router.post("/", async (req, res) => {
   const body = parseBody(aiProviderCreateSchema, req, res);
   if (!body) return;
   try {
-    const provider = await addProvider(body);
+    const { provider } = await addProvider(body);
     res.status(201).json({ ...provider, apiKey: undefined });
   } catch (err) {
     logger.error({ err }, "aiProviders: falha ao criar provider");
