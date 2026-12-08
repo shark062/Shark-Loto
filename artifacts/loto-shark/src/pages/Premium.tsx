@@ -1,5 +1,3 @@
-import { apiFetch } from "@/lib/queryClient";
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Navigation from '@/components/Navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,8 +8,10 @@ import { Check, Crown, Zap, BarChart3, TrendingUp, Sparkles } from 'lucide-react
 
 export default function Premium() {
   const { toast } = useToast();
-  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
+  // Premium NÃO está disponível nesta fase (2.3): não há pagamentos e nenhum
+  // caminho concede premium. O usuário logado vem do localStorage (espelho
+  // de GET /api/auth/user); isPremium é sempre false por enquanto.
   const { data: user } = useQuery({
     queryKey: ['user'],
     queryFn: async () => {
@@ -20,42 +20,14 @@ export default function Premium() {
     },
   });
 
-  const handleUpgrade = async (months: number) => {
-    setLoadingPlan(`${months}m`);
-    try {
-      const token = localStorage.getItem('token');
-      const response = await apiFetch('/api/auth/upgrade', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ months }),
-      });
+  const isPremium = user?.isPremium === true;
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message);
-
-      localStorage.setItem('user', JSON.stringify(data.user));
-
-      toast({
-        title: 'Sucesso!',
-        description: `Parabéns! Você agora é Premium por ${months} mês(es)`,
-      });
-
-      window.location.reload();
-    } catch (error) {
-      toast({
-        title: 'Erro',
-        description: error instanceof Error ? error.message : 'Falha ao fazer upgrade',
-        variant: 'destructive',
-      });
-    } finally {
-      setLoadingPlan(null);
-    }
+  const handleSoon = () => {
+    toast({
+      title: 'Premium em breve',
+      description: 'Os planos pagos ainda não estão disponíveis. Avisaremos quando o pagamento estiver ativo.',
+    });
   };
-
-  const isPremium = user?.role === 'PREMIUM';
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -71,6 +43,11 @@ export default function Premium() {
           <p className="text-sm text-muted-foreground max-w-2xl mx-auto">
             {isPremium ? '✨ Você é Premium!' : 'Desbloqueie recursos avançados de análise e previsão'}
           </p>
+          {!isPremium && (
+            <p className="mt-4 inline-block rounded-full border border-primary/40 bg-primary/10 px-4 py-1 text-xs font-semibold text-primary">
+              Premium em breve — pagamentos ainda não disponíveis
+            </p>
+          )}
         </div>
 
         {/* Current Plan */}
@@ -160,12 +137,12 @@ export default function Premium() {
               </ul>
 
               <Button
-                onClick={() => handleUpgrade(1)}
-                disabled={loadingPlan === '1m' || isPremium}
+                onClick={handleSoon}
+                disabled
                 className="w-full bg-primary hover:bg-primary/90"
               >
                 <Zap className="h-4 w-4 mr-2" />
-                {loadingPlan === '1m' ? 'Processando...' : 'Assinar Agora'}
+                Em breve
               </Button>
             </CardContent>
           </Card>
@@ -199,12 +176,12 @@ export default function Premium() {
               </ul>
 
               <Button
-                onClick={() => handleUpgrade(1000)}
-                disabled={loadingPlan === '1000m' || isPremium}
+                onClick={handleSoon}
+                disabled
                 className="w-full bg-neon-gold hover:bg-neon-gold/90 text-black"
               >
                 <Crown className="h-4 w-4 mr-2" />
-                {loadingPlan === '1000m' ? 'Processando...' : 'Comprar'}
+                Em breve
               </Button>
             </CardContent>
           </Card>
@@ -263,28 +240,19 @@ export default function Premium() {
           </CardContent>
         </Card>
 
-        {/* CTA */}
+        {/* CTA — Premium indisponível por enquanto (2.3) */}
         {!isPremium && (
           <div className="mt-12 text-center p-8 bg-gradient-to-r from-primary/10 to-accent/10 rounded-lg border border-primary/20">
-            <h3 className="text-xl font-bold mb-3">Pronto para evoluir?</h3>
+            <h3 className="text-xl font-bold mb-3">Premium em breve</h3>
             <p className="text-muted-foreground mb-6">
-              Desbloqueie análises profissionais e simulações avançadas
+              Os planos pagos ainda não estão disponíveis — o pagamento será
+              ativado em uma próxima fase. Por enquanto, todos os recursos
+              usam o plano Free.
             </p>
             <div className="flex gap-4 justify-center flex-wrap">
-              <Button
-                onClick={() => handleUpgrade(1)}
-                className="bg-primary hover:bg-primary/90"
-              >
+              <Button onClick={handleSoon} className="bg-primary hover:bg-primary/90">
                 <Sparkles className="h-4 w-4 mr-2" />
-                Assinar Premium
-              </Button>
-              <Button
-                onClick={() => handleUpgrade(1000)}
-                variant="outline"
-                className="border-neon-gold text-neon-gold"
-              >
-                <Crown className="h-4 w-4 mr-2" />
-                Acesso Vitalício
+                Avise-me quando lançar
               </Button>
             </div>
           </div>
