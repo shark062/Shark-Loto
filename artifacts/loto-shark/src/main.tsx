@@ -3,6 +3,19 @@ import * as ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+// ── Service Worker (1.2) ────────────────────────────────────────────────────
+// Registrado no bootstrap do app, em qualquer rota de entrada — não só quando
+// a Home monta. Só em produção (em dev o Vite serve os módulos via HMR e o
+// SW com cache atrapalharia). O registro é idempotente: registrar o mesmo
+// script/escopo duas vezes devolve o mesmo registration.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.log("[Service Worker] Registro falhou:", error);
+    });
+  });
+}
+
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Failed to find the root element");
 

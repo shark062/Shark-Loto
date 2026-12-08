@@ -208,13 +208,10 @@ class SecureStorageEngine {
   }
 
   // Sistema de modo offline
+  // O Service Worker é registrado no bootstrap (src/main.tsx), em qualquer
+  // rota — não mais aqui, que só executava quando a Home montava (1.2).
   private initializeOfflineMode() {
-    // Service Worker básico para cache de assets críticos
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(error => {
-        console.log('Service Worker não disponível:', error);
-      });
-    }
+    // Nada a fazer: o SW já foi registrado no bootstrap do app.
   }
 
   private setupNetworkListeners() {
