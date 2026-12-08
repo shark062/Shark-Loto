@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
+import ThemeToggle from "@/components/ThemeToggle";
 import { authClient } from "@/lib/authClient";
 import { apiFetch } from "@/lib/queryClient";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,12 +14,9 @@ import {
   Brain,
   Info,
   Home,
-  Zap,
-  History,
   BarChart3,
   Settings,
   User,
-  TrendingUp,
   Activity,
   Target,
   Heart
@@ -127,34 +125,12 @@ export default function Navigation() {
     }
   ];
 
-  const quickActions = [
-    {
-      action: () => setLocation("/generator"),
-      label: "Gerar Jogos Rápido",
-      icon: Zap,
-      variant: "primary" as const,
-      tooltip: "Gerar jogos com IA instantaneamente"
-    },
-    {
-      action: () => setLocation("/results"),
-      label: "Ver Resultados",
-      icon: History,
-      variant: "secondary" as const,
-      tooltip: "Verificar últimos resultados"
-    },
-    {
-      action: () => setLocation("/heat-map"),
-      label: "Análise Rápida",
-      icon: TrendingUp,
-      variant: "outline" as const,
-      tooltip: "Visualizar tendências dos números"
-    },
-  ];
+
 
   return (
     <>
       {/* Header */}
-      <header className="relative z-50 bg-transparent text-white">
+      <header className="relative z-50 bg-transparent text-foreground pt-safe">
         <div className="container mx-auto px-6 py-2 relative">
           <div className="flex items-center justify-between">
             {/* Logo Esquerda */}
@@ -168,7 +144,7 @@ export default function Navigation() {
             <div className="hidden lg:flex items-center space-x-6">
               <Button
                 variant="ghost"
-                className="text-white hover:bg-white/20 font-medium px-6 py-3 text-sm"
+                className="text-foreground hover:bg-foreground/10 font-medium px-6 py-3 text-sm"
                 onClick={() => setLocation("/ai-analysis")}
                 data-testid="nav-analysis"
               >
@@ -176,7 +152,7 @@ export default function Navigation() {
               </Button>
               <Button
                 variant="ghost"
-                className="text-white hover:bg-white/20 font-medium px-6 py-3 text-sm"
+                className="text-foreground hover:bg-foreground/10 font-medium px-6 py-3 text-sm"
                 onClick={() => setLocation("/generator")}
                 data-testid="nav-play"
               >
@@ -184,7 +160,7 @@ export default function Navigation() {
               </Button>
               <Button
                 variant="ghost"
-                className="text-white hover:bg-white/20 font-medium px-6 py-3 text-sm"
+                className="text-foreground hover:bg-foreground/10 font-medium px-6 py-3 text-sm"
                 onClick={() => setLocation("/results")}
                 data-testid="nav-results"
               >
@@ -194,11 +170,12 @@ export default function Navigation() {
 
             {/* Menu Button - Top Right */}
             <div className="flex items-center gap-1">
+              <ThemeToggle />
               {isAuthed && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-white hover:bg-white/20"
+                  className="text-foreground hover:bg-foreground/10"
                   onClick={handleLogout}
                   data-testid="logout-button"
                   title="Sair da conta"
@@ -210,7 +187,7 @@ export default function Navigation() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-white hover:bg-white/20"
+                className="text-foreground hover:bg-foreground/10"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 data-testid="menu-toggle"
               >
@@ -226,11 +203,11 @@ export default function Navigation() {
                 <div className="w-1.5 h-1.5 bg-neon-green rounded-full"></div>
                 <span className="font-mono">Dados Oficiais Caixa</span>
               </div>
-              <div className="flex items-center space-x-1 bg-white/[0.07] backdrop-blur-md text-secondary px-2 py-1 rounded-full border border-secondary/30">
+              <div className="flex items-center space-x-1 bg-foreground/[0.07] backdrop-blur-md text-secondary px-2 py-1 rounded-full border border-secondary/30">
                 <Brain className="w-3 h-3" />
                 <span className="font-mono">IA Ativa</span>
               </div>
-              <div className="flex items-center space-x-1 bg-white/[0.07] backdrop-blur-md text-accent px-2 py-1 rounded-full border border-accent/30">
+              <div className="flex items-center space-x-1 bg-foreground/[0.07] backdrop-blur-md text-accent px-2 py-1 rounded-full border border-accent/30">
                 <BarChart3 className="w-3 h-3" />
                 <span className="font-mono">Análise em Tempo Real</span>
               </div>
@@ -247,10 +224,10 @@ export default function Navigation() {
       {/* Full Screen Menu Overlay */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/75 z-[60] backdrop-blur-xl"
+          className="fixed inset-0 bg-card/90 z-[60] backdrop-blur-xl"
           data-testid="menu-overlay"
         >
-          <div className="container mx-auto px-4 py-8 h-full overflow-y-auto">
+          <div className="container mx-auto px-4 py-8 pt-safe h-full overflow-y-auto">
             {/* Menu Header */}
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center space-x-3">
@@ -266,7 +243,7 @@ export default function Navigation() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="text-white hover:text-primary text-2xl font-bold rounded-3xl"
+                className="text-foreground hover:text-primary text-2xl font-bold rounded-3xl"
                 data-testid="menu-close-button"
               >
                 ✕
@@ -317,7 +294,7 @@ export default function Navigation() {
             {isAuthed && (
               <Button
                 variant="outline"
-                className="w-full mt-6 border-white/20 text-white hover:bg-white/10"
+                className="w-full mt-6 border-border text-foreground hover:bg-foreground/10"
                 onClick={handleLogout}
                 data-testid="logout-button-mobile"
               >
@@ -329,56 +306,6 @@ export default function Navigation() {
         </div>
       )}
 
-      {/* Quick Actions - Desktop Only */}
-      <div className="hidden lg:block fixed top-32 right-6 z-40">
-        <div className="space-y-3">
-          <div className="text-xs text-muted-foreground text-center mb-2 font-mono">
-            ⚡ Ações Rápidas
-          </div>
-          {quickActions.map((action, index) => {
-            const Icon = action.icon;
-            return (
-              <Button
-                key={index}
-                onClick={action.action}
-                variant={action.variant === "primary" ? "default" : action.variant as any}
-                size="sm"
-                className={`w-full shadow-lg group relative rounded-2xl ${
-                  action.variant === "primary"
-                    ? "bg-white/[0.07]"
-                    : action.variant === "secondary"
-                    ? "bg-white/[0.07]"
-                    : "border-2 border-dashed border-primary/30 hover:border-primary hover:bg-white/[0.07]"
-                }`}
-                data-testid={`quick-action-${action.label.toLowerCase().replace(/\s+/g, '-')}`}
-                title={action.tooltip}
-              >
-                <Icon className="h-4 w-4 mr-2" />
-                {action.label}
-
-                {/* Tooltip */}
-                <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 bg-card border border-border/50 rounded-lg px-3 py-2 text-xs text-foreground opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap backdrop-blur-sm">
-                  {action.tooltip}
-                  <div className="absolute left-full top-1/2 -translate-y-1/2 border-4 border-transparent border-l-border/50"></div>
-                </div>
-              </Button>
-            );
-          })}
-
-          {/* Status Indicator */}
-          <div className="mt-4 p-3 bg-white/[0.07] border border-white/10 rounded-2xl backdrop-blur-md">
-            <div className="text-xs text-center space-y-1">
-              <div className="flex items-center justify-center space-x-1 text-neon-green">
-                <div className="w-2 h-2 bg-neon-green rounded-full"></div>
-                <span>Sistema Online</span>
-              </div>
-              <div className="text-muted-foreground">
-                IA Ativa • Dados Atualizados
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </>
   );
 }

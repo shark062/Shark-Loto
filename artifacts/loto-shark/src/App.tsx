@@ -25,6 +25,7 @@ import Sobre from "@/pages/Sobre";
 import Admin from "@/pages/Admin";
 import { useAutoCheckGames } from "@/hooks/useAutoCheckGames";
 import BottomNav from "@/components/BottomNav";
+import Navigation from "@/components/Navigation";
 function Router() {
   return (
     <Switch>
@@ -57,7 +58,9 @@ function AppContent() {
   }, []);
   return (
     <div className="min-h-screen text-foreground" style={{ position: 'relative' }}>
-      <div style={{
+      <div
+        className="app-bg"
+        style={{
         position: 'fixed',
         inset: 0,
         backgroundImage: "url('/bg-futurista.webp')",
@@ -66,9 +69,11 @@ function AppContent() {
         backgroundRepeat: 'no-repeat',
         zIndex: 0,
       }} />
-      {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. pb-16 evita que o conteúdo fique atrás da barra fixa. */}
-      <div style={{ position: 'relative', zIndex: 1 }} className="pb-16 lg:pb-0">
+      {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. pb evita que o conteúdo fique atrás da barra fixa, somando a safe-area do aparelho. */}
+      <div style={{ position: 'relative', zIndex: 1 }} className="pb-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         <Toaster />
+        {/* Cabeçalho global (Fase 5): antes cada página renderizava <Navigation />; agora o layout o renderiza uma única vez, então Dashboard, Histórico, Admin, Login e 404 também têm menu e troca de tema. */}
+        <Navigation />
         <Router />
         <BottomNav />
       </div>

@@ -15,15 +15,7 @@ export default function BottomNav() {
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden">
       {/* glass bar */}
-      <div
-        className="border-t border-white/10 flex items-stretch"
-        style={{
-          background: "rgba(5,5,20,0.88)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        }}
-      >
+      <div className="border-t border-border bg-card/95 backdrop-blur-md flex items-stretch pb-safe">
         {navItems.map(({ href, label, icon: Icon }) => {
           const active = location === href;
           return (
