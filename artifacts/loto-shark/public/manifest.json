@@ -1,5 +1,5 @@
 {
-  "name": "Loto Shark - Análise Inteligente de Loterias",
+  "name": "Loto Shark",
   "short_name": "Loto Shark",
   "description": "Plataforma de análise estatística de loterias brasileiras com IA — histórico de sorteios, sem promessa de resultado",
   "start_url": "/",
@@ -8,7 +8,10 @@
   "orientation": "portrait-primary",
   "background_color": "#0a0a1a",
   "theme_color": "#00ffff",
-  "categories": ["productivity", "utilities"],
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/icon-192.png",
@@ -20,7 +23,13 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
