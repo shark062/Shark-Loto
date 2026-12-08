@@ -62,7 +62,7 @@ export const PROVIDER_ENV_KEYS: Record<string, string[]> = {
 
 /**
  * Prioridade de chave:
- * 1. Variável ENV do ambiente (Render/Replit)
+ * 1. Variável ENV do ambiente (Render)
  * 2. Banco de dados
  * 3. null (não configurada)
  */

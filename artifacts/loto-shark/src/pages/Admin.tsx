@@ -617,7 +617,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             <CheckCircle className="h-4 w-4 text-green-400 flex-shrink-0 mt-0.5" />
             <p className="text-xs text-green-300">
               <strong>{dbStored} chave{dbStored > 1 ? "s" : ""} salva{dbStored > 1 ? "s" : ""} no banco Neon</strong> — funcionam em qualquer ambiente,
-              sem depender de variáveis de ambiente ou Replit.
+              sem depender de variáveis de ambiente.
             </p>
           </div>
         )}

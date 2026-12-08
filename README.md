@@ -16,7 +16,7 @@ Plataforma de análise de loterias brasileiras com inteligência artificial. Ana
 
 - [Node.js 24+](https://nodejs.org/)
 - [pnpm](https://pnpm.io/)
-- PostgreSQL (provisionado automaticamente no Replit)
+- PostgreSQL (Neon — configurado via `NEON_DATABASE_URL`; deploy no Render, ver `render.yaml`)
 
 ## Configuração
 
@@ -41,7 +41,7 @@ Edite `.env` com suas chaves de API. **Pelo menos um provedor de IA deve estar c
 | `MISTRAL_API_KEY` | Mistral AI | https://console.mistral.ai/ |
 | `COHERE_API_KEY` | Cohere | https://dashboard.cohere.com/api-keys |
 
-> **No Replit:** use a aba **Secrets** do painel lateral para configurar as variáveis — nunca crie um arquivo `.env` manualmente no Replit.
+> **No Render:** configure as variáveis na aba **Environment** do serviço no dashboard do Render — nunca commite um arquivo `.env` com valores reais.
 
 ### 2. Instalar dependências
 

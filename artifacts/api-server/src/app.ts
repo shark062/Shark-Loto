@@ -42,9 +42,6 @@ app.use(
 const allowedOrigins: Array<string | RegExp> = [
   /^https?:\/\/localhost(:\d+)?$/,
   /\.onrender\.com$/,
-  /\.replit\.dev$/,
-  /\.replit\.app$/,
-  /\.repl\.co$/,
   /\.netlify\.app$/,
   /\.vercel\.app$/,
   /\.render\.com$/,
