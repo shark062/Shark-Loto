@@ -24,6 +24,7 @@ import { getOptionalUserId, requireAuth } from "../lib/auth";
 import { parseBody, analysisGamesSchema, learningRunSchema, MAX_GAMES_PER_REQUEST } from "../lib/validation";
 import { runAnalysisPipeline } from "../lib/orchestrator";
 import {
+  getLastLearningEvent,
   getLearningState,
   persistDraw,
   scoreEngineGamesAndReweight,
@@ -53,6 +54,7 @@ router.get("/learning", async (req: Request, res: Response) => {
         hitRateRatio: hitRateRatio(state),
         perLogic: state.perLogic,
         updatedAt: state.updatedAt,
+        lastEvent: await getLastLearningEvent(id),
       });
     }
     res.json({
@@ -100,7 +102,12 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
       lotteryId,
       contestNumber,
       isNewContest: isNew,
+      // Guarda de exatamente-uma-vez: se o loop autônomo (ou uma chamada
+      // anterior) já aprendeu este concurso, nada é re-pesado.
+      alreadyLearned: scored.alreadyLearned,
       gamesScored: scored.results.length,
+      userGamesScored: scored.userGamesScored,
+      probesScored: scored.probesScored,
       state: scored.state,
       events: scored.events,
       note: HONESTY_NOTE,

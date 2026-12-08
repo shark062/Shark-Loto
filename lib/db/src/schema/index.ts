@@ -135,9 +135,30 @@ export const learningEventsTable = pgTable("learning_events", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
   index("learning_events_lottery_id_idx").on(table.lotteryId),
+  index("learning_events_lottery_contest_idx").on(table.lotteryId, table.contestNumber),
 ]);
 
 export type LearningEvent = typeof learningEventsTable.$inferSelect;
+
+// ── Jogos-sonda do aprendizado autônomo ────────────────────────────────────
+// Jogos gerados pelo próprio sistema (3 por lógica) para o próximo concurso,
+// mesmo sem nenhum usuário jogando. Quando o resultado sai, são pontuados e
+// entram no mesmo re-peso dos jogos de usuários. Não pertencem a usuário
+// nenhum: nunca aparecem nas telas nem nas estatísticas de usuário.
+export const learningProbesTable = pgTable("learning_probes", {
+  id: serial("id").primaryKey(),
+  lotteryId: text("lottery_id").notNull(),
+  contestNumber: integer("contest_number").notNull(),
+  logic: text("logic").notNull(),
+  numbers: jsonb("numbers").notNull().$type<number[]>(),
+  hits: integer("hits"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  scoredAt: timestamp("scored_at"),
+}, (table) => [
+  index("learning_probes_lottery_contest_idx").on(table.lotteryId, table.contestNumber),
+]);
+
+export type LearningProbe = typeof learningProbesTable.$inferSelect;
 
 // ── Chaves de API do usuário (Provedores IA) ────────────────────────────────
 // Cada usuário pode salvar a própria chave de cada provedor. A chave NUNCA é

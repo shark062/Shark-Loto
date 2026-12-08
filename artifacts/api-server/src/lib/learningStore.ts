@@ -1,16 +1,39 @@
 /**
- * Persistência do aprendizado contínuo (Fase 4) — lib/learningStore.ts.
+ * Persistência do aprendizado contínuo — lib/learningStore.ts.
  *
  * Tabelas (criadas em runMigrations, @workspace/db):
- * - draw_history: cada sorteio novo (cobre o item 7.2 pendente da Fase 3).
+ * - draw_history: cada sorteio conhecido (um por concurso/modalidade).
  * - learning_state: mistura das lógicas + acertos vs esperados por modalidade.
- * - learning_events: auditoria de cada re-peso.
+ * - learning_events: auditoria de cada aprendizado — e a GUARDA de
+ *   exatamente-uma-vez: se já existe evento para (modalidade, concurso),
+ *   o aprendizado daquele concurso NÃO roda de novo (nem pelo loop
+ *   autônomo, nem pelo endpoint manual, nem pelo orquestrador).
+ * - learning_probes: jogos-sonda gerados pelo sistema (3 por lógica) para o
+ *   próximo concurso, mesmo sem usuários. Pontuados junto com os jogos de
+ *   usuários no mesmo re-peso; nunca aparecem para usuários.
+ *
+ * Quem alimenta o aprendizado: TODOS os jogos gerados pelo sistema para o
+ * concurso (motor estatístico, Shark Master, avançado e demais estratégias
+ * automáticas), estejam pendentes ou já conferidos pelo cliente — os
+ * acertos são recalculados a partir dos números do sorteio, então a
+ * conferência do cliente não "rouba" jogos do aprendizado. Jogos MANUAIS
+ * (strategy='manual') ficam fora: são escolha do usuário, não do sistema.
  *
  * Tudo aqui é best-effort: sem banco (modo degradado) as funções apenas
  * logam e devolvem valores padrão — a análise nunca quebra por causa disso.
+ * A escrita do aprendizado (jogos + sondas + estado + evento) é uma única
+ * transação com advisory lock por modalidade: ou grava tudo, ou nada —
+ * um crash no meio não gera contagem dupla na próxima tentativa.
  */
-import { db, drawHistoryTable, learningEventsTable, learningStateTable, userGamesTable } from "@workspace/db";
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import {
+  db,
+  drawHistoryTable,
+  learningEventsTable,
+  learningProbesTable,
+  learningStateTable,
+  userGamesTable,
+} from "@workspace/db";
+import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import {
   defaultLearningState,
   expectedHitsForGame,
@@ -22,55 +45,86 @@ import {
 } from "@workspace/lottery-engine";
 import { logger } from "./logger";
 
+type Executor = Pick<typeof db, "select" | "insert" | "update">;
+
+async function readLearningState(lotteryId: string, executor: Executor): Promise<LearningState> {
+  const [row] = await executor
+    .select()
+    .from(learningStateTable)
+    .where(eq(learningStateTable.lotteryId, lotteryId))
+    .limit(1);
+  if (!row) return defaultLearningState(lotteryId);
+  return {
+    lotteryId: row.lotteryId,
+    mix: row.mix as Record<GameLogic, number>,
+    gamesScored: row.gamesScored,
+    totalHits: row.totalHits,
+    expectedHits: Number(row.expectedHits),
+    perLogic: row.perLogic as Record<GameLogic, { games: number; hits: number; expectedHits: number }>,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 export async function getLearningState(lotteryId: string): Promise<LearningState> {
   try {
-    const [row] = await db
-      .select()
-      .from(learningStateTable)
-      .where(eq(learningStateTable.lotteryId, lotteryId))
-      .limit(1);
-    if (!row) return defaultLearningState(lotteryId);
-    return {
-      lotteryId: row.lotteryId,
-      mix: row.mix as Record<GameLogic, number>,
-      gamesScored: row.gamesScored,
-      totalHits: row.totalHits,
-      expectedHits: Number(row.expectedHits),
-      perLogic: row.perLogic as Record<GameLogic, { games: number; hits: number; expectedHits: number }>,
-      updatedAt: row.updatedAt.toISOString(),
-    };
+    return await readLearningState(lotteryId, db);
   } catch (err) {
     logger.warn({ err, lotteryId }, "learningStore: sem banco — estado padrão");
     return defaultLearningState(lotteryId);
   }
 }
 
-export async function saveLearningState(state: LearningState): Promise<void> {
-  try {
-    await db
-      .insert(learningStateTable)
-      .values({
-        lotteryId: state.lotteryId,
+async function writeLearningState(state: LearningState, executor: Executor): Promise<void> {
+  await executor
+    .insert(learningStateTable)
+    .values({
+      lotteryId: state.lotteryId,
+      mix: state.mix,
+      gamesScored: state.gamesScored,
+      totalHits: state.totalHits,
+      expectedHits: String(state.expectedHits),
+      perLogic: state.perLogic,
+    })
+    .onConflictDoUpdate({
+      target: learningStateTable.lotteryId,
+      set: {
         mix: state.mix,
         gamesScored: state.gamesScored,
         totalHits: state.totalHits,
         expectedHits: String(state.expectedHits),
         perLogic: state.perLogic,
-      })
-      .onConflictDoUpdate({
-        target: learningStateTable.lotteryId,
-        set: {
-          mix: state.mix,
-          gamesScored: state.gamesScored,
-          totalHits: state.totalHits,
-          expectedHits: String(state.expectedHits),
-          perLogic: state.perLogic,
-          updatedAt: new Date(),
-        },
-      });
+        updatedAt: new Date(),
+      },
+    });
+}
+
+export async function saveLearningState(state: LearningState): Promise<void> {
+  try {
+    await writeLearningState(state, db);
   } catch (err) {
     logger.warn({ err, lotteryId: state.lotteryId }, "learningStore: não foi possível salvar estado");
   }
+}
+
+async function writeLearningEvent(
+  executor: Executor,
+  lotteryId: string,
+  contestNumber: number | null,
+  results: ScoredResult[],
+  weightsBefore: Record<GameLogic, number>,
+  weightsAfter: Record<GameLogic, number>,
+): Promise<void> {
+  const avgHits = results.length ? results.reduce((s, r) => s + r.hits, 0) / results.length : 0;
+  const avgExpected = results.length ? results.reduce((s, r) => s + r.expectedHits, 0) / results.length : 0;
+  await executor.insert(learningEventsTable).values({
+    lotteryId,
+    contestNumber,
+    gamesScored: results.length,
+    avgHits: String(Math.round(avgHits * 100) / 100),
+    expectedAvgHits: String(Math.round(avgExpected * 100) / 100),
+    weightsBefore,
+    weightsAfter,
+  });
 }
 
 export async function recordLearningEvent(
@@ -81,26 +135,48 @@ export async function recordLearningEvent(
   weightsAfter: Record<GameLogic, number>,
 ): Promise<void> {
   try {
-    const avgHits = results.length ? results.reduce((s, r) => s + r.hits, 0) / results.length : 0;
-    const avgExpected = results.length ? results.reduce((s, r) => s + r.expectedHits, 0) / results.length : 0;
-    await db.insert(learningEventsTable).values({
-      lotteryId,
-      contestNumber,
-      gamesScored: results.length,
-      avgHits: String(Math.round(avgHits * 100) / 100),
-      expectedAvgHits: String(Math.round(avgExpected * 100) / 100),
-      weightsBefore,
-      weightsAfter,
-    });
+    await writeLearningEvent(db, lotteryId, contestNumber, results, weightsBefore, weightsAfter);
   } catch (err) {
     logger.warn({ err, lotteryId }, "learningStore: não foi possível registrar evento");
   }
 }
 
+export interface LastLearningEvent {
+  contestNumber: number | null;
+  learnedAt: string;
+  gamesScored: number;
+  avgHits: number | null;
+  expectedAvgHits: number | null;
+}
+
+/** Último evento de aprendizado da modalidade (para a tela de métricas). */
+export async function getLastLearningEvent(lotteryId: string): Promise<LastLearningEvent | null> {
+  try {
+    const [row] = await db
+      .select()
+      .from(learningEventsTable)
+      .where(eq(learningEventsTable.lotteryId, lotteryId))
+      .orderBy(desc(learningEventsTable.contestNumber), desc(learningEventsTable.createdAt))
+      .limit(1);
+    if (!row) return null;
+    return {
+      contestNumber: row.contestNumber,
+      learnedAt: row.createdAt.toISOString(),
+      gamesScored: row.gamesScored,
+      avgHits: row.avgHits != null ? Number(row.avgHits) : null,
+      expectedAvgHits: row.expectedAvgHits != null ? Number(row.expectedAvgHits) : null,
+    };
+  } catch (err) {
+    logger.warn({ err, lotteryId }, "learningStore: sem banco — sem último evento");
+    return null;
+  }
+}
+
 /**
  * Persiste um sorteio no histórico. Devolve true se era NOVO (não existia).
- * Sorteios de fallback estático são persistidos com stale=true — nunca como
- * se fossem atuais.
+ * Se já existia marcado como stale e agora chegou fresco, a linha é
+ * promovida (números/fonte/stale atualizados) — sem isso, um concurso
+ * gravado como desatualizado nunca entraria no catch-up do aprendizado.
  */
 export async function persistDraw(
   lotteryId: string,
@@ -111,6 +187,25 @@ export async function persistDraw(
   stale: boolean,
 ): Promise<boolean> {
   try {
+    const [existing] = await db
+      .select({ id: drawHistoryTable.id, stale: drawHistoryTable.stale })
+      .from(drawHistoryTable)
+      .where(
+        and(
+          eq(drawHistoryTable.lotteryId, lotteryId),
+          eq(drawHistoryTable.contestNumber, contestNumber),
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      if (existing.stale && !stale) {
+        await db
+          .update(drawHistoryTable)
+          .set({ numbers, drawDate, source, stale: false })
+          .where(eq(drawHistoryTable.id, existing.id));
+      }
+      return false;
+    }
     const inserted = await db
       .insert(drawHistoryTable)
       .values({ lotteryId, contestNumber, numbers, drawDate, source, stale })
@@ -138,80 +233,427 @@ export async function getStoredDraws(lotteryId: string, count: number): Promise<
   }
 }
 
-function logicFromGame(game: { strategy: string; sharkContexto: unknown }): GameLogic {
-  const ctx = game.sharkContexto as { logic?: string } | null;
-  if (ctx?.logic === "hot" || ctx?.logic === "cold" || ctx?.logic === "balanced") return ctx.logic;
-  return "balanced";
+export interface PendingStoredContest {
+  contestNumber: number;
+  numbers: number[];
 }
 
 /**
- * Confere os jogos pendentes gerados pelo motor contra o resultado que saiu
- * e re-pesa o aprendizado. Só jogos com shark_origem='lottery-engine' entram
- * aqui — jogos de outros motores não alimentam este aprendizado.
- * Devolve os resultados conferidos (vazio se não havia jogo pendente).
+ * Concursos já persistidos (frescos) que ainda NÃO foram aprendidos —
+ * o catch-up do loop autônomo (ex.: instância dormiu e perdeu o sorteio).
+ * Mais antigos primeiro, para o estado evoluir na ordem dos concursos.
+ */
+export async function getPendingStoredContests(
+  lotteryId: string,
+  limit = 50,
+): Promise<PendingStoredContest[]> {
+  try {
+    const rows = await db
+      .select({
+        contestNumber: drawHistoryTable.contestNumber,
+        numbers: drawHistoryTable.numbers,
+      })
+      .from(drawHistoryTable)
+      .leftJoin(
+        learningEventsTable,
+        and(
+          eq(learningEventsTable.lotteryId, drawHistoryTable.lotteryId),
+          eq(learningEventsTable.contestNumber, drawHistoryTable.contestNumber),
+        ),
+      )
+      .where(
+        and(
+          eq(drawHistoryTable.lotteryId, lotteryId),
+          eq(drawHistoryTable.stale, false),
+          isNull(learningEventsTable.id),
+        ),
+      )
+      .orderBy(asc(drawHistoryTable.contestNumber))
+      .limit(limit);
+    return rows.map((r) => ({
+      contestNumber: r.contestNumber,
+      numbers: r.numbers as number[],
+    }));
+  } catch (err) {
+    logger.warn({ err, lotteryId }, "learningStore: sem banco — sem catch-up");
+    return [];
+  }
+}
+
+/**
+ * Concursos (até `upToContest`) que têm sondas ou jogos automáticos
+ * aguardando resultado, mas cujo sorteio ainda não está em draw_history
+ * nem foi aprendido — o loop busca esses sorteios um a um (concurso exato)
+ * para o catch-up não depender de alguém abrir o app.
+ */
+export async function getContestsNeedingDraw(
+  lotteryId: string,
+  upToContest: number,
+): Promise<number[]> {
+  try {
+    // Consultas sequenciais de propósito: o loop é background, não precisa
+    // de rajada paralela no pool.
+    const probeRows = await db
+      .selectDistinct({ contestNumber: learningProbesTable.contestNumber })
+      .from(learningProbesTable)
+      .where(
+        and(
+          eq(learningProbesTable.lotteryId, lotteryId),
+          lte(learningProbesTable.contestNumber, upToContest),
+        ),
+      );
+    const gameRows = await db
+      .selectDistinct({ contestNumber: userGamesTable.contestNumber })
+      .from(userGamesTable)
+      .where(
+        and(
+          eq(userGamesTable.lotteryId, lotteryId),
+          ne(userGamesTable.strategy, "manual"),
+          gte(userGamesTable.contestNumber, upToContest - 30),
+          lte(userGamesTable.contestNumber, upToContest),
+        ),
+      );
+    const storedRows = await db
+      .select({ contestNumber: drawHistoryTable.contestNumber })
+      .from(drawHistoryTable)
+      .where(
+        and(
+          eq(drawHistoryTable.lotteryId, lotteryId),
+          eq(drawHistoryTable.stale, false),
+        ),
+      );
+    const eventRows = await db
+      .select({ contestNumber: learningEventsTable.contestNumber })
+      .from(learningEventsTable)
+      .where(eq(learningEventsTable.lotteryId, lotteryId));
+    const stored = new Set(storedRows.map((r) => r.contestNumber));
+    const learned = new Set(
+      eventRows.map((r) => r.contestNumber).filter((c): c is number => c != null),
+    );
+    const needed = new Set<number>();
+    for (const r of [...probeRows, ...gameRows]) {
+      const c = r.contestNumber;
+      if (c != null && c <= upToContest && !stored.has(c) && !learned.has(c)) {
+        needed.add(c);
+      }
+    }
+    return [...needed].sort((a, b) => a - b);
+  } catch (err) {
+    logger.warn({ err, lotteryId }, "learningStore: sem banco — sem busca de concursos pendentes");
+    return [];
+  }
+}
+
+/** Quantas sondas já existem para (modalidade, concurso). */
+export async function countProbes(lotteryId: string, contestNumber: number): Promise<number> {
+  try {
+    const rows = await db
+      .select({ id: learningProbesTable.id })
+      .from(learningProbesTable)
+      .where(
+        and(
+          eq(learningProbesTable.lotteryId, lotteryId),
+          eq(learningProbesTable.contestNumber, contestNumber),
+        ),
+      );
+    return rows.length;
+  } catch {
+    return 0;
+  }
+}
+
+export interface NewProbe {
+  logic: GameLogic;
+  numbers: number[];
+}
+
+/**
+ * Grava as sondas do concurso se ainda não houver nenhuma — com advisory
+ * lock para duas instâncias não gerarem sondas duplicadas. Devolve quantas
+ * foram criadas (0 se já existiam ou sem banco).
+ */
+export async function createProbesIfAbsent(
+  lotteryId: string,
+  contestNumber: number,
+  probes: NewProbe[],
+): Promise<number> {
+  if (probes.length === 0) return 0;
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`learning-probes:${lotteryId}:${contestNumber}`}))`,
+      );
+      const existing = await tx
+        .select({ id: learningProbesTable.id })
+        .from(learningProbesTable)
+        .where(
+          and(
+            eq(learningProbesTable.lotteryId, lotteryId),
+            eq(learningProbesTable.contestNumber, contestNumber),
+          ),
+        )
+        .limit(1);
+      if (existing.length > 0) return 0;
+      await tx.insert(learningProbesTable).values(
+        probes.map((p) => ({
+          lotteryId,
+          contestNumber,
+          logic: p.logic,
+          numbers: p.numbers,
+        })),
+      );
+      return probes.length;
+    });
+  } catch (err) {
+    logger.warn({ err, lotteryId, contestNumber }, "learningStore: não foi possível gravar sondas");
+    return 0;
+  }
+}
+
+// Estratégias automáticas reconhecidas. Jogos salvos à mão pelo usuário
+// (POST /user/games sem origem do sistema) ficam fora de propósito:
+// só entra no aprendizado o que o sistema gerou.
+const AUTOMATIC_STRATEGIES = new Set([
+  "engine",
+  "shark",
+  "avancado",
+  "hot",
+  "cold",
+  "ai",
+]);
+
+interface LearnableGame {
+  strategy: string;
+  sharkOrigem: string | null;
+  sharkContexto: unknown;
+}
+
+function isAutomaticGame(game: LearnableGame): boolean {
+  if (game.strategy === "manual") return false;
+  if (game.sharkOrigem) return true;
+  return AUTOMATIC_STRATEGIES.has(game.strategy);
+}
+
+/**
+ * Mapeia um jogo para uma das 3 lógicas do aprendizado, de forma
+ * conservadora e documentada:
+ * - sharkContexto.logic válido (motor estatístico) → a própria lógica;
+ * - strategy 'hot'/'cold' → quentes/frias;
+ * - todo o resto (shark master, avançado, mixed, ai, desdobramento,
+ *   origens internas como 'compensacao'/'peso_dinamico'/'aleatorio') →
+ *   'balanced': são motores que misturam frequência e atraso, sem evidência
+ *   para atribuí-los ao balde quente ou frio.
+ */
+function logicFromGame(game: LearnableGame): GameLogic {
+  const ctx = game.sharkContexto as { logic?: string } | null;
+  if (ctx?.logic === "hot" || ctx?.logic === "cold" || ctx?.logic === "balanced") {
+    return ctx.logic;
+  }
+  if (game.strategy === "hot") return "hot";
+  if (game.strategy === "cold") return "cold";
+  return "balanced";
+}
+
+export interface LearnResult {
+  results: ScoredResult[];
+  state: LearningState;
+  events: string[];
+  /** true se o concurso já tinha sido aprendido (nada foi re-pesado). */
+  alreadyLearned: boolean;
+  userGamesScored: number;
+  probesScored: number;
+}
+
+// Serializa o aprendizado por modalidade dentro do processo (loop ×
+// endpoint manual × orquestrador). Entre instâncias, o advisory lock da
+// transação faz o mesmo papel.
+const learningLocks = new Map<string, Promise<unknown>>();
+
+export interface LearnOptions {
+  /**
+   * Inclui jogos automáticos sem concurso definido (contest_number NULL,
+   * gerados quando a busca do próximo concurso falhou). Só faz sentido ao
+   * aprender o concurso mais recente — num catch-up de concurso antigo,
+   * um jogo sem concurso não pode ser atribuído sem risco de contar no
+   * concurso errado.
+   */
+  includeUnassigned?: boolean;
+}
+
+/**
+ * Aprende com um concurso: pontua todos os jogos automáticos dele (de
+ * usuários, pendentes ou já conferidos, + sondas do sistema), atualiza
+ * status/hits e re-pesa a mistura — exatamente uma vez por concurso,
+ * guardado pela existência do learning_event.
+ */
+export async function learnFromContest(
+  lotteryId: string,
+  drawNumbers: number[],
+  contestNumber: number,
+  opts: LearnOptions = {},
+): Promise<LearnResult> {
+  const previous = learningLocks.get(lotteryId) ?? Promise.resolve();
+  const run = previous
+    .catch(() => undefined)
+    .then(() => learnFromContestLocked(lotteryId, drawNumbers, contestNumber, opts));
+  learningLocks.set(lotteryId, run);
+  try {
+    return await run;
+  } finally {
+    if (learningLocks.get(lotteryId) === run) learningLocks.delete(lotteryId);
+  }
+}
+
+async function learnFromContestLocked(
+  lotteryId: string,
+  drawNumbers: number[],
+  contestNumber: number,
+  opts: LearnOptions,
+): Promise<LearnResult> {
+  const rule = getLotteryRule(lotteryId);
+  if (!rule) {
+    return {
+      results: [],
+      state: defaultLearningState(lotteryId),
+      events: [],
+      alreadyLearned: false,
+      userGamesScored: 0,
+      probesScored: 0,
+    };
+  }
+
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`learning:${lotteryId}`}))`,
+      );
+
+      const state = await readLearningState(lotteryId, tx);
+
+      const [existingEvent] = await tx
+        .select({ id: learningEventsTable.id })
+        .from(learningEventsTable)
+        .where(
+          and(
+            eq(learningEventsTable.lotteryId, lotteryId),
+            eq(learningEventsTable.contestNumber, contestNumber),
+          ),
+        )
+        .limit(1);
+      if (existingEvent) {
+        return {
+          results: [],
+          state,
+          events: [
+            `Concurso ${contestNumber} já aprendido anteriormente — nada foi re-pesado.`,
+          ],
+          alreadyLearned: true,
+          userGamesScored: 0,
+          probesScored: 0,
+        };
+      }
+
+      const contestFilter = opts.includeUnassigned
+        ? or(
+            isNull(userGamesTable.contestNumber),
+            eq(userGamesTable.contestNumber, contestNumber),
+          )
+        : eq(userGamesTable.contestNumber, contestNumber);
+
+      const games = await tx
+        .select()
+        .from(userGamesTable)
+        .where(and(eq(userGamesTable.lotteryId, lotteryId), contestFilter));
+      const automaticGames = games.filter(isAutomaticGame);
+
+      const probes = await tx
+        .select()
+        .from(learningProbesTable)
+        .where(
+          and(
+            eq(learningProbesTable.lotteryId, lotteryId),
+            eq(learningProbesTable.contestNumber, contestNumber),
+          ),
+        );
+
+      const drawSet = new Set(drawNumbers);
+      const results: ScoredResult[] = [];
+
+      for (const game of automaticGames) {
+        const nums = (game.selectedNumbers ?? []) as number[];
+        const hits = nums.filter((n) => drawSet.has(n)).length;
+        const won = hits >= rule.minHits;
+        await tx
+          .update(userGamesTable)
+          .set({ matches: hits, hits, status: won ? "won" : "lost", contestNumber })
+          .where(eq(userGamesTable.id, game.id));
+        results.push({
+          logic: logicFromGame(game),
+          hits,
+          expectedHits: expectedHitsForGame(rule, nums.length),
+        });
+      }
+
+      for (const probe of probes) {
+        const nums = (probe.numbers ?? []) as number[];
+        const hits = nums.filter((n) => drawSet.has(n)).length;
+        await tx
+          .update(learningProbesTable)
+          .set({ hits, scoredAt: new Date() })
+          .where(eq(learningProbesTable.id, probe.id));
+        const logic: GameLogic =
+          probe.logic === "hot" || probe.logic === "cold" ? probe.logic : "balanced";
+        results.push({
+          logic,
+          hits,
+          expectedHits: expectedHitsForGame(rule, nums.length),
+        });
+      }
+
+      const weightsBefore = { ...state.mix };
+      const { state: next, events } = reweightLearning(state, results);
+      if (results.length > 0) {
+        await writeLearningState(next, tx);
+      }
+      // O evento é gravado mesmo com 0 jogos: é ele que marca o concurso
+      // como aprendido e impede reprocessamento a cada ciclo.
+      await writeLearningEvent(tx, lotteryId, contestNumber, results, weightsBefore, next.mix);
+
+      return {
+        results,
+        state: next,
+        events,
+        alreadyLearned: false,
+        userGamesScored: automaticGames.length,
+        probesScored: probes.length,
+      };
+    });
+  } catch (err) {
+    logger.warn(
+      { err, lotteryId, contestNumber },
+      "learningStore: aprendizado adiado (banco indisponível?)",
+    );
+    return {
+      results: [],
+      state: await getLearningState(lotteryId),
+      events: [],
+      alreadyLearned: false,
+      userGamesScored: 0,
+      probesScored: 0,
+    };
+  }
+}
+
+/**
+ * Compatibilidade: orquestrador e endpoint manual aprendem o concurso mais
+ * recente (incluindo jogos automáticos sem concurso definido, como antes).
  */
 export async function scoreEngineGamesAndReweight(
   lotteryId: string,
   drawNumbers: number[],
   contestNumber: number,
-): Promise<{ results: ScoredResult[]; state: LearningState; events: string[] }> {
-  const state = await getLearningState(lotteryId);
-  const rule = getLotteryRule(lotteryId);
-  if (!rule) return { results: [], state, events: [] };
-
-  let pending: Array<{ id: number; selectedNumbers: number[]; strategy: string; sharkContexto: unknown }> = [];
-  try {
-    pending = await db
-      .select()
-      .from(userGamesTable)
-      .where(
-        and(
-          eq(userGamesTable.lotteryId, lotteryId),
-          eq(userGamesTable.status, "pending"),
-          eq(userGamesTable.sharkOrigem, "lottery-engine"),
-          // Só o concurso sorteado (ou sem concurso definido, ex.: salvo
-          // à mão). Antes, um jogo gerado para o concurso N+1 era
-          // conferido contra o resultado do concurso N — won/lost falso
-          // e aprendizado re-pesado com acertos do concurso errado.
-          or(
-            isNull(userGamesTable.contestNumber),
-            eq(userGamesTable.contestNumber, contestNumber),
-          ),
-        ),
-      );
-  } catch (err) {
-    logger.warn({ err, lotteryId }, "learningStore: sem banco — aprendizado adiado");
-    return { results: [], state, events: [] };
-  }
-
-  if (pending.length === 0) return { results: [], state, events: [] };
-
-  const results: ScoredResult[] = [];
-  for (const game of pending) {
-    const nums = (game.selectedNumbers ?? []) as number[];
-    const hits = nums.filter((n) => drawNumbers.includes(n)).length;
-    const won = hits >= rule.minHits;
-    try {
-      await db
-        .update(userGamesTable)
-        .set({ matches: hits, hits, status: won ? "won" : "lost", contestNumber })
-        .where(eq(userGamesTable.id, game.id));
-    } catch (err) {
-      logger.warn({ err, gameId: game.id }, "learningStore: falha ao atualizar jogo conferido");
-      continue;
-    }
-    results.push({
-      logic: logicFromGame(game),
-      hits,
-      expectedHits: expectedHitsForGame(rule, nums.length),
-    });
-  }
-
-  if (results.length === 0) return { results: [], state, events: [] };
-
-  const weightsBefore = { ...state.mix };
-  const { state: next, events } = reweightLearning(state, results);
-  await saveLearningState(next);
-  await recordLearningEvent(lotteryId, contestNumber, results, weightsBefore, next.mix);
-  return { results, state: next, events };
+): Promise<LearnResult> {
+  return learnFromContest(lotteryId, drawNumbers, contestNumber, {
+    includeUnassigned: true,
+  });
 }

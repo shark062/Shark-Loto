@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLotteryTypes } from "@/hooks/useLotteryData";
+import { apiFetch } from "@/lib/queryClient";
 import { useMetaReasoningAnalysis, useOptimalCombination } from "@/hooks/useMetaReasoning";
 import { 
   Brain, 
@@ -17,7 +18,8 @@ import {
   Zap,
   Award,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  Scale
 } from "lucide-react";
 import {
   LineChart,
@@ -39,12 +41,101 @@ import {
   AreaChart
 } from "recharts";
 
+// Aprendizado contínuo real: GET /api/analysis/learning (mesmo padrão de
+// AIAnalysis.tsx). Sem dados do servidor, o card mostra vazio — nunca mock.
+interface LearningLastEvent {
+  contestNumber: number;
+  learnedAt: string;
+  gamesScored: number;
+  avgHits: number;
+  expectedAvgHits: number;
+}
+
+interface LearningState {
+  lotteryId: string;
+  mix: { balanced: number; hot: number; cold: number };
+  gamesScored: number;
+  totalHits: number;
+  expectedHits: number;
+  hitRateRatio?: number;
+  perLogic?: unknown;
+  updatedAt?: string;
+  lastEvent?: LearningLastEvent | null;
+}
+
+interface LearningResponse {
+  states: LearningState[];
+  note?: string;
+}
+
+function formatPtBr(value: number | undefined, maxFractionDigits = 1): string {
+  if (value === undefined || !Number.isFinite(value)) return "—";
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: maxFractionDigits }).format(value);
+}
+
+// Pesos vêm como fração (0–1); se vierem já em %, mantém como estão.
+function weightPercent(value: number | undefined): number | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  return value <= 1 ? value * 100 : value;
+}
+
+function formatDateTimePtBr(value: string | undefined): string {
+  if (!value) return "data não informada";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "data não informada";
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export default function AIMetrics() {
   const [selectedLottery, setSelectedLottery] = useState<string>("");
   
   const { data: lotteryTypes } = useLotteryTypes();
   const { data: metaAnalysis, isLoading: loadingMeta } = useMetaReasoningAnalysis(selectedLottery);
   const { data: optimalCombination } = useOptimalCombination(selectedLottery);
+
+  const {
+    data: learningData,
+    isLoading: loadingLearning,
+    isError: learningError,
+  } = useQuery<LearningResponse>({
+    queryKey: ["analysis/learning"],
+    queryFn: async () => {
+      const res = await apiFetch("/api/analysis/learning");
+      if (!res.ok) throw new Error(`Aprendizado indisponível (${res.status})`);
+      const data = await res.json();
+      return {
+        states: Array.isArray(data?.states) ? data.states : [],
+        note: typeof data?.note === "string" ? data.note : undefined,
+      };
+    },
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+
+  const lotteryName = (lotteryId: string) =>
+    lotteryTypes?.find((lottery) => lottery.id === lotteryId)?.displayName ?? lotteryId;
+
+  // Só modalidades com aprendizado de fato (jogos pontuados ou evento
+  // registrado); a selecionada vem primeiro e destacada.
+  const learningStates = (learningData?.states ?? [])
+    .filter(
+      (state) =>
+        state &&
+        typeof state.lotteryId === "string" &&
+        ((state.gamesScored ?? 0) > 0 || state.lastEvent),
+    )
+    .sort((a, b) =>
+      a.lotteryId === selectedLottery ? -1 : b.lotteryId === selectedLottery ? 1 : 0,
+    );
+  const selectedLearningState = selectedLottery
+    ? learningStates.find((state) => state.lotteryId === selectedLottery)
+    : undefined;
 
   // Dados mockados de performance dos modelos com valores realistas
   const mockModelPerformance = [
@@ -136,6 +227,142 @@ export default function AIMetrics() {
             </Select>
           </div>
         </div>
+
+        {/* Aprendizado contínuo — dados reais do servidor, sem mock */}
+        <Card className="sk-card mb-6 text-left">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-white flex items-center gap-2">
+              <Scale className="h-5 w-5 text-secondary" />
+              Aprendizado contínuo
+            </CardTitle>
+            <CardDescription className="text-purple-200">
+              Pesos das lógicas (equilibrado / quentes / frias) re-pesados pelos
+              acertos dos jogos já conferidos, por modalidade.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {loadingLearning ? (
+              <p className="text-sm text-muted-foreground">
+                Carregando aprendizado contínuo…
+              </p>
+            ) : learningError ? (
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Não foi possível carregar o aprendizado contínuo agora. Tente
+                novamente mais tarde.
+              </p>
+            ) : (
+              <>
+                {selectedLottery && !selectedLearningState && (
+                  <p className="text-sm text-muted-foreground">
+                    Ainda nenhum concurso aprendido para{" "}
+                    {lotteryName(selectedLottery)}.
+                    {learningStates.length > 0 &&
+                      " Outras modalidades com aprendizado:"}
+                  </p>
+                )}
+                {learningStates.length === 0 ? (
+                  !selectedLottery && (
+                    <p className="text-sm text-muted-foreground">
+                      Ainda nenhum concurso aprendido. Quando um sorteio novo
+                      conferir os jogos gerados, os pesos aprendidos aparecem
+                      aqui.
+                    </p>
+                  )
+                ) : (
+                  learningStates.map((state) => {
+                    const highlighted = state.lotteryId === selectedLottery;
+                    const weights = [
+                      { label: "Equilibrado", value: weightPercent(state.mix?.balanced) },
+                      { label: "Quentes", value: weightPercent(state.mix?.hot) },
+                      { label: "Frias", value: weightPercent(state.mix?.cold) },
+                    ];
+                    const hasWeights = weights.every((w) => w.value !== undefined);
+                    return (
+                      <div
+                        key={state.lotteryId}
+                        className={`rounded-lg bg-black/30 p-3 text-sm ${
+                          highlighted ? "ring-1 ring-secondary" : ""
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                          <span className="flex items-center gap-2">
+                            {lotteryName(state.lotteryId)}
+                            {highlighted && (
+                              <Badge variant="outline" className="text-secondary border-secondary/40">
+                                Selecionada
+                              </Badge>
+                            )}
+                          </span>
+                          <span className="text-purple-200 font-normal">
+                            {formatPtBr(state.gamesScored, 0)} jogo(s) pontuado(s)
+                          </span>
+                        </div>
+
+                        {hasWeights ? (
+                          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            {weights.map((weight) => (
+                              <div key={weight.label}>
+                                <div className="flex justify-between text-xs mb-1">
+                                  <span className="text-purple-200">{weight.label}</span>
+                                  <span className="text-white font-semibold">
+                                    {formatPtBr(weight.value)}%
+                                  </span>
+                                </div>
+                                <Progress value={weight.value} className="h-1.5" />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Pesos das lógicas não informados.
+                          </p>
+                        )}
+
+                        <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+                          {state.lastEvent ? (
+                            <>
+                              <p>
+                                Último concurso aprendido: nº{" "}
+                                {formatPtBr(state.lastEvent.contestNumber, 0)} •{" "}
+                                {formatDateTimePtBr(state.lastEvent.learnedAt)}
+                              </p>
+                              <p>
+                                Média no último concurso:{" "}
+                                {formatPtBr(state.lastEvent.avgHits, 2)} acertos
+                                por jogo vs{" "}
+                                {formatPtBr(state.lastEvent.expectedAvgHits, 2)}{" "}
+                                esperados ({formatPtBr(state.lastEvent.gamesScored, 0)}{" "}
+                                jogo(s))
+                              </p>
+                            </>
+                          ) : (
+                            <p>Último concurso aprendido: ainda nenhum registrado.</p>
+                          )}
+                          <p>
+                            Total: {formatPtBr(state.totalHits, 0)} acertos vs{" "}
+                            {formatPtBr(state.expectedHits)} esperados
+                            {state.hitRateRatio !== undefined &&
+                              Number.isFinite(state.hitRateRatio) &&
+                              ` (razão ${formatPtBr(state.hitRateRatio, 2)})`}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </>
+            )}
+            {learningData?.note && (
+              <p className="text-xs text-muted-foreground">{learningData.note}</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              O aprendizado ajusta os pesos dos padrões históricos observados;
+              ele não muda a probabilidade de sorteios futuros — cada
+              combinação continua com a mesma chance.
+            </p>
+          </CardContent>
+        </Card>
 
         {/* Main Content */}
         <Tabs defaultValue="overview" className="w-full">

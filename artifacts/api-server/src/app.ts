@@ -22,6 +22,7 @@ import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "./lib/lotte
 import { runEnsemble } from "./lib/aiEnsemble";
 import type { LotteryContext } from "./lib/aiEnsemble";
 import { getOptionalUserId, logAuthConfigStatus } from "./lib/auth";
+import { startLearningLoop } from "./lib/learningLoop";
 
 const app: Express = express();
 
@@ -310,6 +311,10 @@ app.post("/api/meta-reasoning/feedback", async (req: Request, res: Response) => 
   } catch (err) {
     logger.error({ err }, "Falha ao inicializar providers (banco indisponível?)");
   }
+  // Aprendizado contínuo autônomo: roda sozinho após cada sorteio (e em
+  // catch-up no boot), mesmo sem ninguém online. Best-effort: sem banco,
+  // cada ciclo apenas loga e tenta de novo no próximo.
+  startLearningLoop();
 })();
 
 export default app;

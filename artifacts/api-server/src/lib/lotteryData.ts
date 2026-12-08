@@ -411,6 +411,17 @@ async function fetchDraw(lotteryId: string, contestNumber: number): Promise<numb
   return null;
 }
 
+/**
+ * Busca as dezenas de um concurso específico (catch-up do aprendizado
+ * autônomo: concurso exato, nunca inferido pela posição no histórico).
+ */
+export async function fetchDrawByContest(
+  lotteryId: string,
+  contestNumber: number,
+): Promise<number[] | null> {
+  return fetchDraw(lotteryId, contestNumber);
+}
+
 export async function fetchHistoricalDraws(lotteryId: string, count: number = 30): Promise<number[][]> {
   const cached = cache[lotteryId];
 

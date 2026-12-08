@@ -139,6 +139,22 @@ export async function runMigrations(): Promise<void> {
         "created_at" timestamp NOT NULL DEFAULT now()
       );
       CREATE INDEX IF NOT EXISTS "learning_events_lottery_id_idx" ON "learning_events" ("lottery_id");
+      CREATE INDEX IF NOT EXISTS "learning_events_lottery_contest_idx" ON "learning_events" ("lottery_id", "contest_number");
+
+      -- Jogos-sonda do aprendizado autônomo: 9 por concurso (3 por lógica),
+      -- gerados pelo sistema mesmo sem usuários. Pontuados quando o
+      -- resultado sai; nunca aparecem para usuários.
+      CREATE TABLE IF NOT EXISTS "learning_probes" (
+        "id" serial PRIMARY KEY,
+        "lottery_id" text NOT NULL,
+        "contest_number" integer NOT NULL,
+        "logic" text NOT NULL,
+        "numbers" jsonb NOT NULL,
+        "hits" integer,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "scored_at" timestamp
+      );
+      CREATE INDEX IF NOT EXISTS "learning_probes_lottery_contest_idx" ON "learning_probes" ("lottery_id", "contest_number");
 
       -- Chaves de API do usuário (Provedores IA): a chave é guardada
       -- criptografada (AES-256-GCM, "iv:tag:ciphertext" em base64) — nunca

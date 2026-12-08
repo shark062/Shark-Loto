@@ -151,13 +151,15 @@ export async function runAnalysisPipeline(
           latest.stale ?? false,
         );
       }
-      // Persiste também os sorteios anteriores (concurso inferido pela ordem).
-      if (latestContest) {
-        for (let i = 1; i < draws.length; i++) {
-          await persistDraw(lotteryId, latestContest - i, draws[i], null, source, stale);
-        }
-      }
-      // Concurso novo → confere jogos do motor e re-pesa o aprendizado.
+      // Só o concurso mais recente é persistido aqui: o número dele é
+      // conhecido. Persistir os anteriores inferindo o concurso pela
+      // posição no array (latest-i) rotulava errado quando uma busca do
+      // histórico falhava e o array deslocava — o aprendizado podia
+      // pontuar jogos contra o resultado de outro concurso. Concursos
+      // antigos que faltam são buscados um a um pelo loop autônomo
+      // (fetchDrawByContest, concurso exato).
+      // Concurso novo → confere jogos do sistema e re-pesa o aprendizado
+      // (uma única vez por concurso — guarda no learningStore).
       if (isNewContest && latestContest && latestNumbers.length > 0) {
         const scored = await scoreEngineGamesAndReweight(lotteryId, latestNumbers, latestContest);
         learning = { state: scored.state, events: scored.events };
@@ -200,19 +202,22 @@ export async function generateEngineGames(
   draws: number[][],
   count: number,
   gameSize?: number,
+  logicsOverride?: GameLogic[],
 ): Promise<SuggestedGame[]> {
   const rule = getLotteryRule(lotteryId);
   if (!rule) throw new Error(`Loteria não encontrada: ${lotteryId}`);
   const state = await getLearningState(lotteryId);
   const logics: GameLogic[] =
-    count <= 3
-      ? (["balanced", "hot", "cold"] as GameLogic[]).slice(0, count)
-      : [
-          "balanced",
-          "hot",
-          "cold",
-          ...Array.from({ length: count - 3 }, () => pickLogic(state.mix)),
-        ];
+    logicsOverride && logicsOverride.length > 0
+      ? Array.from({ length: count }, (_, i) => logicsOverride[i % logicsOverride.length])
+      : count <= 3
+        ? (["balanced", "hot", "cold"] as GameLogic[]).slice(0, count)
+        : [
+            "balanced",
+            "hot",
+            "cold",
+            ...Array.from({ length: count - 3 }, () => pickLogic(state.mix)),
+          ];
   const analysis = analyzeDraws(rule, draws, { gamesCount: count, gameSize, logics });
   return analysis.suggestedGames;
 }
