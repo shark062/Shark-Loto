@@ -32,7 +32,7 @@ export default function Dashboard() {
             </p>
           </div>
           
-          <Link href="/generate" className="cyber-button px-8 py-4 bg-primary text-black font-bold rounded-xl font-display uppercase tracking-widest hover:shadow-[0_0_30px_rgba(0,255,255,0.4)]">
+          <Link href="/generator" className="cyber-button px-8 py-4 bg-primary text-black font-bold rounded-xl font-display uppercase tracking-widest hover:shadow-[0_0_30px_rgba(0,255,255,0.4)]">
             Start Engine
           </Link>
         </div>
@@ -139,7 +139,7 @@ export default function Dashboard() {
               Neural networks calibrated. Probability engine online. 
               Start generating your next winning combination.
             </p>
-            <Link href="/generate" className="flex items-center gap-2 text-primary hover:text-white transition-colors group">
+            <Link href="/generator" className="flex items-center gap-2 text-primary hover:text-white transition-colors group">
               <span className="font-ui font-bold tracking-wider">EXECUTE PROTOCOL</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>

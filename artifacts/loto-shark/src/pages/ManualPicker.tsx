@@ -108,7 +108,8 @@ export default function ManualPicker() {
     }
 
     try {
-      await apiRequest('POST', '/api/games', {
+      // POST /api/games não existe — o endpoint de salvar jogo é /api/user/games (autenticado).
+      await apiRequest('POST', '/api/user/games', {
         lotteryId: selectedLottery,
         selectedNumbers,
         strategy: 'manual'

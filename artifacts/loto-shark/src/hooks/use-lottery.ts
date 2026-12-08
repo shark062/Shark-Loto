@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type GenerateNumbersRequest, type CreateGeneratedGameRequest } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 
 export function useLotteryGames(type?: string) {
@@ -44,29 +44,6 @@ export function useAnalysis(type: string) {
   });
 }
 
-export function useGenerateNumbers() {
-  const { toast } = useToast();
-  return useMutation({
-    mutationFn: async (data: GenerateNumbersRequest) => {
-      const res = await fetch(api.lottery.generate.path, {
-        method: api.lottery.generate.method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to generate numbers");
-      return api.lottery.generate.responses[200].parse(await res.json());
-    },
-    onError: (error) => {
-      toast({
-        title: "Generation Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-}
-
 export function useUserGames() {
   return useQuery({
     queryKey: [api.userGames.list.path],
@@ -75,38 +52,6 @@ export function useUserGames() {
       if (!res.ok) throw new Error("Failed to fetch your games");
       return api.userGames.list.responses[200].parse(await res.json());
     },
-  });
-}
-
-export function useSaveGame() {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  
-  return useMutation({
-    mutationFn: async (data: CreateGeneratedGameRequest) => {
-      const res = await fetch(api.userGames.create.path, {
-        method: api.userGames.create.method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to save game");
-      return api.userGames.create.responses[201].parse(await res.json());
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [api.userGames.list.path] });
-      toast({
-        title: "Game Saved!",
-        description: "Your game has been saved to history.",
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Could not save game. Try again.",
-        variant: "destructive",
-      });
-    }
   });
 }
 

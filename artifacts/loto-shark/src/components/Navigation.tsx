@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/authClient";
+import { apiFetch } from "@/lib/queryClient";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Menu,
+  LogOut,
   Flame,
   Dice6,
   Trophy,
@@ -24,6 +27,25 @@ import {
 export default function Navigation() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [location, setLocation] = useLocation();
+  const [isAuthed, setIsAuthed] = useState(false);
+
+  // O usuário não tinha como sair pelo app (só existia authClient.logout()
+  // e POST /api/auth/logout). Mostra o botão Sair quando há sessão.
+  useEffect(() => {
+    setIsAuthed(authClient.isAuthenticated());
+  }, [location]);
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // O logout local vale mesmo se a API estiver fora do ar.
+    }
+    authClient.logout();
+    setIsAuthed(false);
+    setIsMobileMenuOpen(false);
+    setLocation("/login");
+  };
 
   // Hide body scroll when menu is open
   useEffect(() => {
@@ -171,7 +193,20 @@ export default function Navigation() {
             </div>
 
             {/* Menu Button - Top Right */}
-            <div className="flex items-center">
+            <div className="flex items-center gap-1">
+              {isAuthed && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-white hover:bg-white/20"
+                  onClick={handleLogout}
+                  data-testid="logout-button"
+                  title="Sair da conta"
+                >
+                  <LogOut className="h-5 w-5" />
+                  <span className="hidden sm:inline ml-2 text-sm">Sair</span>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -277,6 +312,19 @@ export default function Navigation() {
                 );
               })}
             </nav>
+
+            {/* Logout no menu mobile */}
+            {isAuthed && (
+              <Button
+                variant="outline"
+                className="w-full mt-6 border-white/20 text-white hover:bg-white/10"
+                onClick={handleLogout}
+                data-testid="logout-button-mobile"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Sair da conta
+              </Button>
+            )}
           </div>
         </div>
       )}

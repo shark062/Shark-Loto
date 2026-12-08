@@ -8,7 +8,6 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import HeatMap from "@/pages/HeatMap";
 import Generator from "@/pages/Generator";
-import Generate from "@/pages/Generate";
 import Results from "@/pages/Results";
 import AIAnalysis from "@/pages/AIAnalysis";
 import AIAssistant from "@/pages/AIAssistant";
@@ -25,6 +24,7 @@ import Premium from "@/pages/Premium";
 import Sobre from "@/pages/Sobre";
 import Admin from "@/pages/Admin";
 import { useAutoCheckGames } from "@/hooks/useAutoCheckGames";
+import BottomNav from "@/components/BottomNav";
 function Router() {
   return (
     <Switch>
@@ -34,7 +34,6 @@ function Router() {
       <Route path="/premium" component={Premium} />
       <Route path="/heat-map" component={HeatMap} />
       <Route path="/generator" component={Generator} />
-      <Route path="/generate" component={Generate} />
       <Route path="/results" component={Results} />
       <Route path="/ai-analysis" component={AIAnalysis} />
       <Route path="/ai-assistant" component={AIAssistant} />
@@ -61,15 +60,17 @@ function AppContent() {
       <div style={{
         position: 'fixed',
         inset: 0,
-        backgroundImage: "url('/bg-futurista.png')",
+        backgroundImage: "url('/bg-futurista.webp')",
         backgroundSize: 'cover',
         backgroundPosition: 'center center',
         backgroundRepeat: 'no-repeat',
         zIndex: 0,
       }} />
-      <div style={{ position: 'relative', zIndex: 1 }}>
+      {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. pb-16 evita que o conteúdo fique atrás da barra fixa. */}
+      <div style={{ position: 'relative', zIndex: 1 }} className="pb-16 lg:pb-0">
         <Toaster />
         <Router />
+        <BottomNav />
       </div>
     </div>
   );

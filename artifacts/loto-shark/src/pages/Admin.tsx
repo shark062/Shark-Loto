@@ -328,15 +328,6 @@ function ProviderCard({
           </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                onClick={() => setEditKey(true)}
-                className="bg-primary/20 hover:bg-primary/40 text-primary border border-primary/30"
-              >
-                <Key className="h-3 w-3 mr-1" />
-                {hasKey ? "Trocar Chave" : "Adicionar Chave"}
-              </Button>
-
               {hasKey && (
                 <Button
                   size="sm"
@@ -364,7 +355,6 @@ function ProviderCard({
               </Button>
 
             </div>
-          )}
         </div>
       )}
     </div>

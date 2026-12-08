@@ -54,7 +54,7 @@ import BettingPlatformIntegration from "@/components/BettingPlatformIntegration"
 const generateGameSchema = z.object({
   lotteryId: z.string().min(1, "Selecione uma modalidade"),
   numbersCount: z.number().min(1).optional(),
-  gamesCount: z.number().min(1).max(100).optional(),
+  gamesCount: z.number().min(1).max(20).optional(),
   strategy: z.enum(['hot', 'cold', 'mixed', 'ai', 'shark', 'manual']),
 }).superRefine((data, ctx) => {
   if (data.strategy !== 'manual') {
@@ -427,13 +427,13 @@ export default function Generator() {
                       <Label className="flex items-center text-sm font-medium text-foreground mb-2">
                         <Copy className="h-4 w-4 mr-2 text-secondary" />
                         Qtd. Jogos
-                        <span className="ml-2 text-xs text-muted-foreground font-normal">(máx. 100)</span>
+                        <span className="ml-2 text-xs text-muted-foreground font-normal">(máx. 20)</span>
                       </Label>
                       <Input
                         type="number"
                         placeholder="Ex: 5"
                         min={1}
-                        max={100}
+                        max={20}
                         {...form.register('gamesCount', { valueAsNumber: true })}
                         className="bg-input border-border"
                         data-testid="games-count-input"
