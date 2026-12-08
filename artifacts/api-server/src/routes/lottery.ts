@@ -153,11 +153,25 @@ router.get("/", (req, res) => {
 });
 
 // GET /api/lotteries/live-status
+// isLive = verificado contra os dados da Caixa (há sorteio hoje na janela).
+// inWindow = só relógio + calendário (19:30–21:30 no dia de sorteio), mesmo
+// que a API da Caixa esteja fora do ar — o frontend mostra o card ao vivo
+// na janela e, sem verificação, o link do canal em vez de um player vazio.
 router.get("/live-status", async (req, res) => {
-  const candidates = LOTTERIES.filter(l => getIsLive(l.drawDays, l.drawTime));
+  const windowLotteries = LOTTERIES.filter(l => l.isActive && getIsLive(l.drawDays, l.drawTime)).map(l => l.id);
+  const inWindow = windowLotteries.length > 0;
+
+  // Próximo sorteio (o mais próximo entre as modalidades ativas)
+  let nextDrawAt: string | null = null;
+  try {
+    const nextDates = LOTTERIES.filter(l => l.isActive).map(l => getNextDrawDate(l.drawDays, l.drawTime, null).getTime());
+    if (nextDates.length > 0) nextDrawAt = new Date(Math.min(...nextDates)).toISOString();
+  } catch {}
+
+  const candidates = LOTTERIES.filter(l => windowLotteries.includes(l.id));
 
   if (candidates.length === 0) {
-    res.json({ isLive: false, activeLotteries: [] }); return;
+    res.json({ isLive: false, inWindow: false, windowLotteries: [], activeLotteries: [], nextDrawAt, checkedAt: new Date().toISOString() }); return;
   }
 
   const activeLotteries: string[] = [];
@@ -173,7 +187,53 @@ router.get("/live-status", async (req, res) => {
     })
   );
 
-  res.json({ isLive: activeLotteries.length > 0, activeLotteries });
+  res.json({ isLive: activeLotteries.length > 0, inWindow, windowLotteries, activeLotteries, nextDrawAt, checkedAt: new Date().toISOString() });
+});
+
+// GET /api/lotteries/latest-all — último concurso de TODAS as modalidades
+// em uma só chamada (para o painel de resultados em tempo real). Durante a
+// janela de sorteio o cache de 2 min do fetchLatestDraw é ignorado, para o
+// concurso novo aparecer na hora em que a Caixa publicar. Cada item carrega
+// stale/source: dado desatualizado ou indisponível é marcado, nunca
+// apresentado como resultado novo.
+router.get("/latest-all", async (req, res) => {
+  const inWindow = LOTTERIES.some(l => l.isActive && getIsLive(l.drawDays, l.drawTime));
+  const fetchedAt = new Date().toISOString();
+
+  const results = await Promise.all(
+    LOTTERIES.filter(l => l.isActive).map(async (l) => {
+      try {
+        const data = await fetchLatestDraw(l.id, { bypassCache: inWindow });
+        if (!data) {
+          return {
+            lotteryId: l.id, displayName: l.displayName,
+            contestNumber: null, drawnNumbers: [], drawDate: null,
+            estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+          };
+        }
+        const normalized = normalizeDrawData(data, l.id);
+        return {
+          lotteryId: l.id,
+          displayName: l.displayName,
+          contestNumber: normalized?.contestNumber ?? null,
+          drawnNumbers: normalized?.drawnNumbers ?? [],
+          drawDate: normalized?.drawDate ?? null,
+          estimatedPrize: normalized?.estimatedPrize ?? 'R$ 0,00',
+          stale: data.stale ?? false,
+          source: data.source ?? 'desconhecida',
+          available: true,
+        };
+      } catch {
+        return {
+          lotteryId: l.id, displayName: l.displayName,
+          contestNumber: null, drawnNumbers: [], drawDate: null,
+          estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+        };
+      }
+    })
+  );
+
+  res.json({ lotteries: results, fetchedAt, inWindow });
 });
 
 // GET /api/lotteries/:id

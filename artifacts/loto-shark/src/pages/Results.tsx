@@ -8,6 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLotteryTypes } from "@/hooks/useLotteryData";
+import { useLiveStatus } from "@/hooks/useLiveStatus";
+import { runGamesCheck } from "@/lib/autoCheck";
+import { useToast } from "@/hooks/use-toast";
+import { detectNewContests, formatUpdatedAt, type LatestAllResponse } from "@/lib/liveResults";
 import { jsPDF } from "jspdf";
 import {
   Trophy,
@@ -24,6 +28,8 @@ import {
   Radio,
   FileText,
   AlignJustify,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 const CANAL_CAIXA_URL = "https://www.youtube.com/@caixaloterias/live";
@@ -288,16 +294,12 @@ export default function Results() {
 
   const { data: lotteryTypes } = useLotteryTypes();
 
-  const { data: liveStatus } = useQuery({
-    queryKey: ["/api/lotteries/live-status"],
-    queryFn: async () => {
-      const r = await apiFetch('/api/lotteries/live-status');
-      if (!r.ok) return { isLive: false, activeLotteries: [] };
-      return r.json();
-    },
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
+  // Status ao vivo (janela de sorteio + verificação na Caixa) — polling curto
+  // na janela (15s) e normal fora dela; a chave é compartilhada com o hook
+  // global de conferência, então é uma só chamada para o app inteiro.
+  const { toast } = useToast();
+  const liveStatus = useLiveStatus();
+  const inWindow = liveStatus.inWindow;
 
   const { data: userStats, isLoading: statsLoading } = useQuery({
     queryKey: ["/api/users/stats"],
@@ -306,7 +308,7 @@ export default function Results() {
       if (!response.ok) throw new Error('Failed to fetch user stats');
       return response.json();
     },
-    refetchInterval: 30_000,
+    refetchInterval: inWindow ? 15_000 : 30_000,
     refetchOnWindowFocus: false,
     staleTime: 20_000,
   });
@@ -318,7 +320,7 @@ export default function Results() {
       if (!response.ok) throw new Error('Falha ao buscar jogos');
       return response.json();
     },
-    refetchInterval: 30_000,
+    refetchInterval: inWindow ? 15_000 : 30_000,
     refetchOnWindowFocus: false,
     staleTime: 20_000,
   });
@@ -347,6 +349,64 @@ export default function Results() {
   };
 
   const totalPrizeWon = filteredGames.reduce((sum, game) => sum + parseFloat(game.prizeWon || "0"), 0);
+
+  // ─── Últimos resultados oficiais em tempo real ───────────────────────────
+  // Polling curto (15s) durante a janela de sorteio e lento fora dela (5 min).
+  // Quando um concurso NOVO aparece (número maior que o anterior, só de dado
+  // fresco — dado desatualizado nunca dispara), os jogos pendentes são
+  // conferidos na hora, com toast e destaque nos jogos conferidos.
+  const [justCheckedIds, setJustCheckedIds] = useState<number[]>([]);
+  const prevContestsRef = useRef<Record<string, number>>({});
+
+  const { data: latestAll, isFetching: latestFetching, refetch: refetchLatest } = useQuery({
+    queryKey: ["/api/lotteries/latest-all"],
+    queryFn: async (): Promise<LatestAllResponse> => {
+      const r = await apiFetch('/api/lotteries/latest-all');
+      if (!r.ok) return { lotteries: [], fetchedAt: new Date().toISOString(), inWindow: false };
+      return r.json();
+    },
+    refetchInterval: inWindow ? 15_000 : 300_000,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+  });
+
+  useEffect(() => {
+    const items = latestAll?.lotteries ?? [];
+    if (items.length === 0) return;
+    const fresh = detectNewContests(prevContestsRef.current, items);
+    // Registra os concursos atuais (a primeira leitura só inicializa).
+    const snapshot: Record<string, number> = { ...prevContestsRef.current };
+    for (const it of items) {
+      if (it.available && !it.stale && it.contestNumber != null) snapshot[it.lotteryId] = it.contestNumber;
+    }
+    prevContestsRef.current = snapshot;
+    if (fresh.length === 0) return;
+    void (async () => {
+      const summary = await runGamesCheck(queryClient, { force: true });
+      if (!summary.ran || summary.updated === 0) return;
+      const first = fresh[0];
+      if (summary.won > 0 && summary.bestGame) {
+        toast({
+          title: '🎉 Você acertou!',
+          description: `${summary.bestHits} pontos na ${getLotteryName(summary.bestGame.lotteryId)} — concurso #${summary.bestGame.contestNumber ?? first.contestNumber}. ${summary.won} jogo(s) premiado(s).`,
+        });
+      } else {
+        toast({
+          title: 'Resultado novo conferido',
+          description: `${getLotteryName(first.lotteryId)} #${first.contestNumber}: ${summary.updated} jogo(s) conferido(s).`,
+        });
+      }
+      setJustCheckedIds(summary.checkedIds);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestAll]);
+
+  // O destaque "Conferido agora" some depois de 60s.
+  useEffect(() => {
+    if (justCheckedIds.length === 0) return;
+    const t = setTimeout(() => setJustCheckedIds([]), 60_000);
+    return () => clearTimeout(t);
+  }, [justCheckedIds]);
 
   // ─── PDF 1: DETALHADO ─────────────────────────────────────────────────────────
   const exportPDFDetalhado = () => {
@@ -659,17 +719,87 @@ export default function Results() {
           ))}
         </div>
 
-        {/* Card ao vivo — só aparece quando há sorteio em andamento */}
-        {liveStatus?.isLive ? (
+        {/* Transmissão ao vivo — aparece sozinha na janela de sorteio (19:30–21:30).
+            Com transmissão confirmada: player oficial da Caixa. Na janela mas sem
+            confirmação: link do canal em vez de um player vazio. */}
+        {liveStatus.isLive ? (
           <LiveSorteioCard userGames={gamesList} />
+        ) : inWindow ? (
+          <Card className="sk-card border-red-500/40 mb-6">
+            <CardContent className="py-4 space-y-3">
+              <div className="flex items-center gap-3 text-sm">
+                <Tv2 className="h-4 w-4 shrink-0 text-red-400" />
+                <span className="text-foreground">Sorteio em andamento — a transmissão oficial ainda não foi confirmada.</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Os resultados aparecem abaixo assim que a Caixa publicar. Enquanto isso, assista ao vivo no canal oficial.
+              </p>
+              <Button size="sm" variant="outline" onClick={() => window.open(CANAL_CAIXA_URL, '_blank')} className="gap-1.5 text-xs border-red-500/50 text-red-400 hover:bg-red-500/10">
+                <ExternalLink className="h-3.5 w-3.5" /> Abrir canal oficial no YouTube
+              </Button>
+            </CardContent>
+          </Card>
         ) : (
           <Card className="sk-card mb-6">
             <CardContent className="py-4 flex items-center gap-3 text-muted-foreground text-sm">
               <Tv2 className="h-4 w-4 shrink-0" />
-              <span>Nenhum sorteio ao vivo agora. O card de transmissão aparece automaticamente quando houver sorteio em andamento.</span>
+              <span>
+                Nenhum sorteio ao vivo agora. O card de transmissão aparece automaticamente quando houver sorteio em andamento.
+                {liveStatus.nextDrawAt ? ` Próximo sorteio: ${new Date(liveStatus.nextDrawAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}
+              </span>
             </CardContent>
           </Card>
         )}
+
+        {/* Últimos resultados oficiais — atualiza sozinho, sem recarregar */}
+        <Card className="sk-card mb-4">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <CardTitle className="text-primary text-base">Últimos resultados oficiais</CardTitle>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {latestFetching && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Atualizado às {formatUpdatedAt(latestAll?.fetchedAt)}</span>
+                <button onClick={() => void refetchLatest()} className="flex items-center gap-1 text-primary hover:underline">
+                  <RefreshCw className="h-3.5 w-3.5" /> Atualizar agora
+                </button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {!latestAll ? (
+              <div className="animate-pulse text-sm text-muted-foreground py-4 text-center">Carregando resultados...</div>
+            ) : latestAll.lotteries.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">Resultados indisponíveis no momento. Tente atualizar.</p>
+            ) : (
+              <div className="space-y-2">
+                {latestAll.lotteries.map((item) => (
+                  <div key={item.lotteryId} className="rounded-lg bg-white/[0.04] border border-border/50 p-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold">{item.displayName}</span>
+                        {item.contestNumber != null && (
+                          <Badge variant="outline" className="text-xs">#{item.contestNumber}</Badge>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground">{item.drawDate ?? ''}</span>
+                    </div>
+                    {item.available && !item.stale && item.drawnNumbers.length > 0 ? (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {item.drawnNumbers.map((n) => (
+                          <img key={n} src={`/dezenas/dezena_${n.toString().padStart(2, '0')}.svg`} alt={n.toString().padStart(2,'0')} draggable={false} className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />
+                        ))}
+                      </div>
+                    ) : item.available && item.stale ? (
+                      <p className="text-xs text-amber-400 mt-2">⚠️ Desatualizado — aguardando publicação da Caixa.</p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-2">Resultado indisponível no momento.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Filtros */}
         <Card className="sk-card mb-4 p-3">
@@ -700,12 +830,18 @@ export default function Results() {
             ) : (
               <div className="space-y-3">
                 {filteredGames.length > 0 ? filteredGames.map((game: any) => (
-                  <Card key={game.id} className="bg-white/[0.04] border-border/50">
+                  <Card key={game.id} className={`bg-white/[0.04] border-border/50 ${justCheckedIds.includes(game.id) ? 'ring-2 ring-primary/70 border-primary/50' : ''}`}>
                     <CardContent className="p-3">
                       <div className="flex justify-between items-center mb-2 flex-wrap gap-1">
-                        <div className="flex gap-1.5 flex-wrap">
+                        <div className="flex gap-1.5 flex-wrap items-center">
                           <Badge variant="secondary" className="text-xs">{getLotteryName(game.lotteryId)}</Badge>
                           <Badge variant="outline" className="text-xs">#{game.contestNumber}</Badge>
+                          {justCheckedIds.includes(game.id) && (
+                            <Badge className="text-xs bg-primary/20 text-primary border-primary/50">Conferido agora</Badge>
+                          )}
+                          {game.status && game.status !== 'pending' && game.matches != null && (
+                            <span className="text-xs font-semibold text-neon-green">✓ {game.matches} acerto{game.matches !== 1 ? 's' : ''}</span>
+                          )}
                         </div>
                         <div className={`text-sm font-bold ${getMatchesColor(game.matches, game.prizeWon)}`}>
                           R$ {parseFloat(game.prizeWon || "0").toLocaleString('pt-BR', { minimumFractionDigits: 2 })}

@@ -8,13 +8,21 @@ import {
 const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
 
 // Lista de fallbacks em ordem de prioridade
-// 1 - API principal da Caixa
-// 2 - Mirror loteriasapi (Vercel)
-// 3 - API alternativa loteria.go.dev
-export const CAIXA_FALLBACKS: Array<{ name: string; baseUrl: string; timeout: number }> = [
+// 1 - API principal da Caixa (oficial; pode dar 403 fora do Brasil)
+// 2 - Mirror superfacil (dados abertos, sem chave — atualizado logo após cada
+//     sorteio; formato próprio, adaptado em fetchLatestDraw)
+// 3 - Mirror loteriasapi (Vercel)
+// 4 - API alternativa loteria-alt (Vercel)
+// 5 - Mirror loteriascaixa (Heroku, devolve o histórico em array; usa-se o
+//     concurso mais recente — formato próprio, adaptado em fetchLatestDraw)
+export type FallbackFormat = 'caixa' | 'superfacil' | 'array';
+export interface CaixaFallback { name: string; baseUrl: string; timeout: number; path?: (lotteryId: string) => string; format?: FallbackFormat }
+export const CAIXA_FALLBACKS: CaixaFallback[] = [
   { name: 'caixa-principal',  baseUrl: 'https://servicebus2.caixa.gov.br/portaldeloterias/api', timeout: 10000 },
+  { name: 'superfacil',       baseUrl: 'https://loteria.superfacil.site/api/v1',                    timeout: 10000, path: (id) => `/${id}/ultimo/`, format: 'superfacil' },
   { name: 'loteriasapi',      baseUrl: 'https://loteriasapi.vercel.app/api',                    timeout: 8000  },
   { name: 'loteria-alt',      baseUrl: 'https://loterias-api.vercel.app/api',                   timeout: 8000  },
+  { name: 'loteriascaixa',    baseUrl: 'https://loteriascaixa-api.herokuapp.com/api',            timeout: 10000, format: 'array' },
 ];
 
 const CAIXA_HEADERS = {
@@ -145,13 +153,13 @@ type LatestCache = { data: LatestDraw; fetchedAt: number };
 const latestCache: Record<string, LatestCache> = {};
 const LATEST_TTL = 2 * 60 * 1000; // 2 minutos
 
-async function tryFetchCaixa(url: string, timeout = 10000): Promise<Record<string, unknown> | null> {
+async function tryFetchCaixa(url: string, timeout = 10000): Promise<unknown> {
   try {
     const resp = await fetch(url, {
       headers: CAIXA_HEADERS,
       signal: AbortSignal.timeout(timeout),
     });
-    if (resp.ok) return (await resp.json()) as Record<string, unknown>;
+    if (resp.ok) return (await resp.json()) as unknown;
     console.error(`[Caixa] ${url} → HTTP ${resp.status}`);
   } catch (err) {
     console.error(`[Caixa] ${url} → ERRO: ${err instanceof Error ? err.message : String(err)}`);
@@ -159,44 +167,187 @@ async function tryFetchCaixa(url: string, timeout = 10000): Promise<Record<strin
   return null;
 }
 
-export async function fetchLatestDraw(lotteryId: string): Promise<LatestDraw | null> {
-  // Devolve do cache se ainda válido (evita hammer na API da Caixa)
+// ── Adaptadores de mirrors (formatos diferentes do da Caixa) ───────────────
+// Convertem a resposta de cada mirror para o formato da Caixa (dezenas como
+// strings "03", dataApuracao "DD/MM/YYYY", numero, numeroConcursoProximo,
+// dataProximoConcurso). Devolvem null se a resposta não trouxer um sorteio válido.
+
+function toBRDate(iso: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return null;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function parseDrawDate(s: string): Date | null {
+  let m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(s);
+  if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return null;
+}
+
+const DAY_MAP: Record<string, number> = {
+  dom: 0, domingo: 0, sunday: 0,
+  seg: 1, segunda: 1, 'segunda-feira': 1, monday: 1,
+  ter: 2, 'terça': 2, terca: 2, tuesday: 2,
+  qua: 3, quarta: 3, wednesday: 3,
+  qui: 4, quinta: 4, thursday: 4,
+  sex: 5, sexta: 5, friday: 5,
+  'sáb': 6, sab: 6, 'sábado': 6, sabado: 6, saturday: 6,
+};
+
+// Próxima data de sorteio (DD/MM/YYYY) depois de `from` (exclusivo), segundo
+// os dias da semana da modalidade. Usado quando o mirror não informa a data
+// do próximo concurso — nunca se usa data estática antiga para isso.
+function nextDrawDateStr(rule: EngineLotteryRule, from: Date): string | null {
+  const days = rule.drawDays.map(d => DAY_MAP[d.toLowerCase()] ?? -1).filter(d => d >= 0);
+  if (days.length === 0) return null;
+  for (let add = 1; add <= 7; add++) {
+    const cand = new Date(from.getTime() + add * 24 * 60 * 60 * 1000);
+    if (days.includes(cand.getUTCDay())) {
+      const dd = cand.getUTCDate().toString().padStart(2, '0');
+      const mm = (cand.getUTCMonth() + 1).toString().padStart(2, '0');
+      return `${dd}/${mm}/${cand.getUTCFullYear()}`;
+    }
+  }
+  return null;
+}
+
+// Data do sorteio mais recente que já deveria ter sido publicado, segundo o
+// calendário da modalidade (dias de sorteio às drawTime, com 30 min de
+// tolerância para a publicação). Serve para detectar mirror desatualizado:
+// se o último concurso do mirror é anterior a essa data, o mirror está
+// atrasado e o dado é marcado como desatualizado — nunca apresentado como novo.
+// (Em feriado sem sorteio pode marcar como desatualizado por engano; o dado
+// continua sendo exibido, só com o aviso — e se corrige no próximo sorteio.)
+function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null {
+  const days = rule.drawDays.map(d => DAY_MAP[d.toLowerCase()] ?? -1).filter(d => d >= 0);
+  if (days.length === 0) return null;
+  const [h, m] = rule.drawTime.split(':').map(Number);
+  const drawMinutes = h * 60 + m;
+  // "Hoje" em Brasília (UTC-3)
+  const brazilNow = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  const todayMin = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
+  for (let back = 0; back <= 7; back++) {
+    const cand = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate() - back));
+    if (!days.includes(cand.getUTCDay())) continue;
+    // No dia do sorteio, só conta depois de drawTime + 30 min (publicação)
+    if (back === 0 && todayMin < drawMinutes + 30) continue;
+    return cand;
+  }
+  return null;
+}
+
+function adaptSuperfacil(raw: Record<string, unknown>): Record<string, unknown> | null {
+  const concurso = Number(raw.concurso);
+  const dezenas = raw.dezenas as number[] | undefined;
+  const data = typeof raw.data === 'string' ? raw.data : '';
+  if (!concurso || !Array.isArray(dezenas) || dezenas.length === 0 || !data) return null;
+  const proximo = raw.proximo_concurso as { concurso?: number; data?: string } | undefined;
+  return {
+    numero: concurso,
+    dezenas: dezenas.map(n => String(n).padStart(2, '0')),
+    dezenasOrdemSorteio: Array.isArray(raw.ordem_sorteio)
+      ? (raw.ordem_sorteio as number[]).map(n => String(n).padStart(2, '0'))
+      : undefined,
+    dataApuracao: toBRDate(data) ?? data,
+    acumulado: raw.acumulou ?? false,
+    valorArrecadado: raw.arrecadacao ?? 0,
+    valorEstimadoProximoConcurso: raw.estimativa_proximo ?? 0,
+    numeroConcursoProximo: proximo?.concurso ?? concurso + 1,
+    dataProximoConcurso: proximo?.data ? (toBRDate(proximo.data) ?? undefined) : undefined,
+    listaRateioPremio: Array.isArray(raw.rateio) ? raw.rateio : undefined,
+  };
+}
+
+function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<string, unknown> | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const el = raw[0] as Record<string, unknown>;
+  const concurso = Number(el.concurso);
+  const dezenas = el.dezenas as string[] | undefined;
+  const data = typeof el.data === 'string' ? el.data : '';
+  if (!concurso || !Array.isArray(dezenas) || dezenas.length === 0 || !data) return null;
+  const drawDate = parseDrawDate(data);
+  return {
+    numero: concurso,
+    dezenas,
+    dezenasOrdemSorteio: el.dezenasOrdemSorteio,
+    dataApuracao: data,
+    numeroConcursoProximo: concurso + 1,
+    dataProximoConcurso: rule && drawDate ? nextDrawDateStr(rule, drawDate) ?? undefined : undefined,
+  };
+}
+
+export async function fetchLatestDraw(
+  lotteryId: string,
+  opts?: { bypassCache?: boolean },
+): Promise<LatestDraw | null> {
+  // Devolve do cache se ainda válido (evita hammer na API da Caixa).
+  // Durante a janela de sorteio o chamador pode pedir bypassCache para
+  // buscar o resultado na hora em que a Caixa publicar (o cache de 2 min
+  // atrasaria a detecção do concurso novo).
   const cached = latestCache[lotteryId];
-  if (cached && Date.now() - cached.fetchedAt < LATEST_TTL) {
+  if (!opts?.bypassCache && cached && Date.now() - cached.fetchedAt < LATEST_TTL) {
     return cached.data;
   }
 
-  // Tenta cada fallback em ordem de prioridade
+  // Tenta cada fallback em ordem de prioridade, adaptando o formato de cada mirror
   let data: Record<string, unknown> | null = null;
   let source = "";
+  const rule = LOTTERIES.find(l => l.id === lotteryId);
   for (const fb of CAIXA_FALLBACKS) {
-    data = await tryFetchCaixa(`${fb.baseUrl}/${lotteryId}`, fb.timeout);
+    const url = fb.path ? `${fb.baseUrl}${fb.path(lotteryId)}` : `${fb.baseUrl}/${lotteryId}`;
+    const raw = await tryFetchCaixa(url, fb.timeout);
+    if (!raw) {
+      console.warn(`[Caixa] ${fb.name} → falhou, tentando próximo...`);
+      continue;
+    }
+    if (fb.format === 'superfacil') {
+      data = adaptSuperfacil(raw as Record<string, unknown>);
+    } else if (fb.format === 'array') {
+      data = adaptArrayDraw(raw, rule);
+    } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      data = raw as Record<string, unknown>;
+    } else {
+      data = null;
+    }
     if (data) {
       source = fb.name;
       console.info(`[Caixa] ${fb.name} → OK para ${lotteryId}`);
       break;
     }
-    console.warn(`[Caixa] ${fb.name} → falhou, tentando próximo...`);
+    console.warn(`[Caixa] ${fb.name} → resposta inválida, tentando próximo...`);
   }
 
   if (data) {
-    // Merge com dados estáticos quando a API retorna resposta incompleta
-    // (ex: mirrors da Vercel retornam dataProximoConcurso mas não valorEstimadoProximoConcurso)
+    // Merge com dados estáticos apenas para o prêmio estimado, quando o
+    // mirror não informa. Concurso/data do próximo sorteio NUNCA vêm de
+    // dado estático (junho/2026): o próximo concurso é sempre numero + 1 e
+    // a data é calculada pelo calendário da modalidade (ou informada pela API).
     const staticFb = STATIC_DRAW_FALLBACKS[lotteryId];
-    if (staticFb) {
-      if (!data.valorEstimadoProximoConcurso || Number(data.valorEstimadoProximoConcurso) === 0) {
-        data.valorEstimadoProximoConcurso = staticFb.valorEstimadoProximoConcurso;
-      }
-      if (!data.numeroConcursoProximo) {
-        data.numeroConcursoProximo = staticFb.numeroConcursoProximo;
-      }
-      if (!data.dataProximoConcurso) {
-        data.dataProximoConcurso = staticFb.dataProximoConcurso;
-      }
+    const numero = Number(data.numero ?? data.contestNumber ?? 0);
+    if (!data.valorEstimadoProximoConcurso || Number(data.valorEstimadoProximoConcurso) === 0) {
+      if (staticFb) data.valorEstimadoProximoConcurso = staticFb.valorEstimadoProximoConcurso;
+    }
+    if (!data.numeroConcursoProximo && numero > 0) {
+      data.numeroConcursoProximo = numero + 1;
     }
     // Dado fresco da API (4.2): marca a origem para o frontend não confundir
     // com fallback.
-    const fresh: LatestDraw = { ...data, stale: false, source };
+    let stale = false;
+    // Espelho desatualizado: a fonte oficial (caixa-principal) é autoridade
+    // por definição; mirrors são conferidos contra o calendário — se o
+    // último concurso deles é anterior ao sorteio mais recente esperado,
+    // o dado é marcado como desatualizado (nunca apresentado como novo).
+    if (source !== 'caixa-principal' && rule && typeof data.dataApuracao === 'string') {
+      const drawDate = parseDrawDate(data.dataApuracao);
+      const expected = expectedLatestDrawDate(rule, new Date());
+      if (drawDate && expected && drawDate.getTime() < expected.getTime()) {
+        stale = true;
+        console.warn(`[Caixa] ${source} → desatualizado para ${lotteryId}: último concurso ${data.dataApuracao}, esperado ${expected.toISOString().slice(0, 10)}`);
+      }
+    }
+    const fresh: LatestDraw = { ...data, stale, source };
     latestCache[lotteryId] = { data: fresh, fetchedAt: Date.now() };
     return fresh;
   }
