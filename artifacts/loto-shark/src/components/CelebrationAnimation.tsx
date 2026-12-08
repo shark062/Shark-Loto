@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
+import { NEON_PALETTE } from "@/lib/designTokens";
 
 interface CelebrationAnimationProps {
   isVisible: boolean;
@@ -31,7 +32,7 @@ export default function CelebrationAnimation({
     if (isVisible) {
       // Generate confetti particles
       const particles: Confetti[] = [];
-      const colors = ['#00FFFF', '#8B5CF6', '#10F554', '#FF10F0', '#FFD700'];
+      const colors = [...NEON_PALETTE];
 
       for (let i = 0; i < 100; i++) {
         particles.push({

@@ -1,7 +1,6 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -92,7 +91,6 @@ export default function AIMetrics() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
       
       <main className="container mx-auto px-4 py-8">
         {/* Header */}
@@ -222,21 +220,21 @@ export default function AIMetrics() {
               <CardContent>
                 <ResponsiveContainer width="100%" height={400}>
                   <RadarChart data={radarData}>
-                    <PolarGrid stroke="#6366f1" strokeOpacity={0.3} />
-                    <PolarAngleAxis dataKey="subject" stroke="#e9d5ff" />
-                    <PolarRadiusAxis angle={90} domain={[0, 100]} stroke="#e9d5ff" />
+                    <PolarGrid stroke="var(--border)" strokeOpacity={0.6} />
+                    <PolarAngleAxis dataKey="subject" stroke="var(--muted-foreground)" />
+                    <PolarRadiusAxis angle={90} domain={[0, 100]} stroke="var(--muted-foreground)" />
                     <Radar 
                       name="Accuracy" 
                       dataKey="A" 
-                      stroke="#8b5cf6" 
-                      fill="#8b5cf6" 
+                      stroke="var(--chart-1)" 
+                      fill="var(--chart-1)" 
                       fillOpacity={0.6} 
                     />
                     <Radar 
                       name="Confidence" 
                       dataKey="B" 
-                      stroke="#ec4899" 
-                      fill="#ec4899" 
+                      stroke="var(--chart-5)" 
+                      fill="var(--chart-5)" 
                       fillOpacity={0.6} 
                     />
                     <Legend />
@@ -262,9 +260,9 @@ export default function AIMetrics() {
               <CardContent>
                 <ResponsiveContainer width="100%" height={400}>
                   <BarChart data={modelPerformanceData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#6366f1" strokeOpacity={0.2} />
-                    <XAxis dataKey="name" stroke="#e9d5ff" />
-                    <YAxis stroke="#e9d5ff" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.6} />
+                    <XAxis dataKey="name" stroke="var(--muted-foreground)" />
+                    <YAxis stroke="var(--muted-foreground)" />
                     <Tooltip 
                       contentStyle={{ 
                         backgroundColor: 'rgba(15, 23, 42, 0.9)', 
@@ -273,9 +271,9 @@ export default function AIMetrics() {
                       }}
                     />
                     <Legend />
-                    <Bar dataKey="accuracy" fill="#8b5cf6" name="Accuracy %" />
-                    <Bar dataKey="confidence" fill="#ec4899" name="Confidence %" />
-                    <Bar dataKey="successRate" fill="#10b981" name="Success Rate %" />
+                    <Bar dataKey="accuracy" fill="var(--chart-1)" name="Accuracy %" />
+                    <Bar dataKey="confidence" fill="var(--chart-5)" name="Confidence %" />
+                    <Bar dataKey="successRate" fill="var(--chart-2)" name="Success Rate %" />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -291,9 +289,9 @@ export default function AIMetrics() {
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
                   <AreaChart data={timelineData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#6366f1" strokeOpacity={0.2} />
-                    <XAxis dataKey="day" stroke="#e9d5ff" />
-                    <YAxis stroke="#e9d5ff" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" strokeOpacity={0.6} />
+                    <XAxis dataKey="day" stroke="var(--muted-foreground)" />
+                    <YAxis stroke="var(--muted-foreground)" />
                     <Tooltip 
                       contentStyle={{ 
                         backgroundColor: 'rgba(15, 23, 42, 0.9)', 
@@ -302,10 +300,10 @@ export default function AIMetrics() {
                       }}
                     />
                     <Legend />
-                    <Area type="monotone" dataKey="deepseek" stackId="1" stroke="#8b5cf6" fill="#8b5cf6" />
-                    <Area type="monotone" dataKey="gemini" stackId="1" stroke="#ec4899" fill="#ec4899" />
-                    <Area type="monotone" dataKey="openai" stackId="1" stroke="#10b981" fill="#10b981" />
-                    <Area type="monotone" dataKey="anthropic" stackId="1" stroke="#f59e0b" fill="#f59e0b" />
+                    <Area type="monotone" dataKey="deepseek" stackId="1" stroke="var(--chart-1)" fill="var(--chart-1)" />
+                    <Area type="monotone" dataKey="gemini" stackId="1" stroke="var(--chart-5)" fill="var(--chart-5)" />
+                    <Area type="monotone" dataKey="openai" stackId="1" stroke="var(--chart-2)" fill="var(--chart-2)" />
+                    <Area type="monotone" dataKey="anthropic" stackId="1" stroke="var(--chart-3)" fill="var(--chart-3)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </CardContent>

@@ -25,18 +25,19 @@ interface HeatMapGridProps {
 }
 
 function heatStyle(cell: HeatmapCell | undefined): { background: string; border: string } {
-  if (!cell) return { background: "rgba(255,255,255,0.06)", border: "rgba(255,255,255,0.12)" };
+  if (!cell) return { background: "color-mix(in srgb, var(--foreground) 6%, transparent)", border: "color-mix(in srgb, var(--foreground) 12%, transparent)" };
   // Escala divergente pelo z normalizado: -2σ (frio) → 0 (neutro) → +2σ (quente).
+  // Cores via tokens --color-heat-* (index.css); a intensidade varia com o z.
   const h = cell.heat; // 0..1
   if (h >= 0.62) {
-    const a = 0.55 + (h - 0.62) * 1.0;
-    return { background: `rgba(239,68,68,${Math.min(a, 0.95).toFixed(2)})`, border: "rgba(248,113,113,0.9)" };
+    const a = Math.round(Math.min(0.55 + (h - 0.62) * 1.0, 0.95) * 100);
+    return { background: `color-mix(in srgb, var(--color-heat-hot) ${a}%, transparent)`, border: "var(--color-heat-hot-border)" };
   }
   if (h <= 0.38) {
-    const a = 0.55 + (0.38 - h) * 1.0;
-    return { background: `rgba(59,130,246,${Math.min(a, 0.95).toFixed(2)})`, border: "rgba(96,165,250,0.9)" };
+    const a = Math.round(Math.min(0.55 + (0.38 - h) * 1.0, 0.95) * 100);
+    return { background: `color-mix(in srgb, var(--color-heat-cold) ${a}%, transparent)`, border: "var(--color-heat-cold-border)" };
   }
-  return { background: "rgba(245,158,11,0.55)", border: "rgba(251,191,36,0.9)" };
+  return { background: "color-mix(in srgb, var(--color-heat-overdue) 55%, transparent)", border: "var(--color-heat-overdue-border)" };
 }
 
 function cellTitle(cell: HeatmapCell | undefined, number: number): string {
@@ -126,8 +127,8 @@ export default function HeatMapGrid({
                 className="aspect-square relative rounded-full p-0 overflow-hidden shadow-sm hover:scale-105 transition-all duration-200 cursor-pointer"
                 style={{
                   background: style.background,
-                  border: `2px solid ${cell?.overdue ? "#f59e0b" : style.border}`,
-                  boxShadow: cell?.overdue ? "0 0 0 2px rgba(245,158,11,0.35)" : undefined,
+                  border: `2px solid ${cell?.overdue ? "var(--color-heat-overdue)" : style.border}`,
+                  boxShadow: cell?.overdue ? "0 0 0 2px color-mix(in srgb, var(--color-heat-overdue) 35%, transparent)" : undefined,
                 }}
                 title={cellTitle(cell, number)}
                 data-testid={`number-${number}`}

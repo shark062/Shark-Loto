@@ -126,13 +126,12 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
           {/* Nome + regra */}
           <div className="flex-1 min-w-0">
             <h3
-              className="text-base font-bold leading-tight truncate"
-              style={{ color: "#ffffff" }}
+              className="text-base font-bold leading-tight truncate text-foreground"
               data-testid={`lottery-name-${lottery.id}`}
             >
               {lottery.displayName}
             </h3>
-            <p style={{ color: "rgba(255,255,255,0.65)", fontSize: "0.72rem" }} className="mt-0.5">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;
               {lottery.totalNumbers} disponíveis
             </p>
@@ -140,10 +139,9 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
 
           {/* Badge AO VIVO */}
           {isLive && (
-            <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0"
-              style={{ background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.5)" }}>
-              <Radio className="h-3 w-3 animate-pulse" style={{ color: "#f87171" }} />
-              <span style={{ color: "#f87171", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>LIVE</span>
+            <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0 bg-red-500/20 border border-red-500/50">
+              <Radio className="h-3 w-3 animate-pulse text-red-400" />
+              <span className="text-red-400" style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>LIVE</span>
             </div>
           )}
         </div>
@@ -152,17 +150,17 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
         <div
           className="rounded-xl px-4 py-3 mb-3"
           style={{
-            background: hasPrize ? `rgba(5,12,35,0.7)` : "rgba(255,255,255,0.05)",
-            border: hasPrize ? `1px solid ${cfg.glowColor}` : "1px solid rgba(255,255,255,0.08)",
+            background: hasPrize ? "color-mix(in srgb, var(--card) 70%, transparent)" : "color-mix(in srgb, var(--foreground) 5%, transparent)",
+            border: hasPrize ? `1px solid ${cfg.glowColor}` : "1px solid color-mix(in srgb, var(--foreground) 8%, transparent)",
           }}
         >
-          <p style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "4px", fontWeight: 500 }}>
+          <p className="text-muted-foreground" style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "4px", fontWeight: 500 }}>
             Prêmio Estimado
           </p>
           <p
             className="font-black tracking-tight leading-none"
             style={{
-              color: hasPrize ? cfg.prizeColor : "rgba(255,255,255,0.35)",
+              color: hasPrize ? cfg.prizeColor : "var(--muted-foreground)",
               fontSize: hasPrize ? "1.35rem" : "0.95rem",
               textShadow: hasPrize ? `0 0 20px ${cfg.glowColor}` : "none",
             }}
@@ -175,7 +173,7 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
         {/* ── Concurso + Countdown ──────────────────────────────────── */}
         <div className="flex items-center justify-between min-h-[20px]">
           {nextDraw?.contestNumber ? (
-            <div className="flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.72rem" }}>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span>Concurso #{nextDraw.contestNumber}</span>
             </div>
@@ -184,16 +182,13 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
           )}
 
           {isLive ? (
-            <span className="animate-pulse font-bold" style={{ color: "#f87171", fontSize: "0.72rem" }}>
+            <span className="animate-pulse font-bold text-xs text-red-400">
               ● Sorteando agora
             </span>
           ) : hasCountdown && timeLeft ? (
             <div className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 shrink-0" style={{ color: "rgba(255,255,255,0.45)" }} />
-              <span
-                className="font-mono font-bold tabular-nums"
-                style={{ color: "#fbbf24", fontSize: "0.72rem" }}
-              >
+              <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="font-mono font-bold tabular-nums text-xs text-amber-400">
                 {String(timeLeft.days).padStart(2, "0")}d&nbsp;
                 {String(timeLeft.hours).padStart(2, "0")}h&nbsp;
                 {String(timeLeft.minutes).padStart(2, "0")}m&nbsp;
@@ -207,7 +202,7 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
       {/* ── Ações ─────────────────────────────────────────────────────── */}
       <div
         className="flex overflow-hidden"
-        style={{ borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: "4px" }}
+        style={{ borderTop: "1px solid color-mix(in srgb, var(--foreground) 8%, transparent)", marginTop: "4px" }}
       >
         {[
           { icon: <Zap className="h-4 w-4" />, label: "Gerar",     path: `/generator?lottery=${lottery.id}`,     testId: `quick-generate-${lottery.id}` },
@@ -243,19 +238,11 @@ export default function AllLotteriesCard() {
 
   if (!lotteryTypes || lotteryTypes.length === 0) {
     return (
-      <div
-        className="rounded-2xl p-8 text-center"
-        style={{
-          background: "rgba(5,10,30,0.75)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          backdropFilter: "blur(12px)",
-        }}
-      >
-        <Trophy className="h-8 w-8 mx-auto mb-3" style={{ color: "rgba(255,255,255,0.3)" }} />
-        <p className="text-sm mb-4" style={{ color: "rgba(255,255,255,0.6)" }}>Não foi possível carregar as modalidades</p>
+      <div className="sk-card p-8 text-center">
+        <Trophy className="h-8 w-8 mx-auto mb-3 text-muted-foreground" />
+        <p className="text-sm mb-4 text-muted-foreground">Não foi possível carregar as modalidades</p>
         <button
-          className="px-4 py-2 rounded-xl text-sm font-medium"
-          style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", color: "white" }}
+          className="sk-btn-outline"
           onClick={() => window.location.reload()}
         >
           Tentar Novamente
@@ -267,31 +254,19 @@ export default function AllLotteriesCard() {
   return (
     <div>
       {/* Cabeçalho da seção */}
-      <div className="flex items-center justify-between mb-4 px-1">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{ background: "rgba(255,215,0,0.15)", border: "1px solid rgba(255,215,0,0.3)" }}
-          >
-            <Trophy className="h-4 w-4" style={{ color: "#fbbf24" }} />
+      <div className="flex items-center justify-between gap-2 mb-4 px-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="sk-section-header__icon shrink-0">
+            <Trophy className="h-4 w-4 text-amber-400" />
           </div>
-          <div>
-            <h2 className="text-sm font-bold" style={{ color: "#ffffff" }}>Todas as Modalidades</h2>
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.65rem" }} className="mt-0.5">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-foreground truncate">Todas as Modalidades</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground truncate">
               Próximos sorteios · IA integrada
             </p>
           </div>
         </div>
-        <span
-          className="rounded-full px-2.5 py-1"
-          style={{
-            background: "rgba(255,255,255,0.08)",
-            border: "1px solid rgba(255,255,255,0.14)",
-            color: "rgba(255,255,255,0.6)",
-            fontSize: "0.65rem",
-            fontWeight: 500,
-          }}
-        >
+        <span className="sk-section-header__badge shrink-0">
           {lotteryTypes.length} modalidades
         </span>
       </div>

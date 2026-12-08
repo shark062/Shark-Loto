@@ -5,6 +5,7 @@ import { RefreshCw, Trophy, AlertCircle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import confetti from "canvas-confetti";
 import { useEffect } from "react";
+import { NEON_PALETTE } from "@/lib/designTokens";
 
 export default function History() {
   const { data: games } = useUserGames();
@@ -18,15 +19,15 @@ export default function History() {
         particleCount: 150,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ['#00ffff', '#ff00ff', '#9d00ff']
+        colors: [...NEON_PALETTE]
       });
     }
   }, [games]);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="container space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-        <h1 className="text-4xl font-display font-black text-white uppercase">My History</h1>
+        <h1 className="page-title font-display font-black text-foreground uppercase">My History</h1>
         <button
           onClick={() => checkGames.mutate()}
           disabled={checkGames.isPending}
