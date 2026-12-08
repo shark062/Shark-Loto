@@ -161,9 +161,10 @@ export const aiAnalysisSchema = z.object({
   analysisType: z.string().trim().max(50).optional().default("prediction"),
 });
 
+/** POST /api/mcp/analyze — query e lottery_id obrigatórios. */
 export const mcpAnalyzeSchema = z.object({
-  query: z.string().trim().min(1).max(4000).optional(),
-  lottery_id: lotteryIdSchema.optional(),
+  query: z.string().trim().min(1, "query é obrigatória").max(4000),
+  lottery_id: lotteryIdSchema,
 });
 
 /**

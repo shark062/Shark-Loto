@@ -7,6 +7,8 @@ import {
   computeFrequencies,
 } from "../lib/lotteryData";
 import { providers, getProviderApiKey, getEffectiveApiKey } from "../lib/aiProviders";
+import { requireAuth } from "../lib/auth";
+import { parseBody, mcpAnalyzeSchema } from "../lib/validation";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -348,14 +350,11 @@ function getAnthropicClient(): Anthropic | null {
 }
 
 // ── POST /api/mcp/analyze ─────────────────────────────────────────────────────
-
-router.post("/analyze", async (req: Request, res: Response) => {
-  const { query, lottery_id } = req.body as { query?: string; lottery_id?: string };
-
-  if (!query || !lottery_id) {
-    res.status(400).json({ error: "Parâmetros obrigatórios: 'query' e 'lottery_id'" });
-    return;
-  }
+// Pago (chamadas ao Claude com tools): exige JWT + corpo validado com zod.
+router.post("/analyze", requireAuth, async (req: Request, res: Response) => {
+  const body = parseBody(mcpAnalyzeSchema, req, res);
+  if (!body) return;
+  const { query, lottery_id } = body;
 
   if (!LOTTERY_RULES[lottery_id]) {
     res.status(400).json({
