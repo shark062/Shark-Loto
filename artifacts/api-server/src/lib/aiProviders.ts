@@ -225,7 +225,11 @@ export function listProviders(): {
   stats: { total: number; active: number; avgSuccessRate: number };
 } {
   const list = [...providers.values()];
-  const active = list.filter(p => p.enabled).length;
+  // "Ativo" = habilitado E com chave: um provider registrado sem chave não
+  // consegue chamar ninguém. Antes contava só `enabled`, então com 6
+  // providers registrados e 0 chaves `stats.active` era 6 e todas as rotas
+  // pulavam o fallback estatístico e quebravam com 500 no runEnsemble.
+  const active = list.filter(p => p.enabled && !!getProviderApiKey(p)).length;
   const avgSuccessRate = list.length > 0
     ? list.reduce((s, p) => s + p.successRate, 0) / list.length
     : 0;

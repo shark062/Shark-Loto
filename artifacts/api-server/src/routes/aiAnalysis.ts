@@ -209,8 +209,11 @@ router.get("/meta-reasoning/:lotteryId", async (req, res) => {
 });
 
 // GET /api/ai/optimal-combination/:lotteryId
-router.get("/optimal-combination/:lotteryId", async (req, res) => {
-  const { lotteryId } = req.params;
+// Pago (ensemble de LLMs quando há chave): exige JWT — sem login responde 401.
+// (A rota gêmea /api/meta-reasoning/optimal-combination, usada pela página
+// pública AIMetrics, fica pública de propósito.)
+router.get("/optimal-combination/:lotteryId", requireAuth, async (req, res) => {
+  const lotteryId = req.params.lotteryId as string;
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) { res.status(404).json({ message: "Loteria não encontrada" }); return; }
 
