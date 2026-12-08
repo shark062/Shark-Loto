@@ -1,3 +1,10 @@
+import {
+  LOTTERIES as ENGINE_LOTTERIES,
+  analyzeDraws,
+  getLotteryRule as getEngineRule,
+  type LotteryRule as EngineLotteryRule,
+} from "@workspace/lottery-engine";
+
 const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
 
 // Lista de fallbacks em ordem de prioridade
@@ -19,16 +26,12 @@ const CAIXA_HEADERS = {
   'Cache-Control': 'no-cache',
 };
 
-export const LOTTERIES = [
-  { id: 'megasena',   displayName: 'Mega-Sena',    emoji: '💎', minNumbers: 6,  maxNumbers: 15, totalNumbers: 60,  startNumber: 1, drawDays: ['Terça','Quinta','Sábado'],              drawTime: '20:00', isActive: true },
-  { id: 'lotofacil',  displayName: 'Lotofácil',    emoji: '⭐', minNumbers: 15, maxNumbers: 20, totalNumbers: 25,  startNumber: 1, drawDays: ['Seg','Ter','Qua','Qui','Sex','Sáb'],    drawTime: '20:00', isActive: true },
-  { id: 'quina',      displayName: 'Quina',        emoji: '🪙', minNumbers: 5,  maxNumbers: 15, totalNumbers: 80,  startNumber: 1, drawDays: ['Seg','Ter','Qua','Qui','Sex','Sáb'],    drawTime: '20:00', isActive: true },
-  { id: 'lotomania',  displayName: 'Lotomania',    emoji: '♾️', minNumbers: 50, maxNumbers: 50, totalNumbers: 100, startNumber: 0, drawDays: ['Seg','Qua','Sex'],                      drawTime: '20:00', isActive: true },
-  { id: 'duplasena',  displayName: 'Dupla Sena',   emoji: '👑', minNumbers: 6,  maxNumbers: 15, totalNumbers: 50,  startNumber: 1, drawDays: ['Ter','Qui','Sáb'],                      drawTime: '20:00', isActive: true },
-  { id: 'timemania',  displayName: 'Timemania',    emoji: '⚽', minNumbers: 10, maxNumbers: 10, totalNumbers: 80,  startNumber: 1, drawDays: ['Ter','Qui','Sáb'],                      drawTime: '20:00', isActive: true },
-  { id: 'diadesorte', displayName: 'Dia de Sorte', emoji: '🍀', minNumbers: 7,  maxNumbers: 15, totalNumbers: 31,  startNumber: 1, drawDays: ['Ter','Qui','Sáb'],                      drawTime: '20:00', isActive: true },
-  { id: 'supersete',  displayName: 'Super Sete',   emoji: '7️⃣', minNumbers: 7,  maxNumbers: 7,  totalNumbers: 10,  startNumber: 0, drawDays: ['Ter','Qui','Sáb'],                      drawTime: '20:00', isActive: true },
-];
+// ── Regras das modalidades — fonte única: @workspace/lottery-engine (Fase 4) ──
+// LOTTERIES agora é o array do motor (mesmos campos de antes + drawCount,
+// gridCols e minHits). Nada aqui duplica as regras: quem precisar da regra
+// completa usa getEngineRule(); quem precisar da visão legada {min,max,count}
+// (mcp-gateway) usa getLotteryRule(s) abaixo.
+export const LOTTERIES: EngineLotteryRule[] = ENGINE_LOTTERIES;
 
 export interface NumberFrequency {
   number: number;
@@ -73,8 +76,9 @@ const STATIC_DRAW_FALLBACKS: Record<string, StaticDrawFallback> = {
 };
 
 // ── Regras por modalidade derivadas de LOTTERIES (6.3) ───────────────────────
-// Fonte única de verdade: o MCP gateway (e qualquer outro consumidor) deve
-// usar getLotteryRule(s) em vez de manter uma cópia das regras.
+// Fonte única de verdade: o motor (@workspace/lottery-engine). A visão legada
+// {min, max, count} é derivada da regra completa — o MCP gateway (e qualquer
+// outro consumidor legado) continua usando getLotteryRule(s) sem mudanças.
 export interface LotteryRule {
   min: number;
   max: number;
@@ -84,14 +88,14 @@ export interface LotteryRule {
 }
 
 export function getLotteryRule(lotteryId: string): LotteryRule | undefined {
-  const l = LOTTERIES.find(x => x.id === lotteryId);
-  if (!l) return undefined;
+  const r = getEngineRule(lotteryId);
+  if (!r) return undefined;
   return {
-    min: l.startNumber,
-    max: l.startNumber + l.totalNumbers - 1,
-    count: l.minNumbers,
-    totalNumbers: l.totalNumbers,
-    startNumber: l.startNumber,
+    min: r.startNumber,
+    max: r.startNumber + r.totalNumbers - 1,
+    count: r.minNumbers,
+    totalNumbers: r.totalNumbers,
+    startNumber: r.startNumber,
   };
 }
 
@@ -102,6 +106,11 @@ export function getLotteryRules(): Record<string, LotteryRule> {
     if (rule) rules[l.id] = rule;
   }
   return rules;
+}
+
+/** Regra completa do motor (com drawCount, gridCols, minHits). */
+export function getFullLotteryRule(lotteryId: string): EngineLotteryRule | undefined {
+  return getEngineRule(lotteryId);
 }
 
 // ── Tipo do último sorteio (dados brutos da Caixa + marcação de origem) ──────
@@ -262,85 +271,46 @@ export async function fetchHistoricalDraws(lotteryId: string, count: number = 30
   return draws.slice(0, count);
 }
 
+/**
+ * Frequências por dezena — delega para o motor (@workspace/lottery-engine,
+ * Fase 4) e mapeia para o formato legado que as rotas já devolvem.
+ * Classificação quente/morna/fria e atraso são as mesmas de antes
+ * (quente = top 33% por frequência recente ponderada; fria = top 33% por
+ * atraso); o motor acrescenta desvio normalizado (z), usado pelo mapa de
+ * calor — ver analyzeDraws() para a análise completa.
+ */
 export function computeFrequencies(totalNumbers: number, draws: number[][], startNumber = 1): NumberFrequency[] {
-  const freq:       Record<number, number> = {};
-  const recentFreq: Record<number, number> = {};
-  const delayMap:   Record<number, number> = {};
-
-  for (let i = startNumber; i < startNumber + totalNumbers; i++) {
-    freq[i] = 0;
-    recentFreq[i] = 0;
-  }
-
-  // Frequência global (todos os sorteios)
-  draws.forEach(draw => draw.forEach(n => { if (freq[n] !== undefined) freq[n]++; }));
-
-  // Frequência recente (últimos 10 sorteios)
-  const recentDraws = draws.slice(0, Math.min(10, draws.length));
-  recentDraws.forEach(draw => draw.forEach(n => { if (recentFreq[n] !== undefined) recentFreq[n]++; }));
-
-  // Atraso (quantos sorteios consecutivos o número ficou ausente)
-  for (let n = startNumber; n < startNumber + totalNumbers; n++) {
-    const idx = draws.findIndex(d => d.includes(n));
-    delayMap[n] = idx === -1 ? draws.length : idx;
-  }
-
-  // Classificação baseada em frequência recente:
-  // Quentes: top 33% por freq recente → maior relevância estatística atual
-  // Frias:   top 33% por atraso → maior tempo sem aparecer
-  // Mornas:  os 34% restantes
-  const numeros = Array.from({ length: totalNumbers }, (_, i) => i + startNumber);
-
-  const sortedByRecent = [...numeros].sort((a, b) => (recentFreq[b] || 0) - (recentFreq[a] || 0));
-  const sortedByDelay  = [...numeros].sort((a, b) => (delayMap[b] || 0) - (delayMap[a] || 0));
-
-  const hotCut  = Math.floor(totalNumbers * 0.33);
-  const coldCut = Math.floor(totalNumbers * 0.33);
-
-  const hotSet  = new Set(sortedByRecent.slice(0, hotCut));
-  const coldSet = new Set(sortedByDelay.slice(0, coldCut));
-
-  const totalDraws  = Math.max(draws.length, 1);
-  const recentTotal = Math.max(recentDraws.length, 1);
-
-  // Ordena por frequência global desc para atribuir rank
-  const sorted = [...numeros].sort((a, b) => freq[b] - freq[a]);
-  const rankMap: Record<number, number> = {};
-  sorted.forEach((n, i) => { rankMap[n] = i + 1; });
-
-  return numeros.map(n => {
-    const isHotCandidate  = hotSet.has(n);
-    const isColdCandidate = coldSet.has(n);
-    let temperature: 'hot' | 'warm' | 'cold';
-    if (isHotCandidate && !isColdCandidate) {
-      temperature = 'hot';
-    } else if (isColdCandidate && !isHotCandidate) {
-      temperature = 'cold';
-    } else if (isHotCandidate && isColdCandidate) {
-      temperature = (recentFreq[n] || 0) >= 2 ? 'hot' : 'cold';
-    } else {
-      temperature = 'warm';
-    }
-
-    return {
-      number: n,
-      frequency: freq[n],
-      recentFrequency: recentFreq[n],
-      delay: delayMap[n],
-      percentage: Math.round((freq[n] / totalDraws) * 100),
-      recentPercentage: Math.round((recentFreq[n] / recentTotal) * 100),
-      temperature,
-      rank: rankMap[n],
-      isHot: temperature === 'hot',
-      isCold: temperature === 'cold',
-    };
-  }).sort((a, b) => b.frequency - a.frequency); // Retorna ordenado por frequência (maior → menor)
+  const rule = LOTTERIES.find(l => l.totalNumbers === totalNumbers && l.startNumber === startNumber)
+    ?? {
+        id: "custom", displayName: "Custom", emoji: "", minNumbers: 6, maxNumbers: 6,
+        totalNumbers, startNumber, drawCount: Math.max(1, Math.round(totalNumbers / 10)),
+        drawDays: [], drawTime: "20:00", isActive: false, gridCols: 10, minHits: 1,
+      };
+  const analysis = analyzeDraws(rule, draws);
+  const totalDraws = Math.max(analysis.drawsAnalyzed, 1);
+  const recentTotal = Math.max(Math.min(10, analysis.drawsAnalyzed), 1);
+  return analysis.frequencies
+    .map(f => ({
+      number: f.number,
+      frequency: f.count,
+      recentFrequency: f.recentCount,
+      delay: f.delay,
+      percentage: Math.round((f.count / totalDraws) * 100),
+      recentPercentage: Math.round((f.recentCount / recentTotal) * 100),
+      temperature: f.temperature,
+      rank: f.rank,
+      isHot: f.temperature === "hot",
+      isCold: f.temperature === "cold",
+    }))
+    .sort((a, b) => b.frequency - a.frequency); // Retorna ordenado por frequência (maior → menor)
 }
 
 function pickRandom(arr: number[], n: number): number[] {
   return [...arr].sort(() => Math.random() - 0.5).slice(0, Math.min(n, arr.length));
 }
 
+// LEGADO: mantido para o chat e a rota de predição, que já o usam.
+// Jogos novos do motor usam analyzeDraws().suggestedGames (Fase 4).
 export function generateSmartNumbers(frequencies: NumberFrequency[], count: number, strategy: string, totalNumbers: number): number[] {
   const sorted = [...frequencies].sort((a, b) => b.frequency - a.frequency);
   const all = sorted.map(f => f.number);

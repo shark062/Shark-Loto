@@ -83,3 +83,58 @@ export const metaFeedbackTable = pgTable("meta_feedback", {
 });
 
 export type MetaFeedback = typeof metaFeedbackTable.$inferSelect;
+
+// ── Histórico de sorteios (7.2 — Fase 4) ─────────────────────────────────────
+// Cada sorteio novo é persistido aqui (um por concurso por modalidade).
+// Alimenta o aprendizado contínuo e serve de fonte offline quando a Caixa
+// está inacessível. `stale` marca sorteios vindos do fallback estático
+// (junho/2026) — eles nunca alimentam a análise como se fossem atuais.
+export const drawHistoryTable = pgTable("draw_history", {
+  id: serial("id").primaryKey(),
+  lotteryId: text("lottery_id").notNull(),
+  contestNumber: integer("contest_number").notNull(),
+  numbers: jsonb("numbers").notNull().$type<number[]>(),
+  drawDate: text("draw_date"),
+  source: text("source"),
+  stale: boolean("stale").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("draw_history_lottery_contest_unique_idx").on(table.lotteryId, table.contestNumber),
+  index("draw_history_lottery_id_idx").on(table.lotteryId),
+]);
+
+export type DrawHistory = typeof drawHistoryTable.$inferSelect;
+
+// ── Estado do aprendizado contínuo (Fase 4) ────────────────────────────────
+// Uma linha por modalidade: mistura atual das 3 lógicas do motor, jogos
+// conferidos e acertos totais vs esperados. O aprendizado NUNCA afirma
+// aumentar a chance de acerto futuro — só ajusta os pesos dos padrões
+// históricos (ver lib/lottery-engine/src/learning.ts).
+export const learningStateTable = pgTable("learning_state", {
+  lotteryId: text("lottery_id").primaryKey(),
+  mix: jsonb("mix").notNull().$type<Record<string, number>>(),
+  gamesScored: integer("games_scored").notNull().default(0),
+  totalHits: integer("total_hits").notNull().default(0),
+  expectedHits: numeric("expected_hits").notNull().default("0"),
+  perLogic: jsonb("per_logic").notNull().$type<Record<string, { games: number; hits: number; expectedHits: number }>>(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type LearningState = typeof learningStateTable.$inferSelect;
+
+// ── Eventos de aprendizado (auditoria do re-peso) ───────────────────────────
+export const learningEventsTable = pgTable("learning_events", {
+  id: serial("id").primaryKey(),
+  lotteryId: text("lottery_id").notNull(),
+  contestNumber: integer("contest_number"),
+  gamesScored: integer("games_scored").notNull().default(0),
+  avgHits: numeric("avg_hits"),
+  expectedAvgHits: numeric("expected_avg_hits"),
+  weightsBefore: jsonb("weights_before"),
+  weightsAfter: jsonb("weights_after"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("learning_events_lottery_id_idx").on(table.lotteryId),
+]);
+
+export type LearningEvent = typeof learningEventsTable.$inferSelect;

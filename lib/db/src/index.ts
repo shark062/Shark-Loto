@@ -99,6 +99,46 @@ export async function runMigrations(): Promise<void> {
       -- Jogos antigos (user_id NULL) ficam órfãos e não aparecem para ninguém.
       ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "user_id" integer REFERENCES "users" ("id");
       CREATE INDEX IF NOT EXISTS "user_games_user_id_idx" ON "user_games" ("user_id");
+
+      -- Histórico de sorteios (7.2 — Fase 4): um sorteio por concurso.
+      CREATE TABLE IF NOT EXISTS "draw_history" (
+        "id" serial PRIMARY KEY,
+        "lottery_id" text NOT NULL,
+        "contest_number" integer NOT NULL,
+        "numbers" jsonb NOT NULL,
+        "draw_date" text,
+        "source" text,
+        "stale" boolean NOT NULL DEFAULT false,
+        "created_at" timestamp NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS "draw_history_lottery_contest_unique_idx" ON "draw_history" ("lottery_id", "contest_number");
+      CREATE INDEX IF NOT EXISTS "draw_history_lottery_id_idx" ON "draw_history" ("lottery_id");
+
+      -- Estado do aprendizado contínuo (Fase 4): mistura das lógicas do motor
+      -- por modalidade + acertos conferidos vs esperados.
+      CREATE TABLE IF NOT EXISTS "learning_state" (
+        "lottery_id" text PRIMARY KEY,
+        "mix" jsonb NOT NULL,
+        "games_scored" integer NOT NULL DEFAULT 0,
+        "total_hits" integer NOT NULL DEFAULT 0,
+        "expected_hits" numeric NOT NULL DEFAULT '0',
+        "per_logic" jsonb NOT NULL,
+        "updated_at" timestamp NOT NULL DEFAULT now()
+      );
+
+      -- Eventos de aprendizado (auditoria de cada re-peso).
+      CREATE TABLE IF NOT EXISTS "learning_events" (
+        "id" serial PRIMARY KEY,
+        "lottery_id" text NOT NULL,
+        "contest_number" integer,
+        "games_scored" integer NOT NULL DEFAULT 0,
+        "avg_hits" numeric,
+        "expected_avg_hits" numeric,
+        "weights_before" jsonb,
+        "weights_after" jsonb,
+        "created_at" timestamp NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS "learning_events_lottery_id_idx" ON "learning_events" ("lottery_id");
     `);
   } finally {
     client.release();
