@@ -134,15 +134,15 @@ const gameLimiter = rateLimit({
 
 // Login/força bruta (2.8): 5 tentativas/min por IP. Só as tentativas com
 // falha contam (skipSuccessfulRequests) — após 5 erros na janela, o IP
-// recebe 429 até o fim da janela. Vale para o login de usuário (pendência
-// da Fase 1 — só existia o geral) e para o login/setup do painel admin.
+// recebe 429 até o fim da janela de 60 s. NÃO há bloqueio de 15 minutos:
+// o express-rate-limit instalado (8.5.2) não suporta `blockDuration`, por
+// isso a mensagem diz 1 minuto — o bloqueio real dura só a janela.
 const bruteForceLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Muitas tentativas de login. Aguarde 15 minutos." },
-  // Após 5 falhas na janela, bloqueia o IP por 15 minutos.
+  message: { error: "Muitas tentativas de login. Aguarde 1 minuto." },
   skipSuccessfulRequests: true,
 });
 
