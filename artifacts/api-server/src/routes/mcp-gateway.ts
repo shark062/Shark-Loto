@@ -142,7 +142,8 @@ async function toolFetchLotteryDraws(lotteryId: string, limit = 30): Promise<obj
       note: "Dados históricos reais. Cada sorteio é um evento independente e aleatório.",
     };
   } catch (err: any) {
-    return { success: false, error: `Erro ao buscar dados da Caixa: ${err.message}` };
+    logger.error({ err }, "mcp-gateway: falha ao buscar dados da Caixa");
+    return { success: false, error: "Não foi possível buscar os dados da Caixa no momento" };
   }
 }
 
@@ -212,8 +213,9 @@ async function toolAnalyzeFrequency(lotteryId: string, limit = 30): Promise<obje
         "⚠️ Números 'quentes' ou 'frios' são só padrões históricos, sem valor preditivo",
       ].join("\n"),
     };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err) {
+    logger.error({ err }, "mcp-gateway: falha ao analisar frequência");
+    return { success: false, error: "Não foi possível analisar a frequência no momento" };
   }
 }
 
@@ -258,8 +260,9 @@ async function toolComputeStatistics(lotteryId: string, limit = 30): Promise<obj
       },
       note: "Estatísticas descritivas de dados passados — sem valor preditivo.",
     };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err) {
+    logger.error({ err }, "mcp-gateway: falha ao computar estatísticas");
+    return { success: false, error: "Não foi possível computar as estatísticas no momento" };
   }
 }
 
@@ -505,8 +508,9 @@ router.get("/data/:lotteryId", async (req: Request, res: Response) => {
       recent_draws: draws.slice(0, 5).map((d, i) => ({ index: i + 1, numbers: [...d].sort((a, b) => a - b) })),
       disclaimer: "Dados históricos reais. Frequência passada NÃO prediz resultados futuros.",
     });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    logger.error({ err }, "mcp-gateway: erro interno");
+    res.status(500).json({ error: "Erro interno" });
   }
 });
 

@@ -71,3 +71,15 @@ export const appSettingsTable = pgTable("app_settings", {
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+// Feedback do meta-reasoning (2.10) — gravado de verdade, não sucesso falso.
+export const metaFeedbackTable = pgTable("meta_feedback", {
+  id: serial("id").primaryKey(),
+  lotteryId: text("lottery_id"),
+  rating: integer("rating"),
+  message: text("message"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type MetaFeedback = typeof metaFeedbackTable.$inferSelect;

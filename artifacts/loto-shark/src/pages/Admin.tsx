@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Shield, Key, Eye, EyeOff, CheckCircle, XCircle,
-  RefreshCw, Trash2, LogOut, Lock, Unlock, Activity,
+  RefreshCw, LogOut, Lock, Unlock, Activity,
   ChevronDown, ChevronUp, AlertTriangle, Settings
 } from "lucide-react";
 
@@ -16,9 +16,8 @@ interface Provider {
   type: string;
   name: string;
   enabled: boolean;
-  hasDbKey: boolean;
   hasEnvKey: boolean;
-  keySource: "banco" | "env" | "nenhuma";
+  keySource: "env" | "nenhuma";
   successRate: number;
   totalCalls: number;
   avgLatencyMs: number;
@@ -232,31 +231,23 @@ function LoginScreen({ onDone }: { onDone: (token: string) => void }) {
 function ProviderCard({
   provider,
   onTest,
-  onSaveKey,
   onToggle,
-  onRemoveKey,
 }: {
   provider: Provider;
   onTest: (id: string) => Promise<TestResult>;
-  onSaveKey: (id: string, key: string) => Promise<void>;
   onToggle: (id: string) => Promise<void>;
-  onRemoveKey: (id: string) => Promise<void>;
 }) {
   const [expanded, setExpanded]     = useState(false);
-  const [editKey, setEditKey]       = useState(false);
-  const [keyInput, setKeyInput]     = useState("");
-  const [showKey, setShowKey]       = useState(false);
   const [testing, setTesting]       = useState(false);
-  const [saving, setSaving]         = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
 
   const color = PROVIDER_COLORS[provider.type] || "text-white";
   const icon  = PROVIDER_ICONS[provider.type] || "🔌";
 
-  const hasKey = provider.hasDbKey || provider.hasEnvKey;
-  const keyBadge = provider.hasDbKey ? (
-    <Badge className="bg-green-500/20 text-green-400 text-xs">Chave no banco</Badge>
-  ) : provider.hasEnvKey ? (
+  // (2.9) ENV é a única fonte de chaves: o painel não oferece mais
+  // armazenamento de chaves no banco.
+  const hasKey = provider.hasEnvKey;
+  const keyBadge = provider.hasEnvKey ? (
     <Badge className="bg-blue-500/20 text-blue-400 text-xs">Chave no env</Badge>
   ) : (
     <Badge className="bg-red-500/20 text-red-400 text-xs">Sem chave</Badge>
@@ -268,15 +259,6 @@ function ProviderCard({
     const r = await onTest(provider.id);
     setTestResult(r);
     setTesting(false);
-  };
-
-  const handleSave = async () => {
-    if (!keyInput.trim()) return;
-    setSaving(true);
-    await onSaveKey(provider.id, keyInput.trim());
-    setKeyInput("");
-    setEditKey(false);
-    setSaving(false);
   };
 
   return (
@@ -338,35 +320,13 @@ function ProviderCard({
             </div>
           )}
 
-          {/* Campo de chave */}
-          {editKey ? (
-            <div className="space-y-2">
-              <label className="text-xs text-muted-foreground">Nova chave de API</label>
-              <div className="relative">
-                <input
-                  type={showKey ? "text" : "password"}
-                  value={keyInput}
-                  onChange={e => setKeyInput(e.target.value)}
-                  className="w-full bg-black/60 border border-primary/40 rounded-lg px-4 py-2.5 text-white text-sm pr-10 focus:border-primary outline-none font-mono"
-                  placeholder="sk-..."
-                  autoFocus
-                  onKeyDown={e => e.key === "Enter" && handleSave()}
-                />
-                <button onClick={() => setShowKey(s => !s)} className="absolute right-3 top-2.5 text-muted-foreground hover:text-white">
-                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={handleSave} disabled={saving || !keyInput.trim()} className="bg-primary hover:bg-primary/80 text-white">
-                  {saving ? <RefreshCw className="h-3 w-3 mr-1 animate-spin" /> : <Key className="h-3 w-3 mr-1" />}
-                  Salvar no Banco
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => { setEditKey(false); setKeyInput(""); }} className="border-white/10 text-white hover:bg-white/10">
-                  Cancelar
-                </Button>
-              </div>
-            </div>
-          ) : (
+          {/* Chave de API (2.9): só por variável de ambiente no servidor */}
+          <div className="text-xs text-muted-foreground bg-white/[0.03] border border-white/10 rounded-lg p-3 leading-relaxed">
+            🔑 Chaves de IA são configuradas por variável de ambiente no servidor
+            (Render → Environment), ex.: <code className="text-cyan-300 font-mono">OPENAI_API_KEY</code>.
+            O painel não grava chaves no banco.
+          </div>
+
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
@@ -403,16 +363,6 @@ function ProviderCard({
                   : <><Unlock className="h-3 w-3 mr-1" />Habilitar</>}
               </Button>
 
-              {provider.hasDbKey && (
-                <Button
-                  size="sm"
-                  onClick={() => onRemoveKey(provider.id)}
-                  className="bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30"
-                >
-                  <Trash2 className="h-3 w-3 mr-1" />
-                  Remover Chave
-                </Button>
-              )}
             </div>
           )}
         </div>
@@ -529,15 +479,6 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     return res.json();
   };
 
-  const handleSaveKey = async (id: string, apiKey: string) => {
-    await apiFetch(`/api/admin/providers/${id}/key`, {
-      method: "PUT",
-      headers: authHeaders(),
-      body: JSON.stringify({ apiKey }),
-    });
-    await fetchProviders(true);
-  };
-
   const handleToggle = async (id: string) => {
     await apiFetch(`/api/admin/providers/${id}/toggle`, {
       method: "PATCH",
@@ -546,18 +487,8 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     await fetchProviders(true);
   };
 
-  const handleRemoveKey = async (id: string) => {
-    if (!confirm("Remover a chave deste provider do banco?")) return;
-    await apiFetch(`/api/admin/providers/${id}/key`, {
-      method: "DELETE",
-      headers: authHeaders(),
-    });
-    await fetchProviders(true);
-  };
-
-  const withKey    = providers.filter(p => p.hasDbKey || p.hasEnvKey).length;
-  const active     = providers.filter(p => p.enabled && (p.hasDbKey || p.hasEnvKey)).length;
-  const dbStored   = providers.filter(p => p.hasDbKey).length;
+  const withKey    = providers.filter(p => p.hasEnvKey).length;
+  const active     = providers.filter(p => p.enabled && p.hasEnvKey).length;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-black via-gray-950 to-black text-white">
@@ -611,16 +542,15 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           ))}
         </div>
 
-        {/* Info sobre persistência */}
-        {dbStored > 0 && (
-          <div className="flex items-start gap-3 bg-green-500/10 border border-green-500/20 rounded-xl p-4">
-            <CheckCircle className="h-4 w-4 text-green-400 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-green-300">
-              <strong>{dbStored} chave{dbStored > 1 ? "s" : ""} salva{dbStored > 1 ? "s" : ""} no banco Neon</strong> — funcionam em qualquer ambiente,
-              sem depender de variáveis de ambiente.
-            </p>
-          </div>
-        )}
+        {/* Info sobre chaves (2.9): ENV é a única fonte */}
+        <div className="flex items-start gap-3 bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+          <Key className="h-4 w-4 text-blue-400 flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-blue-300">
+            <strong>Chaves de IA só por variável de ambiente</strong> — configure no
+            servidor (Render → Environment, ex.: OPENAI_API_KEY). O painel não
+            grava chaves no banco.
+          </p>
+        </div>
 
         {/* Lista de providers */}
         <div className="space-y-3">
@@ -639,9 +569,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 key={p.id}
                 provider={p}
                 onTest={handleTest}
-                onSaveKey={handleSaveKey}
                 onToggle={handleToggle}
-                onRemoveKey={handleRemoveKey}
               />
             ))
           )}

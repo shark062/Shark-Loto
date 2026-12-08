@@ -276,7 +276,7 @@ router.get("/:id/prizes", async (req, res) => {
     const drawDate        = data.dataApuracao || data.data || null;
     const accumulated     = data.acumulado ?? false;
 
-    const rawPrizes: any[] = data.premiacao || data.premiacoes || data.listaRateioPremio || [];
+    const rawPrizes: any[] = (data.premiacao ?? data.premiacoes ?? data.listaRateioPremio ?? []) as any[];
 
     const prizes = rawPrizes.map((p: any, i: number) => {
       const valor   = p.valorPremio ?? p.valor ?? p.premio ?? p.valorLiquido ?? 0;

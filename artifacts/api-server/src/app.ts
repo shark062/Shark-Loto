@@ -12,6 +12,8 @@ import mcpGatewayRouter from "./routes/mcp-gateway";
 import adminRouter from "./routes/admin";
 import { logger } from "./lib/logger";
 import { runMigrations } from "@workspace/db";
+import { db, metaFeedbackTable } from "@workspace/db";
+import { parseBody, feedbackSchema } from "./lib/validation";
 import { initDefaultProviders, listProviders } from "./lib/aiProviders";
 import { renderProxyMiddleware, isRenderProxyEnabled } from "./lib/renderProxy";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "./lib/lotteryData";
@@ -22,9 +24,29 @@ import { logAuthConfigStatus } from "./lib/auth";
 const app: Express = express();
 
 // ── Segurança: cabeçalhos HTTP ─────────────────────────────────
+// CSP restritiva (2.7). A API só serve JSON — nada de scripts, frames ou
+// formulários próprios. crossOriginResourcePolicy: "cross-origin" porque o
+// frontend (outra origem no Render) consome esta API via fetch com CORS;
+// o padrão "same-origin" do helmet poderia bloquear essas leituras.
+// crossOriginEmbedderPolicy continua desativado: a API não serve documentos
+// que precisem de isolamento cross-origin.
 app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'", "https://*.onrender.com"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      objectSrc: ["'none'"],
+    },
+  },
   crossOriginEmbedderPolicy: false,
-  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: "cross-origin" },
 }));
 
 // ── Logging ────────────────────────────────────────────────────
@@ -38,12 +60,14 @@ app.use(
   }),
 );
 
-// ── CORS ───────────────────────────────────────────────────────
+// ── CORS (2.5) ─────────────────────────────────────────────────────────────
+// Só domínios do projeto: localhost (dev), *.onrender.com / *.render.com
+// (o app roda no Render) e origens extras via CORS_ORIGIN. Os curingas de
+// plataformas genéricas (*.vercel.app, *.netlify.app) foram removidos —
+// qualquer app nessas plataformas podia chamar a API com credenciais.
 const allowedOrigins: Array<string | RegExp> = [
   /^https?:\/\/localhost(:\d+)?$/,
   /\.onrender\.com$/,
-  /\.netlify\.app$/,
-  /\.vercel\.app$/,
   /\.render\.com$/,
 ];
 
@@ -107,12 +131,30 @@ const gameLimiter = rateLimit({
   message: { error: "Limite de geração de jogos atingido. Aguarde 1 minuto." },
 });
 
+// Login/força bruta (2.8): 5 tentativas/min por IP. Só as tentativas com
+// falha contam (skipSuccessfulRequests) — após 5 erros na janela, o IP
+// recebe 429 até o fim da janela. Vale para o login de usuário (pendência
+// da Fase 1 — só existia o geral) e para o login/setup do painel admin.
+const bruteForceLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Muitas tentativas de login. Aguarde 15 minutos." },
+  // Após 5 falhas na janela, bloqueia o IP por 15 minutos.
+  skipSuccessfulRequests: true,
+});
+
 app.use("/api", generalLimiter);
 app.use("/api/ai",          aiLimiter);
 app.use("/api/chat",        aiLimiter);
 app.use("/api/mcp",         mcpLimiter);
 app.use("/api/prediction",  gameLimiter);
 app.use("/api/user/games",  gameLimiter);
+// (2.8) Antes dos routers: o limiter por caminho só casa o prefixo exato.
+app.use("/api/auth/login",  bruteForceLimiter);
+app.use("/api/admin/login", bruteForceLimiter);
+app.use("/api/admin/setup", bruteForceLimiter);
 
 // ── Core routes ───────────────────────────────────────────────
 app.use("/api", router);
@@ -208,8 +250,26 @@ app.get("/api/meta-reasoning/optimal-combination/:lotteryId", async (req: Reques
   }
 });
 
-app.post("/api/meta-reasoning/feedback", (req: Request, res: Response) => {
-  res.json({ success: true, message: "Feedback registrado" });
+app.post("/api/meta-reasoning/feedback", async (req: Request, res: Response) => {
+  // (2.10) Antes devolvia sucesso falso sem gravar nada. Agora o feedback é
+  // validado e persistido na tabela meta_feedback (criada em runMigrations).
+  const body = parseBody(feedbackSchema, req, res);
+  if (!body) return;
+  try {
+    const [inserted] = await db
+      .insert(metaFeedbackTable)
+      .values({
+        lotteryId: body.lotteryId ?? null,
+        rating: body.rating ?? null,
+        message: body.message ?? body.feedback ?? null,
+        metadata: body.metadata ?? null,
+      })
+      .returning({ id: metaFeedbackTable.id });
+    res.status(201).json({ success: true, message: "Feedback registrado", id: inserted.id });
+  } catch (err) {
+    logger.error({ err }, "meta-reasoning/feedback: falha ao gravar feedback");
+    res.status(500).json({ message: "Não foi possível registrar o feedback" });
+  }
 });
 
 // ── Init (async — roda migrations e carrega providers do banco antes de servir) ──

@@ -12,6 +12,7 @@ import {
   testProvider,
 } from "../lib/aiProviders";
 import { logger } from "../lib/logger";
+import { parseBody, adminSetupSchema, adminLoginSchema, adminPasswordSchema } from "../lib/validation";
 
 const router = Router();
 
@@ -107,14 +108,12 @@ router.get("/status", async (_req: Request, res: Response) => {
 // ── POST /api/admin/setup — configura senha inicial ───────────────────────────
 
 router.post("/setup", async (req: Request, res: Response) => {
+  const body = parseBody(adminSetupSchema, req, res);
+  if (!body) return;
+  const { password } = body;
   const existing = await getSetting("admin_password_hash");
   if (existing) {
     res.status(409).json({ error: "Painel já configurado. Use /api/admin/login." });
-    return;
-  }
-  const { password } = req.body as { password?: string };
-  if (!password || password.length < 8) {
-    res.status(400).json({ error: "Senha deve ter no mínimo 8 caracteres." });
     return;
   }
   const salt = randomBytes(32).toString("hex");
@@ -130,11 +129,9 @@ router.post("/setup", async (req: Request, res: Response) => {
 // ── POST /api/admin/login ─────────────────────────────────────────────────────
 
 router.post("/login", async (req: Request, res: Response) => {
-  const { password } = req.body as { password?: string };
-  if (!password) {
-    res.status(400).json({ error: "Senha obrigatória" });
-    return;
-  }
+  const body = parseBody(adminLoginSchema, req, res);
+  if (!body) return;
+  const { password } = body;
   const stored = await getSetting("admin_password_hash");
   if (!stored) {
     res.status(404).json({ error: "Painel não configurado ainda. Use /api/admin/setup." });
@@ -169,36 +166,16 @@ router.get("/providers", requireAuth, (_req: Request, res: Response) => {
   res.json({ providers: enriched, stats });
 });
 
-// ── PUT /api/admin/providers/:id/key — salva chave diretamente no banco ────────
-
-router.put("/providers/:id/key", requireAuth, async (req: Request, res: Response) => {
-  const id = req.params.id as string;
-  const { apiKey } = req.body as { apiKey?: string };
-
-  if (!apiKey || apiKey.trim() === "") {
-    res.status(400).json({ error: "apiKey não pode ser vazia" });
-    return;
-  }
-
-  const updated = await updateProvider(id, { apiKey: apiKey.trim(), enabled: true });
-  if (!updated) {
-    res.status(404).json({ error: "Provider não encontrado" });
-    return;
-  }
-  logger.info({ id, type: updated.type }, "Chave de API atualizada via painel admin");
-  res.json({ success: true, type: updated.type, name: updated.name });
+// ── PUT/DELETE /api/admin/providers/:id/key — REMOVIDOS (2.9) ───────────────
+// Decisão: ENV é a única fonte de chaves de IA. Gravar chaves no banco
+// (ai_providers.api_key) foi removido — sem cifragem em repouso, sem
+// persistência. Quem ainda chamar essas rotas recebe 410 Gone com a
+// orientação de configurar a chave por variável de ambiente no servidor.
+router.put("/providers/:id/key", requireAuth, (_req: Request, res: Response) => {
+  res.status(410).json({ error: "Armazenamento de chaves no banco foi removido. Configure a chave por variável de ambiente no servidor (ex.: OPENAI_API_KEY)." });
 });
-
-// ── DELETE /api/admin/providers/:id/key — remove chave do banco ────────────────
-
-router.delete("/providers/:id/key", requireAuth, async (req: Request, res: Response) => {
-  const id = req.params.id as string;
-  const updated = await updateProvider(id, { apiKey: "__env__" });
-  if (!updated) {
-    res.status(404).json({ error: "Provider não encontrado" });
-    return;
-  }
-  res.json({ success: true });
+router.delete("/providers/:id/key", requireAuth, (_req: Request, res: Response) => {
+  res.status(410).json({ error: "Armazenamento de chaves no banco foi removido. Configure a chave por variável de ambiente no servidor (ex.: OPENAI_API_KEY)." });
 });
 
 // ── PATCH /api/admin/providers/:id/toggle — habilita/desabilita ───────────────
@@ -220,23 +197,18 @@ router.post("/providers/:id/test", requireAuth, async (req: Request, res: Respon
   try {
     const result = await testProvider(req.params.id as string);
     res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err) {
+    logger.error({ err }, "admin: falha ao testar provider");
+    res.status(500).json({ success: false, message: "Erro interno ao testar o provider" });
   }
 });
 
 // ── PUT /api/admin/password — muda senha (auth) ───────────────────────────────
 
 router.put("/password", requireAuth, async (req: Request, res: Response) => {
-  const { current, newPassword } = req.body as { current?: string; newPassword?: string };
-  if (!current || !newPassword) {
-    res.status(400).json({ error: "current e newPassword são obrigatórios" });
-    return;
-  }
-  if (newPassword.length < 8) {
-    res.status(400).json({ error: "Nova senha deve ter no mínimo 8 caracteres" });
-    return;
-  }
+  const body = parseBody(adminPasswordSchema, req, res);
+  if (!body) return;
+  const { current, newPassword } = body;
   const stored = await getSetting("admin_password_hash");
   if (!stored) {
     res.status(404).json({ error: "Painel não configurado" });

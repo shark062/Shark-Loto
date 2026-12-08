@@ -142,7 +142,7 @@ async function tryFetchCaixa(url: string, timeout = 10000): Promise<Record<strin
       headers: CAIXA_HEADERS,
       signal: AbortSignal.timeout(timeout),
     });
-    if (resp.ok) return await resp.json();
+    if (resp.ok) return (await resp.json()) as Record<string, unknown>;
     console.error(`[Caixa] ${url} → HTTP ${resp.status}`);
   } catch (err: any) {
     console.error(`[Caixa] ${url} → ERRO: ${err?.message ?? err}`);

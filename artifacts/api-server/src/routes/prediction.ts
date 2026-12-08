@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { logger } from "../lib/logger";
+import { parseBody, predictionSchema } from "../lib/validation";
 import { runEnsemble, callWithFallback } from "../lib/aiEnsemble";
 import { listProviders } from "../lib/aiProviders";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies, generateSmartNumbers } from "../lib/lotteryData";
@@ -104,13 +106,16 @@ router.get("/generate/:lotteryId", async (req, res) => {
       coldNumbers: ctx.coldNumbers.slice(0, 8),
     });
   } catch (err: any) {
-    res.status(500).json({ message: "Erro ao gerar previsão ensemble: " + err.message });
+    logger.error({ err }, "prediction: falha ao gerar previsão ensemble");
+    res.status(500).json({ message: "Erro interno ao gerar previsão" });
   }
 });
 
 // POST /api/prediction/ensemble — Multi-game ensemble
 router.post("/ensemble", async (req, res) => {
-  const { lotteryId = "megasena", gamesCount = 3 } = req.body;
+  const body = parseBody(predictionSchema, req, res);
+  if (!body) return;
+  const { lotteryId = "megasena", gamesCount = 3 } = body;
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) { res.status(404).json({ message: "Loteria não encontrada" }); return; }
 
@@ -149,7 +154,8 @@ router.post("/ensemble", async (req, res) => {
       drawsAnalyzed: draws.length,
     });
   } catch (err: any) {
-    res.status(500).json({ message: "Erro no ensemble: " + err.message });
+    logger.error({ err }, "prediction/ensemble: falha no ensemble");
+    res.status(500).json({ message: "Erro interno no ensemble" });
   }
 });
 
@@ -196,7 +202,8 @@ router.get("/shark-ensemble/:lotteryId", async (req, res) => {
       drawsAnalyzed:  draws.length,
     });
   } catch (err: any) {
-    res.status(500).json({ message: "Erro no Shark Ensemble: " + err.message });
+    logger.error({ err }, "prediction: falha no Shark Ensemble");
+    res.status(500).json({ message: "Erro interno no Shark Ensemble" });
   }
 });
 

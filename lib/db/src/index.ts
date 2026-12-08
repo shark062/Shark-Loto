@@ -84,6 +84,17 @@ export async function runMigrations(): Promise<void> {
         "updated_at" timestamp NOT NULL DEFAULT now()
       );
 
+      -- Feedback do meta-reasoning (2.10): antes o endpoint devolvia
+      -- sucesso falso sem gravar nada; agora persiste de verdade.
+      CREATE TABLE IF NOT EXISTS "meta_feedback" (
+        "id" serial PRIMARY KEY,
+        "lottery_id" text,
+        "rating" integer,
+        "message" text,
+        "metadata" jsonb,
+        "created_at" timestamp NOT NULL DEFAULT now()
+      );
+
       -- Isolamento por usuário (2.2): cada jogo pertence a um usuário.
       -- Jogos antigos (user_id NULL) ficam órfãos e não aparecem para ninguém.
       ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "user_id" integer REFERENCES "users" ("id");

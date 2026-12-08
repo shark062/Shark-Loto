@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { logger } from "../lib/logger";
+import { parseBody, aiProviderCreateSchema, aiProviderUpdateSchema } from "../lib/validation";
 import {
   listProviders,
   addProvider,
@@ -23,35 +25,41 @@ router.get("/evolution", (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const { type, name, apiKey, model, baseUrl } = req.body;
-  if (!type || !name || !apiKey) {
-    res.status(400).json({ message: "type, name e apiKey são obrigatórios" }); return;
-  }
+  // (2.9) apiKey NÃO é mais aceito: chaves de IA só vivem em env vars.
+  const body = parseBody(aiProviderCreateSchema, req, res);
+  if (!body) return;
   try {
-    const provider = await addProvider({ type, name, apiKey, model, baseUrl });
+    const provider = await addProvider(body);
     res.status(201).json({ ...provider, apiKey: undefined });
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders: falha ao criar provider");
+    res.status(500).json({ message: "Erro interno ao criar provider" });
   }
 });
 
 router.put("/:id", async (req, res) => {
+  const body = parseBody(aiProviderUpdateSchema, req, res);
+  if (!body) return;
   try {
-    const updated = await updateProvider(req.params.id, req.body);
+    const updated = await updateProvider(req.params.id, body);
     if (!updated) { res.status(404).json({ message: "Provider não encontrado" }); return; }
     res.json({ ...updated, apiKey: undefined });
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders: falha ao atualizar provider");
+    res.status(500).json({ message: "Erro interno ao atualizar provider" });
   }
 });
 
 router.patch("/:id", async (req, res) => {
+  const body = parseBody(aiProviderUpdateSchema, req, res);
+  if (!body) return;
   try {
-    const updated = await updateProvider(req.params.id, req.body);
+    const updated = await updateProvider(req.params.id, body);
     if (!updated) { res.status(404).json({ message: "Provider não encontrado" }); return; }
     res.json({ ...updated, apiKey: undefined });
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders: falha ao atualizar provider");
+    res.status(500).json({ message: "Erro interno ao atualizar provider" });
   }
 });
 
@@ -60,8 +68,9 @@ router.delete("/:id", async (req, res) => {
     const ok = await deleteProvider(req.params.id);
     if (!ok) { res.status(404).json({ message: "Provider não encontrado" }); return; }
     res.json({ success: true });
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders: falha ao remover provider");
+    res.status(500).json({ message: "Erro interno ao remover provider" });
   }
 });
 
@@ -69,8 +78,9 @@ router.post("/:id/test", async (req, res) => {
   try {
     const result = await testProvider(req.params.id);
     res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders: falha ao testar provider");
+    res.status(500).json({ message: "Erro interno ao testar provider" });
   }
 });
 
@@ -87,8 +97,9 @@ router.post("/sync-env", async (_req, res) => {
       after,
       providers: list.map(p => ({ name: p.name, type: p.type, enabled: p.enabled, hasEnvKey: (p as any).hasEnvKey })),
     });
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders: falha ao sincronizar providers do env");
+    res.status(500).json({ message: "Erro interno ao sincronizar providers" });
   }
 });
 
@@ -98,8 +109,9 @@ router.post("/chat", async (req, res) => {
   try {
     const text = await callBestProvider(prompt, systemPrompt);
     res.json({ text });
-  } catch (err: any) {
-    res.status(503).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "aiProviders/chat: todos os providers falharam");
+    res.status(503).json({ message: "Nenhum provider de IA disponível no momento" });
   }
 });
 

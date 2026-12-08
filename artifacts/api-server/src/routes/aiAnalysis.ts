@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { logger } from "../lib/logger";
+import { parseBody, aiAnalysisSchema } from "../lib/validation";
 import { runEnsemble, callWithFallback } from "../lib/aiEnsemble";
 import { listProviders } from "../lib/aiProviders";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "../lib/lotteryData";
@@ -139,7 +141,9 @@ Responda em JSON: {"primaryPrediction":[exatamente ${lottery.minNumbers} número
 
 // POST /api/ai/analyze — Invalidate cache and request fresh analysis
 router.post("/analyze", async (req, res) => {
-  const { lotteryId, analysisType = "prediction" } = req.body;
+  const body = parseBody(aiAnalysisSchema, req, res);
+  if (!body) return;
+  const { lotteryId, analysisType = "prediction" } = body;
   const key = `analysis:${lotteryId}:${analysisType}`;
   analysisCache.delete(key);
   res.json({ success: true, message: "Cache limpo — próxima consulta gerará nova análise de IA" });
@@ -194,7 +198,8 @@ router.get("/meta-reasoning/:lotteryId", async (req, res) => {
       avgSum: ctx.avgSum,
     });
   } catch (err: any) {
-    res.status(500).json({ message: err.message });
+    logger.error({ err }, "aiAnalysis: falha na análise");
+    res.status(500).json({ message: "Erro interno ao analisar" });
   }
 });
 
@@ -225,7 +230,8 @@ router.get("/optimal-combination/:lotteryId", async (req, res) => {
       providers: ensemble.successfulProviders,
     });
   } catch (err: any) {
-    res.status(500).json({ message: err.message });
+    logger.error({ err }, "aiAnalysis: falha na análise");
+    res.status(500).json({ message: "Erro interno ao analisar" });
   }
 });
 

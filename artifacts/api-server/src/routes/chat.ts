@@ -2,6 +2,7 @@ import { Router } from "express";
 import { callWithFallback } from "../lib/aiEnsemble";
 import { listProviders } from "../lib/aiProviders";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies, generateSmartNumbers } from "../lib/lotteryData";
+import { parseBody, chatMessageSchema } from "../lib/validation";
 
 const router = Router();
 
@@ -129,8 +130,9 @@ async function handleLotteryCommand(message: string): Promise<{ handled: boolean
 
 // POST /api/chat
 router.post("/", async (req, res) => {
-  const { message, userId, context } = req.body;
-  if (!message) { res.status(400).json({ message: "message é obrigatório" }); return; }
+  const body = parseBody(chatMessageSchema, req, res);
+  if (!body) return;
+  const { message } = body;
 
   const persona = detectPersona(message);
   const systemPrompt = persona === "lek_do_black" ? LEK_PROMPT : SYSTEM_PROMPT;

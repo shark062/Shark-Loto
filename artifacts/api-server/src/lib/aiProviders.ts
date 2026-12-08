@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { logger } from "./logger";
 import { db } from "@workspace/db";
 import { aiProvidersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import {
   classifyHttpError,
   classifyNetworkError,
@@ -126,7 +126,7 @@ function rowToConfig(row: any): ProviderConfig {
     id: row.id,
     type: row.type,
     name: row.name,
-    apiKey: row.apiKey,
+    apiKey: "__env__",  // (2.9) chave real nunca vem do banco — só de env
     model: row.model,
     baseUrl: row.baseUrl,
     enabled: row.enabled,
@@ -149,6 +149,16 @@ export async function loadProvidersFromDB(): Promise<void> {
     for (const row of rows) {
       providers.set(row.id, rowToConfig(row));
     }
+    // (2.9) Scrub: apaga do banco qualquer chave real gravada por versões
+    // antigas — a coluna api_key passa a guardar só o marcador "__env__".
+    const dirty = rows.filter((r) => r.apiKey && r.apiKey !== "__env__");
+    if (dirty.length > 0) {
+      await db
+        .update(aiProvidersTable)
+        .set({ apiKey: "__env__" })
+        .where(ne(aiProvidersTable.apiKey, "__env__"));
+      logger.info({ scrubbed: dirty.length }, "Chaves de IA antigas removidas do banco (fonte única: env)");
+    }
     logger.info({ count: rows.length }, "Providers carregados do banco de dados");
   } catch (err: any) {
     logger.error({ err: err.message }, "Falha ao carregar providers do banco");
@@ -163,7 +173,7 @@ async function persistProvider(p: ProviderConfig): Promise<void> {
       id: p.id,
       type: p.type,
       name: p.name,
-      apiKey: p.apiKey,
+      apiKey: "__env__", // (2.9) ENV é a única fonte de chaves
       model: p.model,
       baseUrl: p.baseUrl,
       enabled: p.enabled,
@@ -179,7 +189,7 @@ async function persistProvider(p: ProviderConfig): Promise<void> {
       set: {
         type: p.type,
         name: p.name,
-        apiKey: p.apiKey,
+        apiKey: "__env__", // (2.9) ENV é a única fonte de chaves
         model: p.model,
         baseUrl: p.baseUrl,
         enabled: p.enabled,
@@ -225,7 +235,7 @@ export function listProviders(): {
 export async function addProvider(input: {
   type: string;
   name: string;
-  apiKey?: string;
+  // (2.9) apiKey NÃO é mais aceito aqui: chaves de IA só vivem em env vars.
   model?: string;
   baseUrl?: string;
 }): Promise<ProviderConfig> {
@@ -234,7 +244,7 @@ export async function addProvider(input: {
     id,
     type: input.type,
     name: input.name,
-    apiKey: input.apiKey || "__env__",
+    apiKey: "__env__",
     model: input.model || DEFAULT_MODELS[input.type] || "gpt-4o-mini",
     baseUrl: input.baseUrl || DEFAULT_URLS[input.type] || "https://api.openai.com/v1",
     enabled: true,
@@ -256,7 +266,8 @@ export async function addProvider(input: {
 export async function updateProvider(id: string, updates: Partial<ProviderConfig>): Promise<ProviderConfig | null> {
   const provider = providers.get(id);
   if (!provider) return null;
-  const immutable = ["id", "totalCalls", "successCalls", "successRate"];
+  // (2.9) apiKey e contadores nunca mudam por aqui — chave só via env.
+  const immutable = ["id", "apiKey", "totalCalls", "successCalls", "successRate"];
   for (const [key, value] of Object.entries(updates)) {
     if (!immutable.includes(key)) {
       (provider as any)[key] = value;
@@ -496,35 +507,24 @@ export async function initDefaultProviders(): Promise<void> {
 
   let added = 0;
   let withKey = 0;
-  let synced = 0;
 
   for (const ep of envProviders) {
     const envKey = getEffectiveApiKey(ep.type);
     const existing = [...providers.values()].find((p) => p.type === ep.type);
 
     if (!existing) {
-      await addProvider({ type: ep.type, name: ep.name, apiKey: envKey ?? "__env__" });
+      await addProvider({ type: ep.type, name: ep.name });
       added++;
-    } else {
-      let changed = false;
-      if (envKey && (existing.apiKey === "__env__" || existing.apiKey === "" || !existing.apiKey)) {
-        existing.apiKey = envKey;
-        changed = true;
-        synced++;
-      }
+    } else if (envKey && existing.lastError) {
       // Se o provider tem chave válida e ainda carrega um lastError antigo, limpa
-      if (envKey && existing.lastError) {
-        existing.lastError = null;
-        changed = true;
-      }
-      if (changed) await persistProvider(existing);
+      existing.lastError = null;
+      await persistProvider(existing);
     }
 
     if (envKey) withKey++;
   }
 
   if (added > 0) logger.info({ added }, "Novos providers registrados no banco");
-  if (synced > 0) logger.info({ synced }, "Chaves de API sincronizadas do env para o banco");
 
   const activeWithKey = [...providers.values()].filter(p => p.enabled && !!getProviderApiKey(p));
   logger.info({ withKey, activeWithKey: activeWithKey.length }, "Providers prontos");

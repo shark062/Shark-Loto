@@ -17,6 +17,17 @@ import {
   signToken,
   verifyPassword,
 } from "../lib/auth";
+import { logger } from "../lib/logger";
+import {
+  parseBody,
+  generateGamesSchema,
+  legacyGenerateSchema,
+  saveGameSchema,
+  desdobramentoSchema,
+  authLoginSchema,
+  authRegisterSchema,
+  MAX_GAMES_PER_REQUEST,
+} from "../lib/validation";
 
 const router: IRouter = Router();
 
@@ -179,7 +190,9 @@ router.get("/lottery/analyze/:type", async (req: Request, res: Response) => {
 
 router.post("/lottery/generate", async (req: Request, res: Response) => {
   // Rota legada — encaminha para o Shark Engine via /api/games/generate
-  const { gameType, lotteryId, quantity, numbersCount, amountOfGames, gamesCount, strategy = 'mixed' } = req.body;
+  const body = parseBody(legacyGenerateSchema, req, res);
+  if (!body) return;
+  const { gameType, lotteryId, quantity, numbersCount, amountOfGames, gamesCount, strategy = 'mixed' } = body;
   const finalLotteryId  = lotteryId || gameType || 'megasena';
   const finalGamesCount = gamesCount || amountOfGames || 1;
   const finalNumbers    = numbersCount || quantity;
@@ -188,7 +201,8 @@ router.post("/lottery/generate", async (req: Request, res: Response) => {
   const qty     = finalNumbers
     ? Math.min(Math.max(finalNumbers, lottery.minNumbers), lottery.totalNumbers)
     : lottery.minNumbers;
-  const count = Math.min(Math.max(finalGamesCount, 1), 50);
+  // (2.6) teto de jogos por requisição: 20 (antes 50).
+  const count = Math.min(Math.max(finalGamesCount, 1), MAX_GAMES_PER_REQUEST);
 
   try {
     const draws     = await fetchHistoricalDraws(finalLotteryId, 30);
@@ -205,8 +219,9 @@ router.post("/lottery/generate", async (req: Request, res: Response) => {
       sharkOrigem: j.origem,
       dataSource: `${drawsUsed} sorteios reais`,
     })));
-  } catch (err: any) {
-    res.status(500).json({ message: err.message });
+  } catch (err) {
+    logger.error({ err }, "lottery/generate: falha ao gerar jogos");
+    res.status(500).json({ message: "Erro interno ao gerar jogos" });
   }
 });
 
@@ -242,23 +257,30 @@ router.get("/user/games", requireAuth, async (req: Request, res: Response) => {
     }));
 
     res.json(formatted);
-  } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao buscar jogos salvos', error: err?.message });
+  } catch (err) {
+    logger.error({ err }, "user/games: falha ao buscar jogos salvos");
+    res.status(500).json({ message: 'Erro ao buscar jogos salvos' });
   }
 });
 
 // POST /api/user/games — salva um jogo no banco de dados, com dono (2.2)
 router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
+  const body = parseBody(saveGameSchema, req, res);
+  if (!body) return;
   try {
     const {
       lotteryId, gameType, selectedNumbers, numbers,
       strategy, confidence, reasoning, dataSource,
       sharkScore, sharkOrigem, sharkContexto,
       matches, prizeWon, contestNumber,
-    } = req.body;
+    } = body;
 
     const finalLotteryId = lotteryId || gameType || 'megasena';
     const finalNumbers   = selectedNumbers || numbers || [];
+    if (finalNumbers.length === 0) {
+      res.status(400).json({ message: "Informe os números do jogo" });
+      return;
+    }
 
     const [inserted] = await db
       .insert(userGamesTable)
@@ -301,8 +323,9 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       hits: inserted.hits,
       createdAt: inserted.createdAt.toISOString(),
     });
-  } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao salvar jogo', error: err?.message });
+  } catch (err) {
+    logger.error({ err }, "user/games: falha ao salvar jogo");
+    res.status(500).json({ message: 'Erro ao salvar jogo' });
   }
 });
 
@@ -381,8 +404,9 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
     }
 
     res.json({ updatedCount, checked: pendingGames.length });
-  } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao conferir jogos', error: err?.message });
+  } catch (err) {
+    logger.error({ err }, "user/games/check: falha ao conferir jogos");
+    res.status(500).json({ message: 'Erro ao conferir jogos' });
   }
 });
 
@@ -435,8 +459,9 @@ router.delete("/games/:id", requireAuth, async (req: Request, res: Response) => 
       return;
     }
     res.json({ success: true, deleted: id });
-  } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao deletar jogo', error: err?.message });
+  } catch (err) {
+    logger.error({ err }, "games: falha ao deletar jogo");
+    res.status(500).json({ message: 'Erro ao deletar jogo' });
   }
 });
 
@@ -449,8 +474,9 @@ router.delete("/games", requireAuth, async (req: Request, res: Response) => {
       .where(eq(userGamesTable.userId, req.user!.id))
       .returning({ id: userGamesTable.id });
     res.json({ success: true, message: 'Seus jogos foram removidos com sucesso.', deletedCount: deleted.length });
-  } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao limpar jogos', error: err?.message });
+  } catch (err) {
+    logger.error({ err }, "games: falha ao limpar jogos");
+    res.status(500).json({ message: 'Erro ao limpar jogos' });
   }
 });
 
@@ -483,12 +509,15 @@ const STRATEGY_REASONING: Record<string, string> = {
 };
 
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
-  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed' } = req.body;
+  const body = parseBody(generateGamesSchema, req, res);
+  if (!body) return;
+  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed' } = body;
 
   const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
   // Limita dezenas: mínimo da modalidade até totalNumbers-1 (totalNumbers não faz sentido como jogo)
   const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers - 1);
-  const count = Math.min(Math.max(gamesCount, 1), 100);
+  // (2.6) teto de jogos por requisição: 20 (antes 100).
+  const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
 
   try {
     // SEMPRE busca os 30 últimos sorteios reais para TODAS as estratégias
@@ -502,7 +531,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     }
 
     // Pesos: usa do request se veio (estratégia shark com pesos customizados), senão usa o padrão da estratégia
-    const pesosReq = req.body.pesos;
+    const pesosReq = body.pesos;
     const pesosEstrategia = STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed;
     const pesosFinais = (strategy === 'shark' && pesosReq && typeof pesosReq === 'object')
       ? {
@@ -581,22 +610,21 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     }));
 
     res.json(games);
-  } catch (err: any) {
-    res.status(500).json({ message: 'Erro ao buscar dados da Caixa. Tente novamente.', error: err?.message });
+  } catch (err) {
+    logger.error({ err }, "games/generate: falha ao gerar jogos");
+    res.status(500).json({ message: 'Erro ao buscar dados da Caixa. Tente novamente.' });
   }
 });
 
 // POST /api/games/desdobramento — Gera combinações a partir do pool dos melhores jogos Shark
 router.post("/games/desdobramento", async (req: Request, res: Response) => {
-  const { lotteryId = 'megasena', jogos = [], limite = 500 } = req.body;
+  const body = parseBody(desdobramentoSchema, req, res);
+  if (!body) return;
+  const { lotteryId = 'megasena', jogos, limite = 100 } = body;
 
   const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
 
-  if (!Array.isArray(jogos) || jogos.length === 0) {
-    res.status(400).json({ message: 'Envie os jogos Shark para gerar o desdobramento' }); return;
-  }
-
-  const sharkResults = jogos.map((j: any) => ({
+  const sharkResults = jogos.map((j) => ({
     jogo: Array.isArray(j.jogo) ? j.jogo : j.selectedNumbers || [],
     score: j.score || 0,
     origem: j.sharkOrigem || 'shark',
@@ -605,7 +633,7 @@ router.post("/games/desdobramento", async (req: Request, res: Response) => {
   const { combinacoes, total, poolUsado } = gerarDesdobramento(
     sharkResults,
     lottery.minNumbers,
-    Math.min(limite, 500),
+    limite,
   );
 
   const games = combinacoes.map((combo, i) => ({
@@ -653,10 +681,12 @@ router.post("/auth/login", async (req: Request, res: Response) => {
     authUnavailable(res);
     return;
   }
-  const { email, password } = req.body ?? {};
+  const body = parseBody(authLoginSchema, req, res);
+  if (!body) return;
+  const { email, password } = body;
   const normalizedEmail = normalizeEmail(email);
-  if (!normalizedEmail || typeof password !== "string" || !password) {
-    res.status(400).json({ message: "E-mail e senha são obrigatórios" });
+  if (!normalizedEmail) {
+    res.status(400).json({ message: "Informe um e-mail válido" });
     return;
   }
   try {
@@ -684,14 +714,12 @@ router.post("/auth/register", async (req: Request, res: Response) => {
     authUnavailable(res);
     return;
   }
-  const { email, password, firstName } = req.body ?? {};
+  const body = parseBody(authRegisterSchema, req, res);
+  if (!body) return;
+  const { email, password, firstName } = body;
   const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail) {
     res.status(400).json({ message: "Informe um e-mail válido" });
-    return;
-  }
-  if (typeof password !== "string" || password.length < 8) {
-    res.status(400).json({ message: "A senha deve ter no mínimo 8 caracteres" });
     return;
   }
   const name =
