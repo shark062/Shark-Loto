@@ -12,6 +12,7 @@ import {
   initDefaultProviders,
   providers,
 } from "../lib/aiProviders";
+import { getOptionalUserId } from "../lib/auth";
 
 const router = Router();
 
@@ -107,7 +108,7 @@ router.post("/chat", async (req, res) => {
   const { prompt, systemPrompt } = req.body;
   if (!prompt) { res.status(400).json({ message: "prompt é obrigatório" }); return; }
   try {
-    const text = await callBestProvider(prompt, systemPrompt);
+    const text = await callBestProvider(prompt, systemPrompt, getOptionalUserId(req));
     res.json({ text });
   } catch (err) {
     logger.error({ err }, "aiProviders/chat: todos os providers falharam");

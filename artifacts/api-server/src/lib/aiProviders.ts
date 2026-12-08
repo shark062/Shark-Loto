@@ -13,6 +13,7 @@ import {
   sleep,
   withRetry,
 } from "./aiHealthManager";
+import { getUserAiKey, getUserAiKeysMap } from "./userAiKeys";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -63,10 +64,16 @@ export const PROVIDER_ENV_KEYS: Record<string, string[]> = {
 };
 
 /**
- * Prioridade de chave:
- * 1. Variável ENV do ambiente (Render)
- * 2. Banco de dados
- * 3. null (não configurada)
+ * Tipos de provedor aceitos — a allowlist das chaves do usuário
+ * (PUT /api/user/ai-keys/:provider) é exatamente esta lista.
+ */
+export const PROVIDER_TYPES: string[] = Object.keys(PROVIDER_ENV_KEYS);
+
+/**
+ * Chave de ENV do servidor (Render). Para usuário logado, a chave salva por
+ * ele tem prioridade — ver resolveProviderKey/getProvidersForUser abaixo.
+ * A tabela ai_providers continua SEM guardar chave (scrub de boot intacto);
+ * chave de usuário vive criptografada em user_ai_keys (lib/userAiKeys.ts).
  */
 export function getEffectiveApiKey(type: string): string | null {
   const variants = PROVIDER_ENV_KEYS[type];
@@ -79,17 +86,158 @@ export function getEffectiveApiKey(type: string): string | null {
 }
 
 /**
- * Retorna a chave real de um provider.
- * APENAS variáveis de ambiente — banco de dados não é mais usado como fonte de chave.
- * Isso evita conflito entre chaves antigas no banco e chaves atuais do servidor.
+ * Retorna a chave de ENV de um provider registrado.
+ * A tabela ai_providers nunca guarda chave (só o marcador "__env__").
+ * Para chamadas em nome de um usuário logado, use resolveProviderKey /
+ * getProvidersForUser — a chave salva pelo usuário tem prioridade.
  */
 export function getProviderApiKey(provider: ProviderConfig): string | null {
   return getEffectiveApiKey(provider.type);
 }
 
+// ─── Resolução de chave: usuário → env → nenhuma ─────────────────────────────
+// Ordem nas funcionalidades de IA de usuário logado:
+// 1. chave salva pelo usuário (user_ai_keys, criptografada — descriptografa
+//    só aqui, no servidor, na hora da chamada);
+// 2. chave de variável de ambiente do servidor;
+// 3. nenhuma — o chamador usa o fallback estatístico atual.
+// Sem userId (rota pública/sem login) o comportamento é o de sempre: só env.
+
+export interface ResolvedProviderKey {
+  apiKey: string;
+  /** Modelo escolhido pelo usuário para este provedor, se houver. */
+  model: string | null;
+  source: "user" | "env";
+}
+
+/** Resolve a chave de um tipo de provedor para um usuário (ou só env). */
+export async function resolveProviderKey(
+  userId: number | null | undefined,
+  providerType: string,
+): Promise<ResolvedProviderKey | null> {
+  if (userId != null) {
+    try {
+      const userKey = await getUserAiKey(userId, providerType);
+      if (userKey) return { apiKey: userKey.apiKey, model: userKey.model, source: "user" };
+    } catch (err) {
+      // Banco fora do ar não pode derrubar a chamada: cai para a chave de env.
+      logger.warn({ err, provider: providerType }, "Falha ao buscar chave de IA do usuário — usando env");
+    }
+  }
+  const envKey = getEffectiveApiKey(providerType);
+  return envKey ? { apiKey: envKey, model: null, source: "env" } : null;
+}
+
+export interface ResolvedProvider {
+  provider: ProviderConfig;
+  apiKey: string;
+  source: "user" | "env";
+}
+
+const PROVIDER_NAMES: Record<string, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
+  groq: "Groq",
+  deepseek: "DeepSeek",
+  openrouter: "OpenRouter",
+  mistral: "Mistral",
+  cohere: "Cohere",
+  together: "Together",
+  qwen: "Qwen (Alibaba)",
+};
+
+/**
+ * Providers utilizáveis numa chamada: os registrados e habilitados com
+ * chave resolvida (usuário → env), mais um provider efêmero para cada chave
+ * salva pelo usuário cujo tipo não tem provider registrado/habilitado
+ * (ex.: openrouter/mistral/cohere/together não são criados no boot) — sem
+ * isso a chave salva nesses provedores nunca seria usada. O modelo salvo
+ * pelo usuário substitui o modelo do provider registrado (num clone; o
+ * registro global não é alterado). Providers com chave do usuário vêm
+ * primeiro; depois, a prioridade registrada.
+ */
+export async function getProvidersForUser(
+  userId?: number | null,
+): Promise<ResolvedProvider[]> {
+  let userKeys = new Map<string, { apiKey: string; model: string | null }>();
+  if (userId != null) {
+    try {
+      userKeys = await getUserAiKeysMap(userId);
+    } catch (err) {
+      logger.warn({ err }, "Falha ao buscar chaves de IA do usuário — usando env");
+    }
+  }
+
+  const resolved: ResolvedProvider[] = [];
+  const coveredTypes = new Set<string>();
+
+  for (const p of providers.values()) {
+    if (!p.enabled) continue;
+    const userKey = userKeys.get(p.type);
+    if (userKey) {
+      coveredTypes.add(p.type);
+      resolved.push({
+        provider: userKey.model ? { ...p, model: userKey.model } : p,
+        apiKey: userKey.apiKey,
+        source: "user",
+      });
+      continue;
+    }
+    const envKey = getEffectiveApiKey(p.type);
+    if (envKey) {
+      coveredTypes.add(p.type);
+      resolved.push({ provider: p, apiKey: envKey, source: "env" });
+    }
+  }
+
+  if (userId != null) {
+    for (const [type, userKey] of userKeys) {
+      if (coveredTypes.has(type)) continue;
+      // Efêmero: nunca persistido (persistProvider ignora ids "user:...").
+      resolved.push({
+        provider: {
+          id: `user:${userId}:${type}`,
+          type,
+          name: PROVIDER_NAMES[type] ?? type,
+          apiKey: "__user__",
+          model: userKey.model || DEFAULT_MODELS[type] || "gpt-4o-mini",
+          baseUrl: DEFAULT_URLS[type] || "https://api.openai.com/v1",
+          enabled: true,
+          priority: providers.size,
+          successRate: 0.7,
+          totalCalls: 0,
+          successCalls: 0,
+          avgLatencyMs: 0,
+          lastUsed: null,
+          lastError: null,
+        },
+        apiKey: userKey.apiKey,
+        source: "user",
+      });
+    }
+  }
+
+  return resolved.sort((a, b) => {
+    if (a.source !== b.source) return a.source === "user" ? -1 : 1;
+    return a.provider.priority - b.provider.priority;
+  });
+}
+
+/**
+ * Quantos providers dá para chamar para este usuário (chave dele ou de env).
+ * Substitui o gate `listProviders().stats.active === 0` nas rotas de IA:
+ * sem userId é o mesmo número de antes (habilitado + chave de env).
+ */
+export async function countActiveProvidersForUser(
+  userId?: number | null,
+): Promise<number> {
+  return (await getProvidersForUser(userId)).length;
+}
+
 // ─── Default URLs e modelos ───────────────────────────────────────────────────
 
-const DEFAULT_URLS: Record<string, string> = {
+export const DEFAULT_URLS: Record<string, string> = {
   openai:     "https://api.openai.com/v1",
   anthropic:  "https://api.anthropic.com/v1",
   gemini:     "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -102,7 +250,7 @@ const DEFAULT_URLS: Record<string, string> = {
   qwen:       "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
 };
 
-const DEFAULT_MODELS: Record<string, string> = {
+export const DEFAULT_MODELS: Record<string, string> = {
   openai:     "gpt-4o-mini",
   anthropic:  "claude-3-5-haiku-20241022",
   gemini:     "gemini-2.0-flash",
@@ -176,6 +324,11 @@ export async function loadProvidersFromDB(): Promise<void> {
 // aqui dentro, então initDefaultProviders contava como "registrado no banco"
 // provider que ficou só em memória.
 async function persistProvider(p: ProviderConfig): Promise<boolean> {
+  // Só persiste o objeto registrado: provider efêmero de chave de usuário
+  // (id "user:...") nunca vira linha em ai_providers, e o clone com o
+  // modelo escolhido pelo usuário não pode gravar esse modelo no registro
+  // global.
+  if (providers.get(p.id) !== p) return false;
   try {
     await db.insert(aiProvidersTable).values({
       id: p.id,
@@ -317,6 +470,7 @@ async function executeProviderCall(
   prompt: string,
   systemPrompt?: string,
   maxTokens = 512,
+  timeoutMs = 10000,
 ): Promise<string> {
   const start = Date.now();
 
@@ -334,7 +488,7 @@ async function executeProviderCall(
         messages: [{ role: "user", content: prompt }],
         system: systemPrompt,
       }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!response.ok) {
@@ -384,7 +538,7 @@ async function executeProviderCall(
       ...extraHeaders,
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {
@@ -444,14 +598,80 @@ export async function testProvider(id: string): Promise<{
   }
 }
 
+/**
+ * Testa uma chave salva pelo usuário com uma chamada real mínima (chat de
+ * poucos tokens, timeout de 15s) usando o modelo salvo ou o padrão do
+ * provedor. Todos os tipos da allowlist falam a API compatível com OpenAI,
+ * exceto anthropic (API de mensagens) — executeProviderCall cobre os dois.
+ * A mensagem de erro é amigável e NUNCA inclui a chave nem o corpo da
+ * resposta do provedor.
+ */
+export async function testUserProviderKey(
+  providerType: string,
+  apiKey: string,
+  model: string | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const provider: ProviderConfig = {
+    id: `user-test:${providerType}`,
+    type: providerType,
+    name: PROVIDER_NAMES[providerType] ?? providerType,
+    apiKey: "__user__",
+    model: model || DEFAULT_MODELS[providerType] || "gpt-4o-mini",
+    baseUrl: DEFAULT_URLS[providerType] || "https://api.openai.com/v1",
+    enabled: true,
+    priority: 0,
+    successRate: 0.7,
+    totalCalls: 0,
+    successCalls: 0,
+    avgLatencyMs: 0,
+    lastUsed: null,
+    lastError: null,
+  };
+  try {
+    await executeProviderCall(provider, apiKey, "Responda apenas: OK", undefined, 10, 15000);
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const statusMatch = msg.match(/^HTTP (\d+)/);
+    const status = statusMatch ? parseInt(statusMatch[1], 10) : 0;
+    if (status === 401 || status === 403) {
+      return { ok: false, error: "Chave inválida ou sem permissão neste provedor. Confira a chave e tente de novo." };
+    }
+    if (status === 402) {
+      return { ok: false, error: "O provedor recusou por saldo/cota: verifique o faturamento da sua conta nele." };
+    }
+    if (status === 404) {
+      return { ok: false, error: "Modelo não encontrado neste provedor. Confira o modelo configurado." };
+    }
+    if (status === 429) {
+      return { ok: false, error: "O provedor limitou as chamadas (rate limit ou cota esgotada). Aguarde um pouco ou verifique sua cota." };
+    }
+    if (status >= 500) {
+      return { ok: false, error: "O provedor está com instabilidade no momento. Tente novamente em instantes." };
+    }
+    if (status > 0) {
+      return { ok: false, error: `O provedor recusou a chamada de teste (HTTP ${status}). Confira a chave e o modelo.` };
+    }
+    if (/timeout|abort/i.test(msg) || (err instanceof Error && err.name === "TimeoutError")) {
+      return { ok: false, error: "O provedor demorou demais para responder. Tente novamente." };
+    }
+    return { ok: false, error: "Não foi possível conectar ao provedor para testar a chave. Tente novamente." };
+  }
+}
+
 // ─── Call the best available provider ────────────────────────────────────────
 // Usa o Health Manager: nunca desliga por timeout/429 temporário/rede
 // Só marca OFFLINE em 401/402/403 confirmados
 
-export async function callBestProvider(prompt: string, systemPrompt?: string): Promise<string> {
-  const sorted = [...providers.values()]
-    .filter(p => p.enabled && !!getProviderApiKey(p) && isAvailable(p.id, p.name))
-    .sort((a, b) => a.priority - b.priority);
+export async function callBestProvider(
+  prompt: string,
+  systemPrompt?: string,
+  userId?: number | null,
+): Promise<string> {
+  // Chave do usuário logado primeiro, depois env (getProvidersForUser);
+  // sem userId, comportamento de sempre (só env).
+  const sorted = (await getProvidersForUser(userId))
+    .filter(({ provider: p }) => isAvailable(p.id, p.name));
 
   if (sorted.length === 0) {
     const missing = [...providers.values()]
@@ -464,8 +684,7 @@ export async function callBestProvider(prompt: string, systemPrompt?: string): P
     );
   }
 
-  for (const provider of sorted) {
-    const apiKey = getProviderApiKey(provider)!;
+  for (const { provider, apiKey } of sorted) {
     const start = Date.now();
 
     try {

@@ -11,16 +11,17 @@ import analysisRouter from "./routes/analysis";
 import chatRouter from "./routes/chat";
 import mcpGatewayRouter from "./routes/mcp-gateway";
 import adminRouter from "./routes/admin";
+import userAiKeysRouter from "./routes/userAiKeys";
 import { logger } from "./lib/logger";
 import { runMigrations } from "@workspace/db";
 import { db, metaFeedbackTable } from "@workspace/db";
 import { parseBody, feedbackSchema } from "./lib/validation";
-import { initDefaultProviders, listProviders } from "./lib/aiProviders";
+import { countActiveProvidersForUser, initDefaultProviders, listProviders } from "./lib/aiProviders";
 import { renderProxyMiddleware, isRenderProxyEnabled } from "./lib/renderProxy";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "./lib/lotteryData";
 import { runEnsemble } from "./lib/aiEnsemble";
 import type { LotteryContext } from "./lib/aiEnsemble";
-import { logAuthConfigStatus } from "./lib/auth";
+import { getOptionalUserId, logAuthConfigStatus } from "./lib/auth";
 
 const app: Express = express();
 
@@ -152,6 +153,8 @@ app.use("/api/chat",        aiLimiter);
 app.use("/api/mcp",         mcpLimiter);
 app.use("/api/prediction",  gameLimiter);
 app.use("/api/user/games",  gameLimiter);
+// Chaves de API do usuário: o /test chama o provedor — mesmo teto das rotas de IA.
+app.use("/api/user/ai-keys", aiLimiter);
 app.use("/api/analysis",    gameLimiter);
 // (2.8) Antes dos routers: o limiter por caminho só casa o prefixo exato.
 app.use("/api/auth/login",  bruteForceLimiter);
@@ -160,6 +163,10 @@ app.use("/api/admin/setup", bruteForceLimiter);
 
 // ── Core routes ───────────────────────────────────────────────
 app.use("/api", router);
+
+// Chaves de API do usuário (Provedores IA): sempre locais (banco +
+// criptografia deste servidor), mesmo com o proxy Render ligado.
+app.use("/api/user/ai-keys", userAiKeysRouter);
 
 // Motor de análise (Fase 4): /api/analysis/:type, /games, /heatmap, /learning
 app.use("/api/analysis", analysisRouter);
@@ -239,11 +246,13 @@ app.get("/api/meta-reasoning/optimal-combination/:lotteryId", async (req: Reques
   try {
     const draws = await fetchHistoricalDraws(lotteryId, 20).catch(() => [] as number[][]);
     const ctx = buildCtx(lotteryId, lottery, draws);
-    const { stats } = listProviders();
-    if (stats.active === 0) {
+    // Rota pública: sem token, só chave de env; com token válido, a chave
+    // salva do usuário tem prioridade.
+    const userId = getOptionalUserId(req);
+    if ((await countActiveProvidersForUser(userId)) === 0) {
       res.json({ lotteryId, optimalNumbers: ctx.hotNumbers.slice(0, lottery.minNumbers).sort((a, b) => a - b), confidence: 0.55, source: "statistical" }); return;
     }
-    const ensemble = await runEnsemble(ctx);
+    const ensemble = await runEnsemble(ctx, userId);
     res.json({
       lotteryId, lotteryName: lottery.displayName,
       optimalNumbers: ensemble.consensusNumbers,

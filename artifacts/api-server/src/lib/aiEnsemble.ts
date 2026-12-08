@@ -1,5 +1,5 @@
 import { logger } from "./logger";
-import { providers, evolutionLog, recalcPriorities, getEffectiveApiKey, getProviderApiKey } from "./aiProviders";
+import { providers, evolutionLog, recalcPriorities, getProvidersForUser } from "./aiProviders";
 import type { ProviderConfig } from "./aiProviders";
 import {
   classifyHttpError,
@@ -195,11 +195,9 @@ const concurrencyQueue = new ConcurrencyQueue(4, 2);
 async function callProvider(
   provider: ProviderConfig,
   prompt: string,
+  apiKey: string,
 ): Promise<{ text: string; latencyMs: number }> {
   const start = Date.now();
-
-  const apiKey = getProviderApiKey(provider) ?? getEffectiveApiKey(provider.type);
-  if (!apiKey) throw new Error(`Chave não configurada para ${provider.type}`);
 
   await concurrencyQueue.acquire(provider.id);
   let response: Response;
@@ -366,6 +364,7 @@ async function executeWithRetry(
   provider: ProviderConfig,
   prompt: string,
   role: ProviderRole,
+  apiKey: string,
 ): Promise<ProviderResult> {
   const start = Date.now();
   const MAX_RETRIES = 3;
@@ -373,7 +372,7 @@ async function executeWithRetry(
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const { text, latencyMs } = await callProvider(provider, prompt);
+      const { text, latencyMs } = await callProvider(provider, prompt, apiKey);
       const suggestedNumbers = parseNumbers(text, 1, provider.model ? 100 : 100, 0); // parse with raw text
       // Re-parse properly with ctx bounds (done below)
       return {
@@ -439,17 +438,21 @@ async function executeWithRetry(
 
 // ─── Ensemble principal — execução em fases ───────────────────────────────────
 
-export async function runEnsemble(ctx: LotteryContext): Promise<EnsembleResult> {
+export async function runEnsemble(
+  ctx: LotteryContext,
+  userId?: number | null,
+): Promise<EnsembleResult> {
   const ensembleStart = Date.now();
   const GLOBAL_TIMEOUT_MS = 15_000;
 
   // Limitar histórico a 20 sorteios
   const draws20 = ctx.draws.slice(0, 20);
 
-  // Providers disponíveis e com chave
-  const allProviders = [...providers.values()].filter(p =>
-    p.enabled && !!getProviderApiKey(p) && isAvailable(p.id, p.name)
-  );
+  // Providers disponíveis e com chave resolvida: chave salva do usuário
+  // logado primeiro, depois chave de env (sem userId, só env — como antes).
+  const allProviders = (await getProvidersForUser(userId))
+    .filter(({ provider: p }) => isAvailable(p.id, p.name))
+    .map(({ provider, apiKey }) => ({ provider, apiKey }));
 
   if (allProviders.length === 0) {
     throw new Error("Nenhum provider de IA configurado ou disponível");
@@ -461,8 +464,9 @@ export async function runEnsemble(ctx: LotteryContext): Promise<EnsembleResult> 
   const JUDGE_ROLE: ProviderRole = "ensemble_judge";
 
   // Atribuir roles
-  const assignments = allProviders.map(p => ({
+  const assignments = allProviders.map(({ provider: p, apiKey }) => ({
     provider: p,
+    apiKey,
     role: PROVIDER_ROLES[p.type] ?? "frequency_analyst" as ProviderRole,
   }));
 
@@ -481,9 +485,9 @@ export async function runEnsemble(ctx: LotteryContext): Promise<EnsembleResult> 
 
   // Executar fase 1 em paralelo (controlado pela fila)
   if (Date.now() < timeoutAt) {
-    const phase1Tasks = phase1.map(({ provider, role }) => {
+    const phase1Tasks = phase1.map(({ provider, role, apiKey }) => {
       const prompt = ROLE_PROMPTS[role](ctx, draws20);
-      return executeWithRetry(provider, prompt, role).then(result => {
+      return executeWithRetry(provider, prompt, role, apiKey).then(result => {
         // Re-parse numbers com bounds corretos
         if (result.success && result.extras?.rawText) {
           result.suggestedNumbers = parseNumbers(
@@ -635,26 +639,29 @@ export async function runEnsemble(ctx: LotteryContext): Promise<EnsembleResult> 
 export async function callWithFallback(
   prompt: string,
   systemPrompt: string,
-  preferredRole?: ProviderRole
+  preferredRole?: ProviderRole,
+  userId?: number | null
 ): Promise<{ text: string; provider: string }> {
-  const allProviders = [...providers.values()]
-    .filter(p => p.enabled && !!getProviderApiKey(p) && isAvailable(p.id, p.name))
+  // Chave do usuário logado primeiro, depois env (sem userId, só env).
+  const allProviders = (await getProvidersForUser(userId))
+    .filter(({ provider: p }) => isAvailable(p.id, p.name))
     .sort((a, b) => {
       if (preferredRole) {
-        const roleA = PROVIDER_ROLES[a.type] === preferredRole ? 1 : 0;
-        const roleB = PROVIDER_ROLES[b.type] === preferredRole ? 1 : 0;
+        const roleA = PROVIDER_ROLES[a.provider.type] === preferredRole ? 1 : 0;
+        const roleB = PROVIDER_ROLES[b.provider.type] === preferredRole ? 1 : 0;
         if (roleA !== roleB) return roleB - roleA;
       }
-      return a.priority - b.priority;
+      if (a.source !== b.source) return a.source === "user" ? -1 : 1;
+      return a.provider.priority - b.provider.priority;
     });
 
-  for (const provider of allProviders) {
+  for (const { provider, apiKey } of allProviders) {
     try {
       let fullPrompt = prompt;
       if (systemPrompt && provider.type !== "anthropic") {
         fullPrompt = `${systemPrompt}\n\n${prompt}`;
       }
-      const { text } = await callProvider(provider, fullPrompt);
+      const { text } = await callProvider(provider, fullPrompt, apiKey);
       if (text) {
         provider.totalCalls++;
         provider.successCalls++;

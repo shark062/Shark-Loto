@@ -138,3 +138,25 @@ export const learningEventsTable = pgTable("learning_events", {
 ]);
 
 export type LearningEvent = typeof learningEventsTable.$inferSelect;
+
+// ── Chaves de API do usuário (Provedores IA) ────────────────────────────────
+// Cada usuário pode salvar a própria chave de cada provedor. A chave NUNCA é
+// guardada em texto puro: encryptedKey guarda "iv:tag:ciphertext" (base64,
+// AES-256-GCM, chave derivada do AUTH_JWT_SECRET — ver lib/userAiKeys.ts da
+// API). keyHint são só os últimos 4 caracteres, para a tela mostrar
+// "••••abcd" sem revelar a chave. Uma chave por (usuário, provedor): salvar
+// de novo substitui a anterior.
+export const userAiKeysTable = pgTable("user_ai_keys", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => usersTable.id),
+  provider: text("provider").notNull(),
+  encryptedKey: text("encrypted_key").notNull(),
+  keyHint: text("key_hint").notNull(),
+  model: text("model"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("user_ai_keys_user_provider_unique_idx").on(table.userId, table.provider),
+]);
+
+export type UserAiKey = typeof userAiKeysTable.$inferSelect;

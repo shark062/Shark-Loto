@@ -44,6 +44,8 @@ export interface PipelineOptions {
   gameSize?: number;
   /** Fonte da explicação: 'engine' (padrão) ou 'online' (API do painel). */
   explain?: "engine" | "online";
+  /** Usuário logado (explain=online): a chave salva dele tem prioridade. */
+  userId?: number | null;
   /** Persiste o sorteio no histórico e roda o aprendizado (padrão true). */
   persistHistory?: boolean;
 }
@@ -125,7 +127,7 @@ export async function runAnalysisPipeline(
   };
   if (opts.explain === "online") {
     try {
-      const text = await callBestProvider(buildOnlinePrompt(analysis), HONEST_SYSTEM_PROMPT);
+      const text = await callBestProvider(buildOnlinePrompt(analysis), HONEST_SYSTEM_PROMPT, opts.userId);
       if (text?.trim()) {
         explanation = { source: "online-ai", texts: [text.trim()] };
       }

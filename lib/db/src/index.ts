@@ -139,6 +139,22 @@ export async function runMigrations(): Promise<void> {
         "created_at" timestamp NOT NULL DEFAULT now()
       );
       CREATE INDEX IF NOT EXISTS "learning_events_lottery_id_idx" ON "learning_events" ("lottery_id");
+
+      -- Chaves de API do usuário (Provedores IA): a chave é guardada
+      -- criptografada (AES-256-GCM, "iv:tag:ciphertext" em base64) — nunca
+      -- em texto puro. key_hint = últimos 4 caracteres, só para exibição
+      -- mascarada. Uma chave por (usuário, provedor).
+      CREATE TABLE IF NOT EXISTS "user_ai_keys" (
+        "id" serial PRIMARY KEY,
+        "user_id" integer NOT NULL REFERENCES "users" ("id"),
+        "provider" text NOT NULL,
+        "encrypted_key" text NOT NULL,
+        "key_hint" text NOT NULL,
+        "model" text,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS "user_ai_keys_user_provider_unique_idx" ON "user_ai_keys" ("user_id", "provider");
     `);
   } finally {
     client.release();

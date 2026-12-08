@@ -6,7 +6,7 @@ import {
   fetchHistoricalDraws,
   computeFrequencies,
 } from "../lib/lotteryData";
-import { providers, getProviderApiKey, getEffectiveApiKey } from "../lib/aiProviders";
+import { DEFAULT_MODELS, resolveProviderKey } from "../lib/aiProviders";
 import { requireAuth } from "../lib/auth";
 import { parseBody, mcpAnalyzeSchema } from "../lib/validation";
 import { logger } from "../lib/logger";
@@ -333,20 +333,17 @@ function checkOutput(text: string): { valid: boolean; warning?: string } {
 
 // ── Obter client Anthropic (usa chave configurada nos providers) ───────────────
 
-function getAnthropicClient(): Anthropic | null {
-  // Tenta env vars (múltiplas variantes de nome) via getEffectiveApiKey
-  const fromEnv = getEffectiveApiKey("anthropic");
-  if (fromEnv) return new Anthropic({ apiKey: fromEnv });
-
-  // Fallback: chave salva no banco
-  for (const p of providers.values()) {
-    if (p.type === "anthropic" && p.enabled) {
-      const key = getProviderApiKey(p);
-      if (key) return new Anthropic({ apiKey: key });
-    }
-  }
-
-  return null;
+async function getAnthropicClient(
+  userId?: number | null,
+): Promise<{ client: Anthropic; model: string } | null> {
+  // Chave salva do usuário logado primeiro, depois ANTHROPIC_API_KEY do
+  // servidor (resolveProviderKey). Sem userId, só env.
+  const resolved = await resolveProviderKey(userId, "anthropic");
+  if (!resolved) return null;
+  return {
+    client: new Anthropic({ apiKey: resolved.apiKey }),
+    model: resolved.model || DEFAULT_MODELS.anthropic,
+  };
 }
 
 // ── POST /api/mcp/analyze ─────────────────────────────────────────────────────
@@ -370,14 +367,15 @@ router.post("/analyze", requireAuth, async (req: Request, res: Response) => {
     return;
   }
 
-  const client = getAnthropicClient();
-  if (!client) {
+  const anthropic = await getAnthropicClient(req.user!.id);
+  if (!anthropic) {
     res.status(503).json({
       success: false,
-      error: "Chave da API Anthropic não configurada. Adicione ANTHROPIC_API_KEY nos segredos do projeto.",
+      error: "Chave da API Anthropic não configurada. Salve sua chave na página Provedores IA ou configure ANTHROPIC_API_KEY no servidor.",
     });
     return;
   }
+  const { client, model } = anthropic;
 
   const lottery = LOTTERIES.find(l => l.id === lottery_id);
   const lotteryName = lottery?.displayName ?? lottery_id;
@@ -401,7 +399,7 @@ Seu trabalho: Análises honestas de dados históricos. Você não pode prever o 
     ];
 
     let response = await client.messages.create({
-      model: "claude-3-5-haiku-20241022",
+      model,
       max_tokens: 1200,
       system: systemPrompt,
       tools: mcpTools,
@@ -424,7 +422,7 @@ Seu trabalho: Análises honestas de dados históricos. Você não pode prever o 
       messages.push({ role: "user", content: toolResults });
 
       response = await client.messages.create({
-        model: "claude-3-5-haiku-20241022",
+        model,
         max_tokens: 1200,
         system: systemPrompt,
         tools: mcpTools,
@@ -451,7 +449,7 @@ Seu trabalho: Análises honestas de dados históricos. Você não pode prever o 
       metadata: {
         source: "MCP Gateway — dados reais da Caixa Econômica Federal",
         validation: outputCheck.valid ? "ok" : "warning",
-        model: "claude-3-5-haiku-20241022",
+        model,
         timestamp: new Date().toISOString(),
       },
     });
@@ -468,8 +466,9 @@ Seu trabalho: Análises honestas de dados históricos. Você não pode prever o 
 
 // ── GET /api/mcp/health ───────────────────────────────────────────────────────
 
-router.get("/health", (_req: Request, res: Response) => {
-  const hasKey = !!getAnthropicClient();
+router.get("/health", async (_req: Request, res: Response) => {
+  // Saúde pública: só a chave de env conta aqui (chave de usuário é por conta).
+  const hasKey = !!(await getAnthropicClient());
   res.json({
     status: hasKey ? "ok" : "degraded",
     mcp_gateway: "operational",

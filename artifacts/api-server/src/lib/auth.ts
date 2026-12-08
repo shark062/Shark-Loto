@@ -193,6 +193,20 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 }
 
+// ── Usuário opcional (rotas públicas que aceitam token) ─────────────────────
+// Rotas públicas (chat, analysis explain=online, meta-reasoning) continuam
+// abertas sem login, mas se vier um Bearer válido o userId é usado — ex.:
+// para preferir a chave de IA salva pelo usuário. Token ausente/inválido
+// devolve null e a rota segue no comportamento público (chave de env).
+// Não consulta o banco: o `sub` assinado basta para buscar as chaves do
+// usuário (usuário apagado simplesmente não tem chaves salvas).
+export function getOptionalUserId(req: Request): number | null {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) return null;
+  const claims = verifyToken(auth.slice(7));
+  return claims ? claims.sub : null;
+}
+
 // ── Resposta 503 padronizada quando o segredo não está configurado ───────────
 
 export function authUnavailable(res: Response): void {

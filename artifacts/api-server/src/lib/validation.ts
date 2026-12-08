@@ -161,6 +161,21 @@ export const aiAnalysisSchema = z.object({
   analysisType: z.string().trim().max(50).optional().default("prediction"),
 });
 
+/**
+ * PUT /api/user/ai-keys/:provider — chave de API do próprio usuário.
+ * A chave é validada só quanto ao formato (8–500 chars após trim); quem
+ * diz se ela funciona é o POST .../test. model é opcional (curto); vazio
+ * ou ausente = usar o modelo padrão do provedor.
+ */
+export const userAiKeySchema = z.object({
+  apiKey: z
+    .string()
+    .trim()
+    .min(8, "A chave deve ter no mínimo 8 caracteres")
+    .max(500, "A chave deve ter no máximo 500 caracteres"),
+  model: z.string().trim().max(100, "Modelo muito longo").optional(),
+});
+
 /** POST /api/mcp/analyze — query e lottery_id obrigatórios. */
 export const mcpAnalyzeSchema = z.object({
   query: z.string().trim().min(1, "query é obrigatória").max(4000),

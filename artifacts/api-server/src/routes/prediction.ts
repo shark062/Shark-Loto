@@ -2,7 +2,7 @@ import { Router } from "express";
 import { logger } from "../lib/logger";
 import { parseBody, predictionSchema } from "../lib/validation";
 import { runEnsemble, callWithFallback } from "../lib/aiEnsemble";
-import { listProviders } from "../lib/aiProviders";
+import { countActiveProvidersForUser } from "../lib/aiProviders";
 import { requireAuth } from "../lib/auth";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies, generateSmartNumbers } from "../lib/lotteryData";
 import type { LotteryContext, DrawData } from "../lib/aiEnsemble";
@@ -59,9 +59,9 @@ router.get("/generate/:lotteryId", requireAuth, async (req, res) => {
   try {
     const draws = await fetchHistoricalDraws(lotteryId, 20).catch(() => [] as number[][]);
     const ctx = buildContext(lotteryId, lottery, draws);
-    const { stats } = listProviders();
 
-    if (stats.active === 0) {
+    // Chave salva do usuário logado primeiro, depois env, senão estatístico.
+    if ((await countActiveProvidersForUser(req.user!.id)) === 0) {
       // Statistical fallback
       const freqs = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
       const primary = generateSmartNumbers(freqs, lottery.minNumbers, "mixed", lottery.totalNumbers);
@@ -79,7 +79,7 @@ router.get("/generate/:lotteryId", requireAuth, async (req, res) => {
       }); return;
     }
 
-    const ensemble = await runEnsemble(ctx);
+    const ensemble = await runEnsemble(ctx, req.user!.id);
 
     res.json({
       lotteryId,
@@ -125,9 +125,8 @@ router.post("/ensemble", requireAuth, async (req, res) => {
   try {
     const draws = await fetchHistoricalDraws(lotteryId, 20).catch(() => [] as number[][]);
     const ctx = buildContext(lotteryId, lottery, draws);
-    const { stats } = listProviders();
 
-    if (stats.active === 0) {
+    if ((await countActiveProvidersForUser(req.user!.id)) === 0) {
       const freqs = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
       const games = Array.from({ length: Math.min(gamesCount, 10) }, () => ({
         numbers: generateSmartNumbers(freqs, lottery.minNumbers, "mixed", lottery.totalNumbers),
@@ -137,7 +136,7 @@ router.post("/ensemble", requireAuth, async (req, res) => {
       res.json({ lotteryId, games, ensemble: null }); return;
     }
 
-    const ensemble = await runEnsemble(ctx);
+    const ensemble = await runEnsemble(ctx, req.user!.id);
 
     // Combine consensus + alternatives
     const games = [

@@ -8,6 +8,12 @@ export const logger = pino({
     "req.headers.authorization",
     "req.headers.cookie",
     "res.headers['set-cookie']",
+    // Chaves de API do usuário nunca vão para o log (nem se algum objeto
+    // com esses campos for logado por engano).
+    "apiKey",
+    "*.apiKey",
+    "encryptedKey",
+    "*.encryptedKey",
   ],
   ...(isProduction
     ? {}

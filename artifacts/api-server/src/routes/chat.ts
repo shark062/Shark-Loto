@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { callWithFallback } from "../lib/aiEnsemble";
-import { listProviders } from "../lib/aiProviders";
+import { countActiveProvidersForUser } from "../lib/aiProviders";
+import { getOptionalUserId } from "../lib/auth";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies, generateSmartNumbers } from "../lib/lotteryData";
 import { parseBody, chatMessageSchema } from "../lib/validation";
 
@@ -168,9 +169,10 @@ router.post("/", async (req, res) => {
       }); return;
     }
 
-    // Use AI for free-form conversation
-    const { stats } = listProviders();
-    if (stats.active === 0) {
+    // Use AI for free-form conversation. Rota pública: sem token, só chave
+    // de env; com token válido, a chave salva do usuário tem prioridade.
+    const userId = getOptionalUserId(req);
+    if ((await countActiveProvidersForUser(userId)) === 0) {
       res.json({
         reply: "⚠️ Nenhuma IA disponível no momento. Configure suas chaves de API na página de Provedores.",
         visualizations: [],
@@ -180,7 +182,7 @@ router.post("/", async (req, res) => {
       }); return;
     }
 
-    const { text, provider } = await callWithFallback(message, systemPrompt);
+    const { text, provider } = await callWithFallback(message, systemPrompt, undefined, userId);
 
     // Extract suggestions from response
     const suggestions = getSuggestionsFromText(text);

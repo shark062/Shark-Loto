@@ -2,7 +2,7 @@ import { Router } from "express";
 import { logger } from "../lib/logger";
 import { parseBody, aiAnalysisSchema } from "../lib/validation";
 import { runEnsemble, callWithFallback } from "../lib/aiEnsemble";
-import { listProviders } from "../lib/aiProviders";
+import { countActiveProvidersForUser, listProviders } from "../lib/aiProviders";
 import { requireAuth } from "../lib/auth";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "../lib/lotteryData";
 import type { LotteryContext, DrawData } from "../lib/aiEnsemble";
@@ -49,18 +49,19 @@ router.get("/analysis/:lotteryId", requireAuth, async (req, res) => {
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) { res.status(404).json({ message: "Loteria não encontrada" }); return; }
 
-  const key = `analysis:${lotteryId}:${type}`;
+  // Cache por usuário: a análise pode ter sido gerada com a chave salva
+  // dele — não serve para outro usuário nem para quem não tem chave.
+  const key = `analysis:${req.user!.id}:${lotteryId}:${type}`;
   const cached = analysisCache.get(key);
   if (cached && Date.now() - cached.ts < CACHE_TTL) { res.json(cached.data); return; }
 
   try {
     const draws = await fetchHistoricalDraws(lotteryId, 50).catch(() => [] as number[][]);
     const ctx = buildContext(lotteryId, lottery, draws);
-    const { stats } = listProviders();
 
     let result: unknown;
 
-    if (stats.active > 0) {
+    if ((await countActiveProvidersForUser(req.user!.id)) > 0) {
       let prompt = "";
       let systemPrompt = `Você é um especialista em análise estatística de loterias brasileiras da plataforma LotoShark.
 Você analisa dados reais da Caixa Econômica Federal para maximizar a precisão das previsões.
@@ -112,7 +113,7 @@ Responda em JSON: {"primaryPrediction":[exatamente ${lottery.minNumbers} número
       }
 
       try {
-        const { text, provider } = await callWithFallback(prompt, systemPrompt);
+        const { text, provider } = await callWithFallback(prompt, systemPrompt, undefined, req.user!.id);
         const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
           const parsed = JSON.parse(jsonMatch[0]);
@@ -149,7 +150,7 @@ router.post("/analyze", requireAuth, async (req, res) => {
   const body = parseBody(aiAnalysisSchema, req, res);
   if (!body) return;
   const { lotteryId, analysisType = "prediction" } = body;
-  const key = `analysis:${lotteryId}:${analysisType}`;
+  const key = `analysis:${req.user!.id}:${lotteryId}:${analysisType}`;
   analysisCache.delete(key);
   res.json({ success: true, message: "Cache limpo — próxima consulta gerará nova análise de IA" });
 });
@@ -221,14 +222,13 @@ router.get("/optimal-combination/:lotteryId", requireAuth, async (req, res) => {
     const draws = await fetchHistoricalDraws(lotteryId, 50).catch(() => [] as number[][]);
     const freqs = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
     const ctx = buildContext(lotteryId, lottery, draws);
-    const { stats } = listProviders();
 
-    if (stats.active === 0) {
+    if ((await countActiveProvidersForUser(req.user!.id)) === 0) {
       const nums = [...freqs].sort((a, b) => b.frequency - a.frequency).slice(0, lottery.minNumbers).map(f => f.number).sort((a, b) => a - b);
       res.json({ lotteryId, optimalNumbers: nums, confidence: 0.55, source: "statistical" }); return;
     }
 
-    const ensemble = await runEnsemble(ctx);
+    const ensemble = await runEnsemble(ctx, req.user!.id);
     res.json({
       lotteryId,
       lotteryName: lottery.displayName,

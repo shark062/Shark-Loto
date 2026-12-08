@@ -20,7 +20,7 @@ import {
   type GameLogic,
 } from "@workspace/lottery-engine";
 import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "../lib/lotteryData";
-import { requireAuth } from "../lib/auth";
+import { getOptionalUserId, requireAuth } from "../lib/auth";
 import { parseBody, analysisGamesSchema, learningRunSchema, MAX_GAMES_PER_REQUEST } from "../lib/validation";
 import { runAnalysisPipeline } from "../lib/orchestrator";
 import {
@@ -124,6 +124,9 @@ router.get("/:type", async (req: Request, res: Response) => {
     const result = await runAnalysisPipeline(type, {
       gamesCount: withGames ? 3 : 0,
       explain,
+      // explain=online: com token válido usa a chave salva do usuário;
+      // sem token, chave de env (comportamento público de sempre).
+      userId: getOptionalUserId(req),
     });
     if (result.data.drawsAnalyzed === 0) {
       res.status(503).json({
