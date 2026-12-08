@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/queryClient";
 import { api } from "@shared/routes";
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -14,15 +15,15 @@ export function useAutoCheckGames() {
     lastCheckRef.current = now;
 
     try {
-      const gamesRes = await fetch(api.userGames.list.path, { credentials: "include" });
+      // Rotas protegidas (2.2): apiFetch anexa o JWT; sem login, 401 → sai.
+      const gamesRes = await apiFetch(api.userGames.list.path);
       if (!gamesRes.ok) return;
       const games: any[] = await gamesRes.json();
       const hasPending = games.some((g: any) => g.status === "pending");
       if (!hasPending) return;
 
-      const checkRes = await fetch(api.userGames.check.path, {
+      const checkRes = await apiFetch(api.userGames.check.path, {
         method: api.userGames.check.method,
-        credentials: "include",
       });
       if (checkRes.ok) {
         queryClient.invalidateQueries({ queryKey: [api.userGames.list.path] });

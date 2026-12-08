@@ -7,7 +7,7 @@ import {
   getPrizes,
   getFrequencies,
 } from "@/lib/caixaApi";
-import { resolveApiUrl } from "@/lib/queryClient";
+import { apiFetch } from "@/lib/queryClient";
 
 export function useLotteryTypes() {
   return useQuery<LotteryType[]>({
@@ -64,7 +64,8 @@ export function useUserStats() {
   return useQuery<UserStats>({
     queryKey: ["/api/users/stats"],
     queryFn: async () => {
-      const res = await fetch(resolveApiUrl("/api/users/stats"), { credentials: "omit" });
+      // Rota protegida (2.2): apiFetch anexa o JWT; sem login retorna zeros.
+      const res = await apiFetch("/api/users/stats");
       if (!res.ok) return { totalGames: 0, totalChecked: 0, wins: 0, winRate: 0, totalPrize: 0 };
       return res.json();
     },

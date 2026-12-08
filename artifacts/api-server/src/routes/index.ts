@@ -6,8 +6,17 @@ import { Request, Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { gerarJogosAvancado } from "../core/advancedEngine";
-import { db, userGamesTable } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { db, userGamesTable, usersTable } from "@workspace/db";
+import { and, desc, eq } from "drizzle-orm";
+import {
+  authUnavailable,
+  hashPassword,
+  isAuthConfigured,
+  publicUser,
+  requireAuth,
+  signToken,
+  verifyPassword,
+} from "../lib/auth";
 
 const router: IRouter = Router();
 
@@ -160,12 +169,13 @@ router.post("/lottery/generate", async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/user/games — busca jogos salvos do banco de dados
-router.get("/user/games", async (req: Request, res: Response) => {
+// GET /api/user/games — busca os jogos salvos DO USUÁRIO AUTENTICADO (2.2)
+router.get("/user/games", requireAuth, async (req: Request, res: Response) => {
   try {
     const games = await db
       .select()
       .from(userGamesTable)
+      .where(eq(userGamesTable.userId, req.user!.id))
       .orderBy(desc(userGamesTable.createdAt))
       .limit(500);
 
@@ -196,8 +206,8 @@ router.get("/user/games", async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/user/games — salva um jogo no banco de dados
-router.post("/user/games", async (req: Request, res: Response) => {
+// POST /api/user/games — salva um jogo no banco de dados, com dono (2.2)
+router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
   try {
     const {
       lotteryId, gameType, selectedNumbers, numbers,
@@ -212,6 +222,7 @@ router.post("/user/games", async (req: Request, res: Response) => {
     const [inserted] = await db
       .insert(userGamesTable)
       .values({
+        userId: req.user!.id,
         lotteryId: finalLotteryId,
         selectedNumbers: finalNumbers,
         strategy: strategy || 'mixed',
@@ -254,14 +265,14 @@ router.post("/user/games", async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/user/games/check — confere jogos pendentes contra o último resultado real da Caixa
-router.post("/user/games/check", async (req: Request, res: Response) => {
+// POST /api/user/games/check — confere jogos pendentes DO USUÁRIO contra o último resultado real da Caixa
+router.post("/user/games/check", requireAuth, async (req: Request, res: Response) => {
   try {
-    // 1. Busca todos os jogos pendentes
+    // 1. Busca todos os jogos pendentes do usuário autenticado
     const pendingGames = await db
       .select()
       .from(userGamesTable)
-      .where(eq(userGamesTable.status, 'pending'));
+      .where(and(eq(userGamesTable.status, 'pending'), eq(userGamesTable.userId, req.user!.id)));
 
     if (pendingGames.length === 0) {
       res.json({ updatedCount: 0, checked: 0 }); return;
@@ -334,13 +345,14 @@ router.post("/user/games/check", async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/games — busca jogos salvos do banco de dados
-router.get("/games", async (req: Request, res: Response) => {
+// GET /api/games — busca jogos salvos DO USUÁRIO AUTENTICADO (2.2)
+router.get("/games", requireAuth, async (req: Request, res: Response) => {
   try {
     const limit = parseInt(req.query.limit as string) || 50;
     const games = await db
       .select()
       .from(userGamesTable)
+      .where(eq(userGamesTable.userId, req.user!.id))
       .orderBy(desc(userGamesTable.createdAt))
       .limit(limit);
 
@@ -368,23 +380,34 @@ router.get("/games", async (req: Request, res: Response) => {
   }
 });
 
-// DELETE /api/games/:id — remove um jogo específico
-router.delete("/games/:id", async (req: Request, res: Response) => {
+// DELETE /api/games/:id — remove um jogo específico DO PRÓPRIO USUÁRIO (2.2)
+router.delete("/games/:id", requireAuth, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id as string);
     if (isNaN(id)) { res.status(400).json({ message: 'ID inválido' }); return; }
-    await db.delete(userGamesTable).where(eq(userGamesTable.id, id));
+    const deleted = await db
+      .delete(userGamesTable)
+      .where(and(eq(userGamesTable.id, id), eq(userGamesTable.userId, req.user!.id)))
+      .returning({ id: userGamesTable.id });
+    if (deleted.length === 0) {
+      res.status(404).json({ message: 'Jogo não encontrado' });
+      return;
+    }
     res.json({ success: true, deleted: id });
   } catch (err: any) {
     res.status(500).json({ message: 'Erro ao deletar jogo', error: err?.message });
   }
 });
 
-// DELETE /api/games — zera todos os jogos salvos
-router.delete("/games", async (req: Request, res: Response) => {
+// DELETE /api/games — apaga SOMENTE os jogos do usuário autenticado (2.2).
+// Antes esta rota apagava TODOS os jogos do banco, sem autenticação.
+router.delete("/games", requireAuth, async (req: Request, res: Response) => {
   try {
-    await db.delete(userGamesTable);
-    res.json({ success: true, message: 'Todos os jogos foram removidos com sucesso.' });
+    const deleted = await db
+      .delete(userGamesTable)
+      .where(eq(userGamesTable.userId, req.user!.id))
+      .returning({ id: userGamesTable.id });
+    res.json({ success: true, message: 'Seus jogos foram removidos com sucesso.', deletedCount: deleted.length });
   } catch (err: any) {
     res.status(500).json({ message: 'Erro ao limpar jogos', error: err?.message });
   }
@@ -418,7 +441,7 @@ const STRATEGY_REASONING: Record<string, string> = {
   avancado: 'Motor Avançado Ensemble — correlação (co-ocorrência), decaimento exponencial, periodicidade e centralidade por autovetor (PCA-lite)',
 };
 
-router.post("/games/generate", async (req: Request, res: Response) => {
+router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
   const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed' } = req.body;
 
   const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
@@ -470,6 +493,7 @@ router.post("/games/generate", async (req: Request, res: Response) => {
     } catch { /* ignora — contestNumber ficará null */ }
 
     const insertValues = jogos.map(result => ({
+      userId: req.user!.id,
       lotteryId,
       selectedNumbers: result.jogo,
       strategy,
@@ -565,40 +589,113 @@ router.post("/games/desdobramento", async (req: Request, res: Response) => {
   });
 });
 
-router.get("/auth/user", (req: Request, res: Response) => {
-  res.json({
-    id: "guest-user",
-    name: "SHARK User",
-    email: "user@lotoshark.com",
-    isPremium: false,
-  });
+// ── Autenticação real (2.1) ─────────────────────────────────────────────────
+// JWT HS256 assinado com AUTH_JWT_SECRET. Sem o segredo configurado, as rotas
+// respondem 503 — nunca há fallback inseguro nem token mock. Premium (2.3):
+// NÃO existe endpoint de upgrade; isPremium só muda após pagamento real
+// (a implementar em fase futura) e hoje é sempre false.
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmail(email: unknown): string | null {
+  if (typeof email !== "string") return null;
+  const normalized = email.trim().toLowerCase();
+  return EMAIL_RE.test(normalized) ? normalized : null;
+}
+
+router.get("/auth/user", requireAuth, (req: Request, res: Response) => {
+  res.json(publicUser(req.user!));
 });
 
-router.post("/auth/login", (req: Request, res: Response) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    res.status(400).json({ message: 'Email e senha são obrigatórios' }); return;
+router.post("/auth/login", async (req: Request, res: Response) => {
+  if (!isAuthConfigured()) {
+    authUnavailable(res);
+    return;
   }
-  res.json({
-    user: { id: 'user-1', email, name: email.split('@')[0], isPremium: false },
-    token: 'mock-token-' + Date.now(),
-  });
-});
-
-router.post("/auth/register", (req: Request, res: Response) => {
-  const { email, password, firstName } = req.body;
-  if (!email || !password) {
-    res.status(400).json({ message: 'Email e senha são obrigatórios' }); return;
+  const { email, password } = req.body ?? {};
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail || typeof password !== "string" || !password) {
+    res.status(400).json({ message: "E-mail e senha são obrigatórios" });
+    return;
   }
-  res.json({
-    user: { id: `user-${Date.now()}`, email, name: firstName || email.split('@')[0], isPremium: false },
-    token: `mock-token-${Date.now()}`,
-  });
-});
-
-router.get("/users/stats", async (req: Request, res: Response) => {
   try {
-    const games = await db.select().from(userGamesTable);
+    const rows = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, normalizedEmail))
+      .limit(1);
+    const row = rows[0];
+    // Erro genérico nos dois casos (usuário inexistente ou senha errada)
+    // para não revelar quais e-mails estão cadastrados.
+    if (!row || !verifyPassword(password, row.passwordHash)) {
+      res.status(401).json({ message: "E-mail ou senha inválidos" });
+      return;
+    }
+    const user = { id: row.id, email: row.email, name: row.name, isPremium: row.isPremium };
+    res.json({ user: publicUser(user), token: signToken(user) });
+  } catch {
+    res.status(500).json({ message: "Erro interno ao fazer login" });
+  }
+});
+
+router.post("/auth/register", async (req: Request, res: Response) => {
+  if (!isAuthConfigured()) {
+    authUnavailable(res);
+    return;
+  }
+  const { email, password, firstName } = req.body ?? {};
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) {
+    res.status(400).json({ message: "Informe um e-mail válido" });
+    return;
+  }
+  if (typeof password !== "string" || password.length < 8) {
+    res.status(400).json({ message: "A senha deve ter no mínimo 8 caracteres" });
+    return;
+  }
+  const name =
+    typeof firstName === "string" && firstName.trim()
+      ? firstName.trim().slice(0, 100)
+      : normalizedEmail.split("@")[0];
+  try {
+    const existing = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, normalizedEmail))
+      .limit(1);
+    if (existing.length > 0) {
+      res.status(409).json({ message: "Já existe uma conta com este e-mail" });
+      return;
+    }
+    const [inserted] = await db
+      .insert(usersTable)
+      .values({ email: normalizedEmail, name, passwordHash: hashPassword(password) })
+      .returning();
+    const user = {
+      id: inserted.id,
+      email: inserted.email,
+      name: inserted.name,
+      isPremium: inserted.isPremium,
+    };
+    res.status(201).json({ user: publicUser(user), token: signToken(user) });
+  } catch {
+    res.status(500).json({ message: "Erro interno ao criar a conta" });
+  }
+});
+
+// POST /api/auth/logout — JWT é stateless: não há sessão no servidor para
+// invalidar. O cliente descarta o token; o endpoint existe para o fluxo de
+// logout do app e para testes, e confirma o encerramento da sessão local.
+router.post("/auth/logout", (_req: Request, res: Response) => {
+  res.json({ success: true, message: "Sessão encerrada. Descarte o token no cliente." });
+});
+
+router.get("/users/stats", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const games = await db
+      .select()
+      .from(userGamesTable)
+      .where(eq(userGamesTable.userId, req.user!.id));
     const wins = games.filter(g => g.status === 'won').length;
     const total = games.length;
     res.json({
@@ -611,12 +708,6 @@ router.get("/users/stats", async (req: Request, res: Response) => {
   } catch {
     res.json({ totalGames: 0, totalChecked: 0, wins: 0, winRate: 0, totalPrize: 0 });
   }
-});
-
-router.post("/auth/upgrade", (req: Request, res: Response) => {
-  res.json({
-    user: { id: 'user-1', isPremium: true },
-  });
 });
 
 export default router;
