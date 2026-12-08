@@ -189,8 +189,10 @@ router.get("/lottery/analyze/:type", async (req: Request, res: Response) => {
   }
 });
 
-router.post("/lottery/generate", async (req: Request, res: Response) => {
-  // Rota legada — encaminha para o Shark Engine via /api/games/generate
+router.post("/lottery/generate", requireAuth, async (req: Request, res: Response) => {
+  // Rota legada — encaminha para o Shark Engine via /api/games/generate.
+  // Exige JWT como a rota nova: nenhuma página do frontend chama esta rota
+  // (Generator usa /api/games/generate, já autenticada) — nada quebra.
   const body = parseBody(legacyGenerateSchema, req, res);
   if (!body) return;
   const { gameType, lotteryId, quantity, numbersCount, amountOfGames, gamesCount, strategy = 'mixed' } = body;
@@ -660,7 +662,10 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
 });
 
 // POST /api/games/desdobramento — Gera combinações a partir do pool dos melhores jogos Shark
-router.post("/games/desdobramento", async (req: Request, res: Response) => {
+// Exige JWT como as demais rotas de /api/games: nenhuma página do frontend
+// chama esta rota (o desdobramento no app é local, em core/sharkDesdobramento.ts)
+// — nada quebra.
+router.post("/games/desdobramento", requireAuth, async (req: Request, res: Response) => {
   const body = parseBody(desdobramentoSchema, req, res);
   if (!body) return;
   const { lotteryId = 'megasena', jogos, limite = 100 } = body;
