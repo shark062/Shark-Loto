@@ -1,14 +1,18 @@
 // Loto-Shark Service Worker
 //
-// Estratégia (v2): a v1 era cache-first para tudo com nome de cache fixo —
-// quem abria o app uma vez ficava preso naquela versão para sempre (deploy
-// novo nunca chegava). Agora:
+// Estratégia (v3): a v1 era cache-first para tudo com nome de cache fixo —
+// quem abria o app uma vez ficava preso naquela versão para sempre. A v2
+// corrigiu o HTML, mas manifest.json e ícones (nomes fixos, sem hash)
+// continuavam cache-first: o celular servia o manifesto e o ícone velhos
+// para sempre, e a tela de abertura nunca atualizava. Agora:
 // - Navegações (HTML): network-first — deploy novo entra na hora; sem rede,
 //   usa a última versão guardada.
-// - Assets estáticos com hash (/assets/*, ícones, imagens): cache-first —
-//   o nome do arquivo muda a cada build, então cache velho não é servido.
+// - Arquivos de nome fixo (manifest.json, ícones, logo, imagens):
+//   network-first — mudança de ícone/manifesto chega na hora; sem rede,
+//   usa a cópia guardada.
+// - Assets com hash (/assets/*): cache-first — o nome muda a cada build.
 // - /api/ e origens externas: nunca cacheia.
-const CACHE_NAME = 'shark-loterias-v2';
+const CACHE_NAME = 'shark-loterias-v3';
 const ASSETS_TO_CACHE = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -43,27 +47,30 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navegação: rede primeiro; guarda a cópia para uso offline.
-  if (request.mode === 'navigate') {
+  // Assets com hash no nome: cache primeiro (imutáveis por build).
+  if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches
-            .open(CACHE_NAME)
-            .then((cache) => cache.put('/index.html', copy));
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy));
+          }
           return response;
-        })
-        .catch(() => caches.match('/index.html'))
+        });
+      })
     );
     return;
   }
 
-  // Assets estáticos: cache primeiro, rede como reserva.
+  // Todo o resto (HTML, manifesto, ícones, logo): rede primeiro,
+  // cache só como reserva offline.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
+    fetch(request)
+      .then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
           caches
@@ -71,8 +78,12 @@ self.addEventListener('fetch', (event) => {
             .then((cache) => cache.put(request, copy));
         }
         return response;
-      });
-    })
+      })
+      .catch(() =>
+        caches
+          .match(request)
+          .then((cached) => cached || caches.match('/index.html'))
+      )
   );
 });
 
