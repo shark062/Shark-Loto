@@ -1,6 +1,5 @@
 
 import { useState, useEffect } from "react";
-import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -181,12 +180,11 @@ export default function ManualPicker() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-bold neon-text text-primary mb-2">
+          <h2 className="section-title font-bold neon-text text-primary mb-2">
             Escolha suas Dezenas 🎯
           </h2>
           <p className="text-sm text-muted-foreground">

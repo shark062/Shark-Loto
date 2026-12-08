@@ -1,7 +1,6 @@
 import { apiFetch } from "@/lib/queryClient";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Navigation from "@/components/Navigation";
 import CelebrationAnimation from "@/components/CelebrationAnimation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -170,7 +169,7 @@ function LiveSorteioCard({ userGames }: { userGames: any[] }) {
               <p className="text-sm font-semibold text-primary">Conferência Automática por Áudio</p>
             </div>
             {(drawnNumbers.length > 0) && (
-              <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground text-xs h-7 px-2">Limpar</Button>
+              <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground text-xs h-11 px-2">Limpar</Button>
             )}
           </div>
           <p className="text-xs text-muted-foreground">
@@ -584,7 +583,6 @@ export default function Results() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
       <main className="container mx-auto px-3 sm:px-4 py-6">
         <div className="text-center mb-5">
           <h2 className="text-xl sm:text-2xl font-bold neon-text text-primary mb-1">Resultados 📊</h2>
@@ -610,7 +608,7 @@ export default function Results() {
                     <FileText className="h-4 w-4 text-primary shrink-0" />
                     <div>
                       <div className="font-semibold text-white leading-tight">PDF Detalhado</div>
-                      <div className="text-[10px] text-muted-foreground leading-tight">Modalidade, concurso, dezenas, estratégia</div>
+                      <div className="text-xs text-muted-foreground leading-tight">Modalidade, concurso, dezenas, estratégia</div>
                     </div>
                   </button>
                   <div className="border-t border-white/10" />
@@ -621,7 +619,7 @@ export default function Results() {
                     <AlignJustify className="h-4 w-4 text-primary shrink-0" />
                     <div>
                       <div className="font-semibold text-white leading-tight">PDF Compacto</div>
-                      <div className="text-[10px] text-muted-foreground leading-tight">Só dezenas por linha (0203040506...)</div>
+                      <div className="text-xs text-muted-foreground leading-tight">Só dezenas por linha (0203040506...)</div>
                     </div>
                   </button>
                 </div>
@@ -640,7 +638,7 @@ export default function Results() {
         </div>
 
         {/* Cards de estatísticas */}
-        <div className="grid grid-cols-2 gap-2 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
           {[
             { label: "Total de Jogos", val: userStats?.totalGames ?? 0,     icon: Trophy,    color: "text-primary",    bg: "bg-primary/10"     },
             { label: "Premiados",      val: userStats?.wins ?? 0,            icon: Medal,     color: "text-neon-green", bg: "bg-green-500/10"   },

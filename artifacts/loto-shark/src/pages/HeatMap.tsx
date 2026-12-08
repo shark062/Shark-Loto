@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import Navigation from "@/components/Navigation";
 import HeatMapGrid from "@/components/HeatMapGrid";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -107,12 +106,11 @@ export default function HeatMap() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-bold neon-text text-primary mb-2" data-testid="heatmap-title">
+          <h2 className="section-title font-bold neon-text text-primary mb-2" data-testid="heatmap-title">
             Mapa de Calor 🔥❄️♨️
           </h2>
           <p className="text-sm text-muted-foreground">

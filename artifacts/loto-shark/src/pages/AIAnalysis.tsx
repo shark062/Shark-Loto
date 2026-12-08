@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import Navigation from "@/components/Navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -50,13 +49,12 @@ export default function AIAnalysis() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-8 pb-24">
         {/* Header */}
         <div className="text-center mb-8">
           <h2
-            className="text-2xl font-bold neon-text text-primary mb-2"
+            className="section-title font-bold neon-text text-primary mb-2"
             data-testid="ai-analysis-title"
           >
             Análises Inteligentes 🤖

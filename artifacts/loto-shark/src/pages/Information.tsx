@@ -1,5 +1,4 @@
 import { useLocation } from "wouter";
-import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -304,7 +303,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
         <p className="text-sm text-muted-foreground">{lottery.description}</p>
 
         {/* Dados básicos */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {[
             { label: 'Números', value: `${lottery.minNumbers}–${lottery.maxNumbers}` },
             { label: 'Faixa Total', value: `1 a ${lottery.totalNumbers}` },
@@ -312,7 +311,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
             { label: 'Horário', value: lottery.drawTime },
           ].map(item => (
             <div key={item.label} className="text-center p-2.5 bg-black/30 rounded-lg border border-white/5">
-              <div className="text-[10px] text-muted-foreground mb-1">{item.label}</div>
+              <div className="text-xs text-muted-foreground mb-1">{item.label}</div>
               <div className={`text-sm font-bold ${item.highlight ? 'text-emerald-400' : 'text-foreground'}`}>
                 {item.value}
               </div>
@@ -328,7 +327,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
           </h4>
           <div className="flex items-center gap-2">
             {prizes && (
-              <span className="text-[10px] text-muted-foreground">Concurso #{prizes.contestNumber}</span>
+              <span className="text-xs text-muted-foreground">Concurso #{prizes.contestNumber}</span>
             )}
             <button
               onClick={(e) => { e.stopPropagation(); refetch(); }}
@@ -346,8 +345,8 @@ function LotteryGuideItem({ lottery, prizeColor }: {
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-yellow-400" />
               <div>
-                <div className="text-[10px] text-muted-foreground">Estimado próximo sorteio</div>
-                <div className="text-[10px] text-muted-foreground">Concurso #{prizes.nextContest}</div>
+                <div className="text-xs text-muted-foreground">Estimado próximo sorteio</div>
+                <div className="text-xs text-muted-foreground">Concurso #{prizes.nextContest}</div>
               </div>
             </div>
             <div className={`text-base font-black ${prizeColor}`}>
@@ -385,12 +384,12 @@ function LotteryGuideItem({ lottery, prizeColor }: {
                   </Badge>
                   <div>
                     <div className="text-sm font-medium text-foreground">{cat.name}</div>
-                    <div className="text-[10px] text-muted-foreground">Prob: {cat.probability}</div>
+                    <div className="text-xs text-muted-foreground">Prob: {cat.probability}</div>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-bold text-emerald-400">{cat.prize}</div>
-                  <div className="text-[10px] text-muted-foreground">{cat.prizeType}</div>
+                  <div className="text-xs text-muted-foreground">{cat.prizeType}</div>
                 </div>
               </div>
             ))
@@ -409,7 +408,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
                     </Badge>
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-foreground truncate">{tier.name}</div>
-                      <div className="text-[10px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {staticCat?.probability ? `Prob: ${staticCat.probability}` : ''}
                         {tier.winners > 0 ? ` · ${tier.winners.toLocaleString('pt-BR')} ganhador${tier.winners !== 1 ? 'es' : ''}` : ''}
                       </div>
@@ -419,7 +418,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
                     <div className={`text-sm font-bold ${tier.isAccumulated ? 'text-yellow-400' : 'text-emerald-400'}`}>
                       {tier.prizeFormatted}
                     </div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       {tier.isAccumulated ? '🔄 Acumulado' : tier.winners > 0 ? 'Rateado' : 'Fixo'}
                     </div>
                   </div>
@@ -431,7 +430,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
 
         {/* Última atualização */}
         {prizes?.drawDate && (
-          <p className="text-[10px] text-muted-foreground text-center">
+          <p className="text-xs text-muted-foreground text-center">
             Último sorteio: {formatDate(prizes.drawDate)} • Dados da Caixa Econômica Federal
           </p>
         )}
@@ -487,12 +486,11 @@ export default function Information() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-8">
         {/* Cabeçalho */}
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-bold neon-text text-primary mb-2" data-testid="information-title">
+          <h2 className="section-title font-bold neon-text text-primary mb-2" data-testid="information-title">
             Informações 📚
           </h2>
           <p className="text-muted-foreground">
@@ -501,7 +499,7 @@ export default function Information() {
         </div>
 
         {/* Estatísticas Rápidas */}
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
           <Card className="sk-card">
             <CardContent className="p-3 flex flex-col items-center text-center">
               <Target className="h-5 w-5 mb-1.5 text-primary" />
@@ -608,7 +606,7 @@ export default function Information() {
                     <p className="text-muted-foreground">{lottery.description}</p>
 
                     {/* Informações Básicas */}
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="text-center p-3 bg-black/20 rounded-lg">
                         <div className="text-sm text-muted-foreground mb-1">Números</div>
                         <div className="font-bold text-foreground">

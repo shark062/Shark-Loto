@@ -110,7 +110,7 @@ export default function AdvancedDashboard() {
             <Sparkles className="h-8 w-8 text-white" />
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-white" data-testid="dashboard-title">
+            <h1 className="page-title font-bold text-white" data-testid="dashboard-title">
               Shark Loterias AI
             </h1>
             <p className="text-purple-200 text-lg">
@@ -162,7 +162,7 @@ export default function AdvancedDashboard() {
 
       {/* 📱 Conteúdo principal em abas */}
       <Tabs value={selectedMetric} onValueChange={setSelectedMetric} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 bg-slate-800/50 border-purple-500/20" data-testid="dashboard-tabs">
+        <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4 bg-slate-800/50 border-purple-500/20" data-testid="dashboard-tabs">
           <TabsTrigger 
             value="overview" 
             className="data-[state=active]:bg-purple-600 data-[state=active]:text-white"

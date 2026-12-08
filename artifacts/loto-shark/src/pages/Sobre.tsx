@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +80,6 @@ export default function Sobre() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-8 max-w-2xl">
 
@@ -90,7 +88,7 @@ export default function Sobre() {
           <div className="flex justify-center mb-4">
             <img src="/logo.png" alt="Loto Shark" className="h-16 w-auto object-contain" />
           </div>
-          <h2 className="text-2xl font-bold neon-text text-primary mb-2">
+          <h2 className="section-title font-bold neon-text text-primary mb-2">
             Sobre o Loto-Shark 🦈
           </h2>
           <p className="text-muted-foreground text-sm">
@@ -186,7 +184,7 @@ export default function Sobre() {
             {/* Valores sugeridos */}
             <div>
               <p className="text-xs text-muted-foreground mb-2 font-medium">Sugestões de valor:</p>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 {VALORES.map(({ label, valor, emoji }) => (
                   <div
                     key={valor}

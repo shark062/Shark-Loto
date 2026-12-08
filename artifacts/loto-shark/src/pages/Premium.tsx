@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import Navigation from '@/components/Navigation';
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -31,12 +31,11 @@ export default function Premium() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-2xl font-bold neon-text text-primary mb-3 flex items-center justify-center gap-2">
+          <h1 className="page-title font-bold neon-text text-primary mb-3 flex items-center justify-center gap-2">
             <Crown className="h-6 w-6 text-neon-gold" />
             Planos Premium
           </h1>

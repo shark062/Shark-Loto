@@ -2,7 +2,6 @@ import { apiFetch } from "@/lib/queryClient";
 import { useState, useEffect } from "react";
 import { Brain, CheckCircle, XCircle, TrendingUp, Zap, Shield, RefreshCw, ChevronDown, ChevronUp, Cpu, Download } from "lucide-react";
 import { NeonCard } from "@/components/NeonCard";
-import Navigation from "@/components/Navigation";
 import {
   LOCAL_MODEL_ID,
   explainWithLocalAI,
@@ -133,7 +132,6 @@ export default function AIProviders() {
 
   return (
     <>
-      <Navigation />
       <div className="container mx-auto px-4 py-6 max-w-4xl">
 
         {/* Header */}
@@ -157,7 +155,7 @@ export default function AIProviders() {
 
         {/* Stats */}
         {stats && (
-          <div className="grid grid-cols-2 gap-3 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
             {[
               { label: "Providers",  value: stats.total,      icon: Shield,    color: "text-blue-400"   },
               { label: "Ativos",     value: stats.active,     icon: Zap,       color: "text-green-400"  },

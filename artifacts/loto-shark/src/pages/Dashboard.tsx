@@ -14,13 +14,13 @@ export default function Dashboard() {
   const pendingGames = userGames?.filter(g => g.status === 'pending').length || 0;
   
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
+    <div className="container space-y-8 animate-in fade-in duration-700">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-900/50 via-purple-900/20 to-black border border-white/10 p-8 md:p-12">
+      <section className="sk-card relative overflow-hidden p-4 sm:p-8">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
           <div className="max-w-2xl">
-            <h2 className="text-4xl md:text-6xl font-display font-black text-white mb-4 leading-tight">
+            <h2 className="text-4xl md:text-6xl font-display font-black text-foreground mb-4 leading-tight">
               PREDICT THE <br/>
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-white to-secondary animate-pulse">
                 FUTURE
@@ -44,7 +44,7 @@ export default function Dashboard() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm text-muted-foreground font-ui uppercase tracking-wider">Next Jackpot</p>
-              <h3 className="text-3xl font-display font-bold text-white mt-1">
+              <h3 className="section-title font-display font-bold text-foreground mt-1">
                 R$ {latestMega?.nextPrizeEstimate ? (latestMega.nextPrizeEstimate / 1000000).toFixed(1) + "M" : "Loading..."}
               </h3>
             </div>
@@ -61,7 +61,7 @@ export default function Dashboard() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm text-muted-foreground font-ui uppercase tracking-wider">AI Learning Status</p>
-              <h3 className="text-3xl font-display font-bold text-white mt-1">98.4%</h3>
+              <h3 className="section-title font-display font-bold text-foreground mt-1">98.4%</h3>
             </div>
             <div className="p-3 bg-primary/10 rounded-xl text-primary">
               <Activity className="w-6 h-6" />
@@ -78,7 +78,7 @@ export default function Dashboard() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm text-muted-foreground font-ui uppercase tracking-wider">Active Games</p>
-              <h3 className="text-3xl font-display font-bold text-white mt-1">{pendingGames}</h3>
+              <h3 className="section-title font-display font-bold text-foreground mt-1">{pendingGames}</h3>
             </div>
             <div className="p-3 bg-accent/10 rounded-xl text-accent">
               <Zap className="w-6 h-6" />
@@ -94,7 +94,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-8">
         <NeonCard className="min-h-[300px]" glowColor="none">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-display font-bold text-white">LATEST DRAW</h3>
+            <h3 className="text-xl font-display font-bold text-foreground">LATEST DRAW</h3>
             <span className="text-xs font-mono text-muted-foreground bg-white/5 px-2 py-1 rounded">
               {latestMega?.date ? new Date(latestMega.date).toLocaleDateString() : '--/--/----'}
             </span>
@@ -110,7 +110,7 @@ export default function Dashboard() {
               <div className="grid grid-cols-1 gap-4 text-center">
                 <div className="p-4 bg-black/20 rounded-xl">
                   <p className="text-xs text-muted-foreground uppercase">Winners</p>
-                  <p className="text-xl font-mono text-white">{latestMega.winnersCount}</p>
+                  <p className="text-xl font-mono text-foreground">{latestMega.winnersCount}</p>
                 </div>
                 <div className="p-4 bg-black/20 rounded-xl">
                   <p className="text-xs text-muted-foreground uppercase">Prize</p>
@@ -134,12 +134,12 @@ export default function Dashboard() {
           <div className="absolute inset-0 opacity-20 bg-[url('https://images.unsplash.com/photo-1515630278258-407f66498911?q=80&w=1000&auto=format&fit=crop')] bg-cover bg-center mix-blend-overlay" />
           
           <div className="relative z-20 h-full flex flex-col justify-end">
-            <h3 className="text-2xl font-display font-bold text-white mb-2">SYSTEM READY</h3>
+            <h3 className="text-2xl font-display font-bold text-foreground mb-2">SYSTEM READY</h3>
             <p className="text-muted-foreground mb-6">
               Neural networks calibrated. Probability engine online. 
               Start generating your next winning combination.
             </p>
-            <Link href="/generator" className="flex items-center gap-2 text-primary hover:text-white transition-colors group">
+            <Link href="/generator" className="flex items-center gap-2 text-primary hover:text-foreground transition-colors group">
               <span className="font-ui font-bold tracking-wider">EXECUTE PROTOCOL</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>

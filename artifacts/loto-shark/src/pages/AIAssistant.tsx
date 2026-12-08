@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/queryClient";
 import { authClient } from "@/lib/authClient";
 import { useState, useEffect, useRef } from 'react';
-import Navigation from '@/components/Navigation';
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -207,7 +207,7 @@ export default function AIAssistant() {
         return (
           <div className="bg-white/[0.04] rounded-lg p-4 my-3">
             <div className="flex items-center justify-between mb-3">
-              <h4 className="font-semibold text-white">🎲 {viz.content.lottery}</h4>
+              <h4 className="font-semibold text-foreground">🎲 {viz.content.lottery}</h4>
               <Badge variant="secondary">{viz.content.strategy}</Badge>
             </div>
             <div className="space-y-2">
@@ -234,8 +234,8 @@ export default function AIAssistant() {
       case 'heatmap':
         return (
           <div className="bg-white/[0.04] rounded-lg p-4 my-3">
-            <h4 className="font-semibold text-white mb-3">🔥 Mapa de Calor - {viz.content.lottery}</h4>
-            <div className="grid grid-cols-10 gap-1 mb-4">
+            <h4 className="font-semibold text-foreground mb-3">🔥 Mapa de Calor - {viz.content.lottery}</h4>
+            <div className="grid grid-cols-5 sm:grid-cols-10 gap-1 mb-4">
               {Array.from({ length: viz.content.maxNumbers }, (_, i) => {
                 const number = i + 1;
                 const freq = viz.content.frequencies.find((f: any) => f.number === number);
@@ -278,7 +278,7 @@ export default function AIAssistant() {
       case 'analysis':
         return (
           <div className="bg-white/[0.04] rounded-lg p-4 my-3">
-            <h4 className="font-semibold text-white mb-3">📊 Análise - {viz.content.lottery}</h4>
+            <h4 className="font-semibold text-foreground mb-3">📊 Análise - {viz.content.lottery}</h4>
             <div className="grid grid-cols-1 gap-4">
               <div>
                 <h5 className="text-sm font-medium text-gray-400 mb-2">Mais Frequentes</h5>
@@ -313,7 +313,7 @@ export default function AIAssistant() {
       case 'comparison':
         return (
           <div className="bg-white/[0.04] rounded-lg p-4 my-3">
-            <h4 className="font-semibold text-white mb-3">📊 Comparação de Modalidades</h4>
+            <h4 className="font-semibold text-foreground mb-3">📊 Comparação de Modalidades</h4>
             <div className="space-y-2">
               {viz.content.comparison.map((c: any) => (
                 <div key={c.id} className="bg-black/30 rounded p-3">
@@ -336,11 +336,10 @@ export default function AIAssistant() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900">
-      <Navigation />
+    <div className="bg-background">
 
       <div className="container mx-auto px-4 py-8">
-        <Card className="max-w-4xl mx-auto h-[calc(100vh-12rem)] flex flex-col bg-gray-800/50 backdrop-blur border-cyan-500/30">
+        <Card className="sk-card max-w-4xl mx-auto h-[calc(100vh-12rem)] flex flex-col">
           <CardHeader className="border-b border-cyan-500/30">
             <div className="flex items-center justify-between">
               <div className="flex-1">
@@ -467,7 +466,7 @@ export default function AIAssistant() {
                     : 'Digite sua mensagem...'
                 }
                 disabled={loading}
-                className="bg-gray-700/50 border-cyan-500/30 text-white placeholder:text-gray-400"
+                className="bg-input border-border text-foreground placeholder:text-muted-foreground"
               />
               <Button
                 onClick={() => sendMessage()}

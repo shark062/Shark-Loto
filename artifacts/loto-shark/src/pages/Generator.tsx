@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -341,12 +340,11 @@ export default function Generator() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navigation />
 
       <main className="container mx-auto px-4 py-4">
         <div className="text-center mb-4">
           <div>
-            <h2 className="text-2xl font-bold neon-text text-primary mb-1" data-testid="generator-title">
+            <h2 className="section-title font-bold neon-text text-primary mb-1" data-testid="generator-title">
               Gerador Inteligente 🔮
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -547,7 +545,7 @@ export default function Generator() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={clearSelection}
-                                className="h-6 text-xs text-muted-foreground hover:text-destructive px-2"
+                                className="h-11 text-xs text-muted-foreground hover:text-destructive px-2"
                               >
                                 <Trash2 className="h-3 w-3 mr-1" />
                                 Limpar
@@ -976,7 +974,7 @@ export default function Generator() {
                           placeholder="Ex: 5,12,23,34,45,58"
                           value={resultInput}
                           onChange={e => setResultInput(e.target.value)}
-                          className="h-8 text-sm bg-white/5 border-white/20 flex-1"
+                          className="h-11 text-sm bg-white/5 border-white/20 flex-1"
                         />
                         <Button
                           size="sm"

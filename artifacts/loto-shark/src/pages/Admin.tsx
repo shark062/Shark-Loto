@@ -82,9 +82,9 @@ function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-950 to-black flex items-center justify-center p-4">
+    <div className="container min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white/[0.04] border border-primary/30 rounded-2xl p-8 shadow-2xl backdrop-blur-md">
+        <div className="sk-card p-8">
           <div className="text-center mb-8">
             <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-4">
               <Shield className="h-8 w-8 text-primary" />
@@ -104,11 +104,11 @@ function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
                   type={show ? "text" : "password"}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-3 text-white pr-10 focus:border-primary outline-none"
+                  className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground pr-10 focus:border-primary outline-none"
                   placeholder="••••••••"
                   onKeyDown={e => e.key === "Enter" && handleSetup()}
                 />
-                <button onClick={() => setShow(s => !s)} className="absolute right-3 top-3.5 text-muted-foreground hover:text-white">
+                <button onClick={() => setShow(s => !s)} className="absolute right-3 top-3.5 text-muted-foreground hover:text-foreground">
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
@@ -120,7 +120,7 @@ function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
                 type={show ? "text" : "password"}
                 value={confirm}
                 onChange={e => setConfirm(e.target.value)}
-                className="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-3 text-white focus:border-primary outline-none"
+                className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground focus:border-primary outline-none"
                 placeholder="••••••••"
                 onKeyDown={e => e.key === "Enter" && handleSetup()}
               />
@@ -174,14 +174,14 @@ function LoginScreen({ onDone }: { onDone: (token: string) => void }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-950 to-black flex items-center justify-center p-4">
+    <div className="container min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-white/[0.04] border border-primary/30 rounded-2xl p-8 shadow-2xl backdrop-blur-md">
+        <div className="sk-card p-8">
           <div className="text-center mb-8">
             <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-4">
               <Lock className="h-8 w-8 text-primary" />
             </div>
-            <h1 className="text-2xl font-bold text-white">Painel Admin</h1>
+            <h1 className="page-title font-bold">Painel Admin</h1>
             <p className="text-muted-foreground text-sm mt-2">Loto-Shark · Acesso restrito</p>
           </div>
 
@@ -193,12 +193,12 @@ function LoginScreen({ onDone }: { onDone: (token: string) => void }) {
                   type={show ? "text" : "password"}
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg px-4 py-3 text-white pr-10 focus:border-primary outline-none"
+                  className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground pr-10 focus:border-primary outline-none"
                   placeholder="••••••••"
                   autoFocus
                   onKeyDown={e => e.key === "Enter" && handleLogin()}
                 />
-                <button onClick={() => setShow(s => !s)} className="absolute right-3 top-3.5 text-muted-foreground hover:text-white">
+                <button onClick={() => setShow(s => !s)} className="absolute right-3 top-3.5 text-muted-foreground hover:text-foreground">
                   {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
@@ -262,8 +262,8 @@ function ProviderCard({
   };
 
   return (
-    <div className={`bg-white/[0.04] border rounded-xl transition-all ${
-      provider.enabled ? "border-white/10" : "border-white/5 opacity-60"
+    <div className={`bg-foreground/[0.04] border rounded-xl transition-all ${
+      provider.enabled ? "border-border" : "border-border/50 opacity-60"
     }`}>
       <div
         className="flex items-center justify-between p-4 cursor-pointer"
@@ -295,7 +295,7 @@ function ProviderCard({
       </div>
 
       {expanded && (
-        <div className="border-t border-white/5 p-4 space-y-4">
+        <div className="border-t border-border/50 p-4 space-y-4">
 
           {/* Status do teste */}
           {testResult && (
@@ -321,7 +321,7 @@ function ProviderCard({
           )}
 
           {/* Chave de API (2.9): só por variável de ambiente no servidor */}
-          <div className="text-xs text-muted-foreground bg-white/[0.03] border border-white/10 rounded-lg p-3 leading-relaxed">
+          <div className="text-xs text-muted-foreground bg-foreground/[0.03] border border-border rounded-lg p-3 leading-relaxed">
             🔑 Chaves de IA são configuradas por variável de ambiente no servidor
             (Render → Environment), ex.: <code className="text-cyan-300 font-mono">OPENAI_API_KEY</code>.
             O painel não grava chaves no banco.
@@ -394,8 +394,8 @@ function ChangePasswordSection({ onChanged }: { onChanged: (token: string) => vo
   };
 
   return (
-    <div className="bg-white/[0.04] border border-white/10 rounded-xl p-5 space-y-4">
-      <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+    <div className="sk-card p-5 space-y-4">
+      <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
         <Settings className="h-4 w-4 text-primary" />
         Alterar Senha de Acesso
       </h3>
@@ -413,7 +413,7 @@ function ChangePasswordSection({ onChanged }: { onChanged: (token: string) => vo
                 type={show ? "text" : "password"}
                 value={val}
                 onChange={e => set(e.target.value)}
-                className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:border-primary outline-none"
+                className="w-full bg-input border border-border rounded-lg px-3 py-2 text-foreground text-sm focus:border-primary outline-none"
                 placeholder="••••••••"
                 onKeyDown={e => e.key === "Enter" && handleChange()}
               />
@@ -423,7 +423,7 @@ function ChangePasswordSection({ onChanged }: { onChanged: (token: string) => vo
       </div>
 
       <div className="flex items-center gap-3">
-        <Button size="sm" onClick={() => setShow(s => !s)} variant="outline" className="border-white/10 text-muted-foreground hover:text-white hover:bg-white/10">
+        <Button size="sm" onClick={() => setShow(s => !s)} variant="outline" className="border-border text-muted-foreground hover:text-foreground hover:bg-foreground/10">
           {show ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
         </Button>
         <Button size="sm" onClick={handleChange} disabled={loading} className="bg-primary hover:bg-primary/80 text-white">
@@ -481,16 +481,16 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const active     = providers.filter(p => p.enabled && p.hasEnvKey).length;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-950 to-black text-white">
+    <div className="container bg-background text-foreground">
       {/* Header */}
-      <div className="border-b border-white/10 bg-black/40 backdrop-blur-md sticky top-0 z-10">
+      <div className="border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-10">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
               <Shield className="h-4 w-4 text-primary" />
             </div>
             <div>
-              <h1 className="font-bold text-white text-sm">Painel Admin · Loto-Shark</h1>
+              <h1 className="font-bold text-foreground text-sm">Painel Admin · Loto-Shark</h1>
               <p className="text-xs text-muted-foreground">Gerenciamento de provedores de IA</p>
             </div>
           </div>
@@ -500,7 +500,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               variant="outline"
               onClick={() => fetchProviders(true)}
               disabled={refreshing}
-              className="border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+              className="border-border text-muted-foreground hover:text-foreground hover:bg-foreground/10"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             </Button>
@@ -508,7 +508,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               size="sm"
               variant="outline"
               onClick={onLogout}
-              className="border-white/10 text-muted-foreground hover:text-white hover:bg-white/10"
+              className="border-border text-muted-foreground hover:text-foreground hover:bg-foreground/10"
             >
               <LogOut className="h-3.5 w-3.5 mr-1.5" />
               Sair
@@ -519,13 +519,13 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {[
             { label: "Provedores", value: providers.length, color: "text-white" },
             { label: "Com chave", value: withKey, color: "text-primary" },
             { label: "Ativos", value: active, color: "text-green-400" },
           ].map(({ label, value, color }) => (
-            <div key={label} className="bg-white/[0.04] border border-white/10 rounded-xl p-4 text-center">
+            <div key={label} className="sk-card p-4 text-center">
               <div className={`text-2xl font-bold ${color}`}>{value}</div>
               <div className="text-xs text-muted-foreground mt-1">{label}</div>
             </div>
@@ -549,7 +549,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           </h2>
           {loading ? (
             [...Array(4)].map((_, i) => (
-              <div key={i} className="h-16 bg-white/[0.04] border border-white/5 rounded-xl animate-pulse" />
+              <div key={i} className="h-16 bg-foreground/[0.04] border border-border/50 rounded-xl animate-pulse" />
             ))
           ) : providers.length === 0 ? (
             <p className="text-muted-foreground text-sm text-center py-8">Nenhum provider encontrado.</p>
@@ -617,7 +617,7 @@ export default function Admin() {
 
   if (screen === "loading") {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
+      <div className="container min-h-screen bg-background flex items-center justify-center">
         <RefreshCw className="h-8 w-8 text-primary animate-spin" />
       </div>
     );

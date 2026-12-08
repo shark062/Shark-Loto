@@ -1,7 +1,6 @@
 import { apiFetch } from "@/lib/queryClient";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Navigation from "@/components/Navigation";
 import AllLotteriesCard from "@/components/AllLotteriesCard";
 import HeatMapGrid from "@/components/HeatMapGrid";
 import CelebrationAnimation from "@/components/CelebrationAnimation";
@@ -247,7 +246,6 @@ export default function Home() {
     <div className="min-h-screen bg-transparent text-foreground relative">
       {shouldUseCyberpunk && <CyberpunkEffects />}
 
-      <Navigation />
 
       <main className={`container mx-auto px-4 pt-3 pb-24 relative z-40 ${isMenuOpen ? 'hidden' : ''}`}>
 

@@ -93,7 +93,7 @@ export default function AIChat({ lotteryId, context }: { lotteryId: string; cont
             Assistente IA Híbrida
           </CardTitle>
           <Tabs value={persona} onValueChange={(v: any) => setPersona(v)}>
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3">
               <TabsTrigger value="analista">
                 <TrendingUp className="h-4 w-4 mr-1" />
                 Analista
@@ -120,10 +120,10 @@ export default function AIChat({ lotteryId, context }: { lotteryId: string; cont
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[80%] rounded-lg p-3 ${
+                  className={`max-w-[80%] rounded-lg p-3 break-words ${
                     msg.role === 'user'
                       ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 dark:bg-gray-800'
+                      : 'bg-muted'
                   }`}
                 >
                   <div className="flex items-start gap-2 mb-2">
@@ -163,7 +163,7 @@ export default function AIChat({ lotteryId, context }: { lotteryId: string; cont
             ))}
             {loading && (
               <div className="flex justify-start">
-                <div className="bg-gray-100 dark:bg-gray-800 rounded-lg p-3">
+                <div className="bg-muted rounded-lg p-3">
                   <div className="flex items-center gap-2">
                     <Bot className="h-4 w-4 animate-pulse" />
                     <span className="text-sm">Pensando...</span>

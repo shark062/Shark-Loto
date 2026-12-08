@@ -61,7 +61,7 @@ export default function Register() {
           <div className="flex justify-center mb-4">
             <Zap className="h-7 w-7 text-primary neon-glow" />
           </div>
-          <CardTitle className="text-2xl neon-text text-primary">Shark Loterias</CardTitle>
+          <CardTitle className="page-title neon-text text-primary">Shark Loterias</CardTitle>
           <CardDescription>Criar nova conta</CardDescription>
         </CardHeader>
         <CardContent>
