@@ -3,6 +3,7 @@ import { logger } from "../lib/logger";
 import { parseBody, aiAnalysisSchema } from "../lib/validation";
 import { runEnsemble, callWithFallback } from "../lib/aiEnsemble";
 import { listProviders } from "../lib/aiProviders";
+import { requireAuth } from "../lib/auth";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "../lib/lotteryData";
 import type { LotteryContext, DrawData } from "../lib/aiEnsemble";
 
@@ -39,8 +40,11 @@ function buildContext(lotteryId: string, lottery: (typeof LOTTERIES)[number], dr
 }
 
 // GET /api/ai/analysis/:lotteryId?type=prediction|pattern|strategy
-router.get("/analysis/:lotteryId", async (req, res) => {
-  const { lotteryId } = req.params;
+// Pago (chamadas a LLMs quando há provider ativo): exige JWT.
+// Nenhuma página do frontend chama esta rota hoje (AIAnalysis usa
+// /api/analysis/learning, que continua pública) — nada quebra.
+router.get("/analysis/:lotteryId", requireAuth, async (req, res) => {
+  const lotteryId = req.params.lotteryId as string;
   const type = (req.query.type as string) || "prediction";
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) { res.status(404).json({ message: "Loteria não encontrada" }); return; }
@@ -140,7 +144,8 @@ Responda em JSON: {"primaryPrediction":[exatamente ${lottery.minNumbers} número
 });
 
 // POST /api/ai/analyze — Invalidate cache and request fresh analysis
-router.post("/analyze", async (req, res) => {
+// Pago (força nova análise de IA): exige JWT.
+router.post("/analyze", requireAuth, async (req, res) => {
   const body = parseBody(aiAnalysisSchema, req, res);
   if (!body) return;
   const { lotteryId, analysisType = "prediction" } = body;

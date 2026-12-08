@@ -3,6 +3,7 @@ import { logger } from "../lib/logger";
 import { parseBody, predictionSchema } from "../lib/validation";
 import { runEnsemble, callWithFallback } from "../lib/aiEnsemble";
 import { listProviders } from "../lib/aiProviders";
+import { requireAuth } from "../lib/auth";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies, generateSmartNumbers } from "../lib/lotteryData";
 import type { LotteryContext, DrawData } from "../lib/aiEnsemble";
 import { generateEnsemble, getStrategyMemory } from "../core/sharkEnsembleEngine";
@@ -49,8 +50,9 @@ function buildContext(lotteryId: string, lottery: (typeof LOTTERIES)[number], dr
 }
 
 // GET /api/prediction/generate/:lotteryId — Full ensemble prediction
-router.get("/generate/:lotteryId", async (req, res) => {
-  const { lotteryId } = req.params;
+// Pago (chamadas a LLMs): exige JWT — sem login responde 401.
+router.get("/generate/:lotteryId", requireAuth, async (req, res) => {
+  const lotteryId = req.params.lotteryId as string;
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) { res.status(404).json({ message: "Loteria não encontrada" }); return; }
 
@@ -112,7 +114,8 @@ router.get("/generate/:lotteryId", async (req, res) => {
 });
 
 // POST /api/prediction/ensemble — Multi-game ensemble
-router.post("/ensemble", async (req, res) => {
+// Pago (chamadas a LLMs): exige JWT — sem login responde 401.
+router.post("/ensemble", requireAuth, async (req, res) => {
   const body = parseBody(predictionSchema, req, res);
   if (!body) return;
   const { lotteryId = "megasena", gamesCount = 3 } = body;
@@ -160,8 +163,9 @@ router.post("/ensemble", async (req, res) => {
 });
 
 // GET /api/prediction/shark-ensemble/:lotteryId — Motor Shark Ensemble avançado
-router.get("/shark-ensemble/:lotteryId", async (req, res) => {
-  const { lotteryId } = req.params;
+// Pago (chamadas a LLMs): exige JWT — sem login responde 401.
+router.get("/shark-ensemble/:lotteryId", requireAuth, async (req, res) => {
+  const lotteryId = req.params.lotteryId as string;
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) { res.status(404).json({ message: "Loteria não encontrada" }); return; }
 
