@@ -110,10 +110,10 @@ export default function AdvancedDashboard() {
             <Sparkles className="h-8 w-8 text-white" />
           </div>
           <div>
-            <h1 className="page-title font-bold text-white" data-testid="dashboard-title">
+            <h1 className="page-title font-bold text-foreground" data-testid="dashboard-title">
               Shark Loterias AI
             </h1>
-            <p className="text-purple-200 text-lg">
+            <p className="text-muted-foreground text-lg">
               Dashboard Avançado com Inteligência Artificial
             </p>
           </div>

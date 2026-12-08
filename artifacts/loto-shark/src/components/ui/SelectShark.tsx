@@ -61,7 +61,7 @@ export function SelectShark({
           disabled && "opacity-50 cursor-not-allowed"
         )}
       >
-        <span className={selectedOption ? "text-white" : "text-white/40"}>
+        <span className={selectedOption ? "text-foreground" : "text-muted-foreground"}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown

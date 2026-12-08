@@ -126,11 +126,11 @@ export default function AIMetrics() {
 
         {/* Main Content */}
         <Tabs defaultValue="overview" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 bg-[rgba(10,10,35,0.95)] border border-white/10">
-            <TabsTrigger value="overview" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-[rgba(0,255,204,0.12)]">Visão Geral</TabsTrigger>
-            <TabsTrigger value="performance" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-[rgba(0,255,204,0.12)]">Performance</TabsTrigger>
-            <TabsTrigger value="comparison" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-[rgba(0,255,204,0.12)]">Comparação</TabsTrigger>
-            <TabsTrigger value="recommendations" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-[rgba(0,255,204,0.12)]">Recomendações</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4 bg-popover border border-border">
+            <TabsTrigger value="overview" className="text-xs sm:text-sm text-muted-foreground data-[state=active]:text-neon-mint data-[state=active]:bg-neon-mint/10">Visão Geral</TabsTrigger>
+            <TabsTrigger value="performance" className="text-xs sm:text-sm text-muted-foreground data-[state=active]:text-neon-mint data-[state=active]:bg-neon-mint/10">Performance</TabsTrigger>
+            <TabsTrigger value="comparison" className="text-xs sm:text-sm text-muted-foreground data-[state=active]:text-neon-mint data-[state=active]:bg-neon-mint/10">Comparação</TabsTrigger>
+            <TabsTrigger value="recommendations" className="text-xs sm:text-sm text-muted-foreground data-[state=active]:text-neon-mint data-[state=active]:bg-neon-mint/10">Recomendações</TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
