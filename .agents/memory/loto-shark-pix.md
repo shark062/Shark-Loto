@@ -28,3 +28,6 @@ function crc16(str) {
 - Nome no payload: `ALEX SOUSA` (10 chars → campo `5910ALEX SOUSA`)
 - CRC16: `C7B4`
 - Arquivo: `artifacts/loto-shark/src/pages/Sobre.tsx`
+- QR Code gerado localmente com a lib `qrcode` (2.13, Fase 3) — sem
+  api.qrserver.com. Verificado em 2026-12-08: o QR gerado decodifica para
+  o payload idêntico acima.

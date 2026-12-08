@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,21 @@ const VALORES = [
 export default function Sobre() {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
+  // (2.13) QR gerado LOCALMENTE com a lib `qrcode` — antes era
+  // api.qrserver.com (serviço externo). Mesmo payload PIX (CRC16 C7B4).
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(PIX_PAYLOAD, {
+      width: 288,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    })
+      .then((url) => { if (alive) setQrDataUrl(url); })
+      .catch(() => { if (alive) setQrDataUrl(null); });
+    return () => { alive = false; };
+  }, []);
 
   const handleCopyPix = async () => {
     try {
@@ -62,8 +78,6 @@ export default function Sobre() {
       });
     }
   };
-
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(PIX_PAYLOAD)}`;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -186,17 +200,20 @@ export default function Sobre() {
               </div>
             </div>
 
-            {/* QR Code */}
+            {/* QR Code (gerado localmente, sem serviço externo — 2.13) */}
             <div className="flex flex-col items-center gap-3">
               <div className="p-3 bg-white rounded-2xl shadow-lg shadow-green-500/20 border-2 border-green-400/30">
-                <img
-                  src={qrCodeUrl}
-                  alt="QR Code PIX"
-                  className="w-36 h-36 object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = "none";
-                  }}
-                />
+                {qrDataUrl ? (
+                  <img
+                    src={qrDataUrl}
+                    alt="QR Code PIX"
+                    className="w-36 h-36 object-contain"
+                  />
+                ) : (
+                  <div className="w-36 h-36 flex items-center justify-center text-xs text-muted-foreground text-center px-4">
+                    QR indisponível — copie o código PIX abaixo
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <QrCode className="h-3.5 w-3.5 text-green-400" />
