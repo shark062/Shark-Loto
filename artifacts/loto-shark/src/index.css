@@ -354,6 +354,20 @@ input, select {
   opacity: 0.18;
 }
 
+/* Véu sobre o fundo (só no tema escuro): escurece a imagem fixa atrás de
+   todo o conteúdo para que selos, títulos e subtítulos não se misturem com
+   os anéis e bolas brilhantes do fundo. */
+.app-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(3, 4, 18, 0.86), rgba(3, 4, 18, 0.72) 35%, rgba(3, 4, 18, 0.86));
+}
+.light .app-scrim {
+  display: none;
+}
+
 /* ── Safe-area (notch / gesture bar) — PWA em Android e iOS ───────────── */
 .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }

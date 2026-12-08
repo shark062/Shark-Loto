@@ -199,15 +199,15 @@ export default function Navigation() {
           {/* Secondary Navigation Bar - Desktop Only */}
           <div className="hidden lg:flex items-center justify-between mt-2 pt-2 border-t border-border/30">
             <div className="flex items-center space-x-2 text-xs text-muted-foreground">
-              <div className="flex items-center space-x-1 bg-neon-green/10 text-neon-green px-2 py-1 rounded-full border border-neon-green/30">
+              <div className="flex items-center space-x-1 bg-card/80 backdrop-blur-md text-neon-green px-2 py-1 rounded-full border border-neon-green/40">
                 <div className="w-1.5 h-1.5 bg-neon-green rounded-full"></div>
                 <span className="font-mono">Dados Oficiais Caixa</span>
               </div>
-              <div className="flex items-center space-x-1 bg-foreground/[0.07] backdrop-blur-md text-secondary px-2 py-1 rounded-full border border-secondary/30">
+              <div className="flex items-center space-x-1 bg-card/80 backdrop-blur-md text-secondary px-2 py-1 rounded-full border border-secondary/30">
                 <Brain className="w-3 h-3" />
                 <span className="font-mono">IA Ativa</span>
               </div>
-              <div className="flex items-center space-x-1 bg-foreground/[0.07] backdrop-blur-md text-accent px-2 py-1 rounded-full border border-accent/30">
+              <div className="flex items-center space-x-1 bg-card/80 backdrop-blur-md text-accent px-2 py-1 rounded-full border border-accent/30">
                 <BarChart3 className="w-3 h-3" />
                 <span className="font-mono">Análise em Tempo Real</span>
               </div>

@@ -69,6 +69,10 @@ function AppContent() {
         backgroundRepeat: 'no-repeat',
         zIndex: 0,
       }} />
+      {/* Véu sobre o fundo (dark): o bg fixo é claro e movimentado; sem véu,
+          selos, títulos e subtítulos perdem contraste e parecem sobrepostos à
+          imagem. No tema claro ele some — o fundo já é suavizado. */}
+      <div className="app-scrim" aria-hidden="true" />
       {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. pb evita que o conteúdo fique atrás da barra fixa, somando a safe-area do aparelho. */}
       <div style={{ position: 'relative', zIndex: 1 }} className="pb-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         <Toaster />
