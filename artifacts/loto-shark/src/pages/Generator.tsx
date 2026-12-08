@@ -12,6 +12,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLotteryTypes } from "@/hooks/useLotteryData";
 import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dice6,
@@ -115,6 +116,7 @@ export default function Generator() {
   const [showRegistrar, setShowRegistrar] = useState(false);
   const [relatorio, setRelatorio] = useState<Relatorio>({});
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -229,6 +231,18 @@ export default function Generator() {
       });
     },
     onError: (error) => {
+      // Sessão expirada/ausente: o servidor responde 401 — avisar e levar
+      // ao login em vez de mostrar um erro genérico que parece backend fora.
+      const msg = error instanceof Error ? error.message : "";
+      if (msg.startsWith("401")) {
+        toast({
+          title: "Faça login para gerar jogos",
+          description: "Sua sessão não está ativa. Entre na sua conta e tente de novo.",
+          variant: "destructive",
+        });
+        setLocation('/login');
+        return;
+      }
       toast({
         title: "Erro ao Gerar Jogos",
         description: "Não foi possível gerar os jogos. Tente novamente.",
@@ -246,6 +260,17 @@ export default function Generator() {
       }
       setGeneratedGames([{ numbers: selectedNumbers, strategy: 'manual' }]);
       toast({ title: "Jogo criado!", description: "Seus números foram selecionados com sucesso." });
+      return;
+    }
+
+    // Gerar jogos exige login (os jogos ficam salvos na conta do usuário).
+    if (!isAuthenticated) {
+      toast({
+        title: "Faça login para gerar jogos",
+        description: "Entre na sua conta para gerar e salvar seus jogos.",
+        variant: "destructive",
+      });
+      setLocation('/login');
       return;
     }
 

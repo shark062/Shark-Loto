@@ -12,7 +12,7 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 const HOSTNAME_TO_API: Record<string, string> = {
   // (5.2) O serviço do render.yaml se chama loto-shark-frontend — o mapa
   // antigo apontava loto-shark-app.onrender.com, que não existe.
-  "loto-shark-frontend.onrender.com": "https://loto-shark-api-zcni.onrender.com",
+  "loto-shark-frontend.onrender.com": "https://loto-shark-api.onrender.com",
 };
 
 function resolveApiBase(): string {

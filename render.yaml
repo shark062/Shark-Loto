@@ -10,7 +10,7 @@ services:
       - key: NODE_VERSION
         value: 24
       - key: VITE_API_BASE_URL
-        value: https://loto-shark-api-zcni.onrender.com
+        value: https://loto-shark-api.onrender.com
     headers:
       - path: /*
         name: Cache-Control
