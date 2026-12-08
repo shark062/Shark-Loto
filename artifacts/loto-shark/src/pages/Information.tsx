@@ -152,8 +152,8 @@ const getCategoriesForLottery = (id: string) => {
 const getDescriptionForLottery = (id: string) => {
   const descriptions: Record<string, string> = {
     'megasena': 'A maior e mais famosa loteria do Brasil. Sorteios às quartas-feiras e sábados.',
-    'lotofacil': 'A loteria mais fácil de ganhar! Sorteios de segunda a sábado.',
-    'quina': 'Sorteios diários com ótimas chances de premiação.',
+    'lotofacil': 'A loteria com maior probabilidade de acerto entre as modalidades da Caixa. Sorteios de segunda a sábado.',
+    'quina': 'Sorteios diários de segunda a sábado.',
     'lotomania': 'Escolha 50 números e concorra a prêmios milionários.',
     'duplasena': 'Uma aposta, dois sorteios! Mais chances de ganhar.',
     'supersete': 'Modalidade com sorteios três vezes por semana.',
@@ -569,7 +569,7 @@ export default function Information() {
                 </div>
                 <h4 className="font-semibold text-foreground mb-1 text-sm">3. Geração Inteligente</h4>
                 <p className="text-xs text-muted-foreground">
-                  Geramos jogos baseados em números quentes, frios e estratégias mistas para maximizar suas chances.
+                  Geramos jogos baseados em números quentes, frios e estratégias mistas a partir do histórico de sorteios — sem prometer prêmio: cada combinação tem a mesma probabilidade.
                 </p>
               </div>
             </div>
@@ -708,7 +708,7 @@ export default function Information() {
                 <div>
                   <h4 className="font-medium text-foreground mb-1">Use Estratégias Diversificadas</h4>
                   <p className="text-sm text-muted-foreground">
-                    Combine números quentes, frios e mornos para equilibrar suas chances e reduzir riscos.
+                    Combine números quentes, frios e mornos para diversificar seus jogos com base no histórico — sem mudar a probabilidade de cada combinação.
                   </p>
                 </div>
               </div>
@@ -728,7 +728,7 @@ export default function Information() {
                 <div>
                   <h4 className="font-medium text-foreground mb-1">Use a IA do Shark Loterias</h4>
                   <p className="text-sm text-muted-foreground">
-                    Nossa inteligência artificial aprende continuamente com os dados para otimizar suas chances de acerto.
+                    Nossa inteligência artificial aprende continuamente com os dados para organizar seus jogos a partir de padrões históricos — sem mudar a probabilidade de acerto.
                   </p>
                 </div>
               </div>

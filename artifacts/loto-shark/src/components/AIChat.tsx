@@ -80,7 +80,7 @@ export default function AIChat({ lotteryId, context }: { lotteryId: string; cont
   const quickActions = [
     { label: 'Gerar 3 jogos', action: 'Gerar 3 jogos balanceados' },
     { label: 'Análise profunda', action: 'Fazer análise profunda dos padrões' },
-    { label: 'Comparar IAs', action: 'Comparar previsões das IAs' },
+    { label: 'Comparar IAs', action: 'Comparar análises das IAs' },
     { label: 'Melhor estratégia', action: 'Qual a melhor estratégia agora?' }
   ];
 

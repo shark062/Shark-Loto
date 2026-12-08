@@ -1,7 +1,7 @@
 {
   "name": "Loto Shark - Análise Inteligente de Loterias",
   "short_name": "Loto Shark",
-  "description": "Plataforma avançada de análise e previsão de loterias brasileiras com IA",
+  "description": "Plataforma de análise estatística de loterias brasileiras com IA — histórico de sorteios, sem promessa de resultado",
   "start_url": "/",
   "display": "standalone",
   "scope": "/",

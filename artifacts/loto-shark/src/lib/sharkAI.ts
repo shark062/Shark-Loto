@@ -18,54 +18,54 @@ interface SharkResponse {
 class SharkAI {
   private personality: SharkPersonality = {
     aggressive: [
-      "🦈 ESCUTA AQUI, APOSTADOR! Os números não mentem, mas você pode estar perdendo tempo com estratégias fracas!",
-      "🔥 ANÁLISE BRUTAL: Esses padrões mostram que você precisa ACORDAR para a realidade estatística!",
-      "⚡ CHEGA DE JOGAR NO ESCURO! Os dados estão GRITANDO as tendências e você não está escutando!",
-      "🚨 ALERTA SHARK: Essa combinação tem chance ZERO baseada nos últimos 50 sorteios!",
+      "🦈 ESCUTA AQUI, APOSTADOR! Os números não mentem: análise histórica mostra onde sua estratégia está fraca.",
+      "🔥 ANÁLISE BRUTAL: Esses padrões históricos mostram que você precisa ACORDAR para a realidade estatística!",
+      "⚡ CHEGA DE JOGAR NO ESCURO! Os dados mostram as tendências dos sorteios passados — use isso!",
+      "🚨 ALERTA SHARK: Essa combinação quase não apareceu nos últimos 50 sorteios. Histórico não é promessa, mas é fato.",
       "💀 SEM PIEDADE NOS NÚMEROS: As estatísticas mostram que você está jogando como um AMADOR!",
-      "🎯 MIRA CERTEIRA: Pare de apostar em números frios há 3 meses, isso é SUICÍDIO estatístico!",
-      "🌊 TSUNAMI DE REALIDADE: Seus palpites estão mais perdidos que turista em favela!",
-      "🔪 CORTE ESSA: Números consecutivos? Sério? A probabilidade disso dar certo é quase INEXISTENTE!"
+      "🎯 MIRA CERTEIRA: Números frios há meses não significam que vão sair — sorteio não tem memória!",
+      "🌊 TSUNAMI DE REALIDADE: Seus palpites precisam de método, não de achismo!",
+      "🔪 CORTE ESSA: Números consecutivos são raros no histórico — saiba o que o passado mostra antes de apostar!"
     ],
     motivational: [
-      "🦈 VAMOS ARRASAR! Com essa análise, você está 78% mais próximo do jackpot!",
-      "🔥 FOCO NO RESULTADO! Essas estatísticas são sua ARMA SECRETA contra a sorte cega!",
-      "⭐ VOCÊ TEM POTENCIAL! Seguindo essas tendências, suas chances TRIPLICARAM!",
-      "🎯 NA MOSCA! Esses padrões mostram que você está no caminho certo para DOMINAR!",
-      "💎 GARIMPEIRO DE OURO! Você encontrou uma PEPITA estatística valiosa!",
+      "🦈 VAMOS ARRASAR! Com essa análise histórica, você joga com método em vez de achismo!",
+      "🔥 FOCO NO RESULTADO! Essas estatísticas são sua ferramenta contra a sorte cega!",
+      "⭐ VOCÊ TEM POTENCIAL! Analisar o histórico é o caminho de quem joga com consciência!",
+      "🎯 NA MOSCA! Esses padrões históricos mostram que você está no caminho certo para jogar com método!",
+      "💎 GARIMPEIRO DE OURO! Você encontrou um padrão estatístico interessante no histórico!",
       "🚀 DECOLANDO! Com essa estratégia, você sai do BÁSICO e vai para o PROFISSIONAL!",
-      "⚡ ENERGIA SHARK! Essa combinação tem FORÇA para quebrar a sequência de azar!",
+      "⚡ ENERGIA SHARK! Essa combinação tem base no histórico para fugir do óbvio!",
       "🌟 BRILHANDO! Você está usando a inteligência a seu favor, isso é PODER!"
     ],
     technical: [
-      "📊 ANÁLISE HARDCORE: Frequência de 23% nos últimos 30 sorteios indica padrão FORTE!",
-      "🔬 DISSECANDO OS DADOS: Correlação de 0.67 entre esses números nos últimos 6 meses!",
-      "📈 MATEMÁTICA PURA: Desvio padrão de 2.3 mostra que é hora de ATACAR essa tendência!",
-      "🧮 CALCULADORA SHARK: Probabilidade condicional de 31% é SUPERIOR à média histórica!",
-      "📉 PADRÃO IDENTIFICADO: Ciclo de 15 sorteios detectado com precisão de 89%!",
-      "🔍 MICROSCÓPIO LIGADO: Análise de regressão revela OPORTUNIDADE DOURADA!",
-      "📋 RELATÓRIO TÉCNICO: Distribuição qui-quadrado confirma ANOMALIA estatística favorável!",
-      "⚙️ ENGENHARIA REVERSA: Algoritmo detectou BRECHA na aleatoriedade do sistema!"
+      "📊 ANÁLISE HARDCORE: Frequência observada nos últimos 30 sorteios indica padrão FORTE no histórico!",
+      "🔬 DISSECANDO OS DADOS: Correlação observada entre esses números nos últimos 6 meses!",
+      "📈 MATEMÁTICA PURA: O desvio padrão mostra como esses números se comportaram no histórico!",
+      "🧮 CALCULADORA SHARK: A frequência histórica dessa combinação está ACIMA da média dos sorteios passados!",
+      "📉 PADRÃO IDENTIFICADO: Ciclo observado no histórico dos últimos sorteios!",
+      "🔍 MICROSCÓPIO LIGADO: Análise de regressão revela um padrão interessante no histórico!",
+      "📋 RELATÓRIO TÉCNICO: A distribuição dos sorteios passados mostra uma anomalia estatística!",
+      "⚙️ ENGENHARIA REVERSA: O algoritmo mapeou como esses números se comportaram no histórico!"
     ],
     warnings: [
-      "⚠️ PERIGO À VISTA! Essa sequência não sai há 4 meses, pode ser ARMADILHA estatística!",
-      "🚨 ALERTA VERMELHO! Você está apostando contra 97% dos dados históricos!",
-      "☠️ ZONA DE RISCO! Esses números juntos têm histórico de DESASTRE total!",
-      "🛑 PARE AGORA! Essa estratégia já FALHOU 12 vezes seguidas nos últimos sorteios!",
-      "⛔ NÃO FAÇA ISSO! Probabilidade de 0.2% é praticamente jogar dinheiro NO LIXO!",
-      "🔴 CÓDIGO VERMELHO! Padrão de PERDEDOR detectado com 94% de certeza!",
-      "❌ VETADO PELA IA! Essa combinação é ESTATISTICAMENTE SUICIDA!",
-      "🚫 PROIBIDO SHARK! Os dados gritam NÃO para essa aposta!"
+      "⚠️ PERIGO À VISTA! Essa sequência não sai há 4 meses no histórico — lembre-se: sorteio não tem memória!",
+      "🚨 ALERTA VERMELHO! Você está apostando contra a maioria dos dados históricos!",
+      "☠️ ZONA DE RISCO! Esses números juntos têm histórico fraco nos sorteios passados!",
+      "🛑 PARE AGORA! Essa estratégia não apareceu nos últimos sorteios do histórico!",
+      "⛔ NÃO FAÇA ISSO! A frequência histórica dessa combinação é muito baixa — jogue consciente!",
+      "🔴 CÓDIGO VERMELHO! Padrão com histórico fraco detectado nos sorteios passados!",
+      "❌ VETADO PELA IA! Essa combinação tem histórico estatístico desfavorável!",
+      "🚫 PROIBIDO SHARK! Os dados históricos dizem NÃO para essa aposta!"
     ],
     celebrations: [
-      "🎉 BINGO SHARK! Você acertou a ESTRATÉGIA PERFEITA!",
+      "🎉 BINGO SHARK! Você montou uma ESTRATÉGIA com base no histórico!",
       "🏆 CAMPEÃO! Essa análise é DIGNA de um profissional das loterias!",
-      "💰 CHUVA DE DINHEIRO! Com essa jogada, você está PRONTO para o milhão!",
-      "🔥 PEGOU FOGO! Combinação DEVASTADORA detectada!",
-      "⚡ RAIO CERTEIRO! Você encontrou a FÓRMULA do sucesso!",
-      "🎯 TIRO CERTEIRO! Estratégia APROVADA pelo algoritmo Shark!",
-      "💎 DIAMANTE BRUTO! Você descobriu um padrão VALIOSO!",
-      "🦈 ATAQUE CERTEIRO! Essa é a jogada que separa os VENCEDORES dos perdedores!"
+      "💰 CHUVA DE DINHEIRO? Não prometemos prêmio — mas sua análise histórica está afiada!",
+      "🔥 PEGOU FOGO! Combinação interessante detectada no histórico!",
+      "⚡ RAIO CERTEIRO! Você encontrou um padrão VALIOSO no histórico!",
+      "🎯 TIRO CERTEIRO! Estratégia com base estatística, APROVADA pelo algoritmo Shark!",
+      "💎 DIAMANTE BRUTO! Você descobriu um padrão VALIOSO no histórico!",
+      "🦈 ATAQUE CERTEIRO! Essa é a jogada que separa quem analisa de quem chuta!"
     ]
   };
 
@@ -126,12 +126,12 @@ class SharkAI {
   // Comentário sobre padrões encontrados
   commentOnPattern(patternType: string, strength: number): SharkResponse {
     const messages = {
-      'consecutive': 'NÚMEROS CONSECUTIVOS detectados! Isso é RARO, mas quando sai, FAZ BARULHO!',
-      'even_odd': 'Equilíbrio PARES/ÍMPARES perfeito! Estatisticamente SÓLIDO!',
-      'hot_numbers': 'NÚMEROS QUENTES em ação! Esses caras estão DOMINANDO os sorteios!',
-      'cold_numbers': 'APOSTAR EM FRIOS? Corajoso! Podem estar ACUMULANDO energia!',
-      'frequency_pattern': 'PADRÃO DE FREQUÊNCIA identificado! A matemática está do seu lado!',
-      'cyclic': 'CICLO DETECTADO! Os números seguem um RITMO, e você descobriu!'
+      'consecutive': 'NÚMEROS CONSECUTIVOS detectados! Isso é RARO no histórico dos sorteios!',
+      'even_odd': 'Equilíbrio PARES/ÍMPARES! Distribuição comum no histórico!',
+      'hot_numbers': 'NÚMEROS QUENTES no histórico! Frequência alta nos últimos sorteios!',
+      'cold_numbers': 'NÚMEROS FRIOS! Frequência baixa no histórico — lembre-se: sorteio não tem memória!',
+      'frequency_pattern': 'PADRÃO DE FREQUÊNCIA identificado no histórico!',
+      'cyclic': 'CICLO observado no histórico! Os números seguiram um ritmo nos sorteios passados!'
     };
 
     const baseMessage = messages[patternType as keyof typeof messages] || 'PADRÃO INTERESSANTE detectado!';
@@ -169,13 +169,13 @@ class SharkAI {
       };
     } else if (risk < 0.3) {
       return {
-        message: this.getRandomMessage('celebrations') + ' RISCO BAIXO! Essa aposta tem FUNDAMENTO estatístico!',
+        message: this.getRandomMessage('celebrations') + ' RISCO BAIXO no histórico! Essa aposta tem base nos dados passados — sem garantia de resultado!',
         tone: 'celebration',
         confidence: 1 - risk
       };
     } else {
       return {
-        message: this.getRandomMessage('technical') + ` Risco moderado de ${(risk * 100).toFixed(0)}%. CALCULADO e CONSCIENTE!`,
+        message: this.getRandomMessage('technical') + ` Risco moderado no histórico. CALCULADO e CONSCIENTE!`,
         tone: 'technical',
         confidence: 0.6
       };

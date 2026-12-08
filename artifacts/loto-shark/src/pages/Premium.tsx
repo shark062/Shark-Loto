@@ -40,7 +40,7 @@ export default function Premium() {
             Planos Premium
           </h1>
           <p className="text-sm text-muted-foreground max-w-2xl mx-auto">
-            {isPremium ? '✨ Você é Premium!' : 'Desbloqueie recursos avançados de análise e previsão'}
+            {isPremium ? '✨ Você é Premium!' : 'Desbloqueie recursos avançados de análise estatística'}
           </p>
           {!isPremium && (
             <p className="mt-4 inline-block rounded-full border border-primary/40 bg-primary/10 px-4 py-1 text-xs font-semibold text-primary">
