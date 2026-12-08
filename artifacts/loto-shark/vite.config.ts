@@ -64,5 +64,14 @@ export default defineConfig({
     port,
     host: "0.0.0.0",
     allowedHosts: true,
+    // Mesmo proxy de /api do dev server: sem ele o preview não consegue
+    // mostrar resultados oficiais nem nenhuma chamada ao backend.
+    proxy: {
+      "/api": {
+        target: "http://localhost:8080",
+        changeOrigin: true,
+        ws: false,
+      },
+    },
   },
 });
