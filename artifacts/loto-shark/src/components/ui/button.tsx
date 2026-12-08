@@ -5,22 +5,22 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[rgba(0,255,204,0.12)] text-[#00ffcc] border border-[rgba(0,255,204,0.35)] hover:bg-[rgba(0,255,204,0.22)] hover:border-[rgba(0,255,204,0.6)] hover:shadow-[0_0_14px_rgba(0,255,204,0.25)] active:scale-[0.97]",
+          "bg-neon-mint/10 text-neon-mint border border-neon-mint/35 hover:bg-neon-mint/20 hover:border-neon-mint/60 hover:shadow-[0_0_14px] hover:shadow-neon-mint/25 active:scale-[0.97]",
         destructive:
-          "bg-[rgba(255,60,60,0.15)] text-red-400 border border-[rgba(255,60,60,0.4)] hover:bg-[rgba(255,60,60,0.25)] hover:shadow-[0_0_14px_rgba(255,60,60,0.25)] active:scale-[0.97]",
+          "bg-red-500/15 text-red-400 border border-red-500/40 hover:bg-red-500/25 hover:shadow-[0_0_14px] hover:shadow-red-500/25 active:scale-[0.97]",
         outline:
-          "bg-[rgba(18,18,42,0.80)] text-[#00ffcc] border border-[rgba(0,255,204,0.35)] hover:bg-[rgba(0,255,204,0.12)] hover:border-[rgba(0,255,204,0.6)] hover:shadow-[0_0_12px_rgba(0,255,204,0.2)] active:scale-[0.97]",
+          "bg-card text-neon-mint border border-neon-mint/35 hover:bg-neon-mint/10 hover:border-neon-mint/60 hover:shadow-[0_0_12px] hover:shadow-neon-mint/20 active:scale-[0.97]",
         secondary:
-          "bg-[rgba(139,92,246,0.15)] text-purple-300 border border-[rgba(139,92,246,0.35)] hover:bg-[rgba(139,92,246,0.25)] hover:shadow-[0_0_14px_rgba(139,92,246,0.25)] active:scale-[0.97]",
+          "bg-violet-500/15 text-violet-300 border border-violet-500/35 hover:bg-violet-500/25 hover:shadow-[0_0_14px] hover:shadow-violet-500/25 active:scale-[0.97]",
         ghost:
-          "text-[#00ffcc]/70 hover:bg-[rgba(0,255,204,0.08)] hover:text-[#00ffcc] active:scale-[0.97]",
+          "text-neon-mint/70 hover:bg-neon-mint/10 hover:text-neon-mint active:scale-[0.97]",
         link:
-          "text-[#00ffcc] underline-offset-4 hover:underline hover:text-[#00ffcc]/80",
+          "text-neon-mint underline-offset-4 hover:underline hover:text-neon-mint/80",
       },
       size: {
         default: "h-10 px-4 py-2",
