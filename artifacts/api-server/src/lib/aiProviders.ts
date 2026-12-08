@@ -58,6 +58,8 @@ export const PROVIDER_ENV_KEYS: Record<string, string[]> = {
   mistral:    ["MISTRAL_API_KEY",    "Mistral_API_Key",   "mistral_api_key"],
   cohere:     ["COHERE_API_KEY",     "Chore_API_KEY",     "cohere_api_key"],
   together:   ["TOGETHER_API_KEY",   "Together_API_KEY",  "together_api_key"],
+  // Qwen (Alibaba) via DashScope, modo compatível com a API da OpenAI.
+  qwen:       ["DASHSCOPE_API_KEY",  "DashScope_API_KEY", "qwen_api_key"],
 };
 
 /**
@@ -97,6 +99,7 @@ const DEFAULT_URLS: Record<string, string> = {
   cohere:     "https://api.cohere.com/compatibility/v1",
   openrouter: "https://openrouter.ai/api/v1",
   together:   "https://api.together.xyz/v1",
+  qwen:       "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
 };
 
 const DEFAULT_MODELS: Record<string, string> = {
@@ -109,6 +112,7 @@ const DEFAULT_MODELS: Record<string, string> = {
   cohere:     "command-a-03-2025",
   openrouter: "meta-llama/llama-3.2-3b-instruct:free",
   together:   "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+  qwen:       "qwen-plus",
 };
 
 // ─── Mascaramento de chave ────────────────────────────────────────────────────
@@ -504,6 +508,10 @@ export async function initDefaultProviders(): Promise<void> {
   const envProviders: Array<{ type: string; name: string }> = [
     { type: "openai",     name: "OpenAI" },
     { type: "anthropic",  name: "Anthropic" },
+    { type: "gemini",     name: "Google Gemini" },
+    { type: "groq",       name: "Groq" },
+    { type: "deepseek",   name: "DeepSeek" },
+    { type: "qwen",       name: "Qwen (Alibaba)" },
   ];
 
   let added = 0;

@@ -15,7 +15,7 @@ import {
 
 type AIProviderType =
   | "openai" | "anthropic" | "gemini" | "deepseek"
-  | "groq" | "mistral" | "cohere" | "together" | "openrouter" | "custom";
+  | "groq" | "mistral" | "cohere" | "together" | "openrouter" | "qwen" | "custom";
 
 interface ProviderConfig {
   id: string;
@@ -50,6 +50,7 @@ const PROVIDER_LABELS: Record<AIProviderType, { label: string; color: string }> 
   cohere:      { label: "Cohere",                     color: "text-pink-400"   },
   together:    { label: "Together AI",                color: "text-cyan-400"   },
   openrouter:  { label: "OpenRouter",                 color: "text-cyan-400"   },
+  qwen:        { label: "Qwen (Alibaba)",             color: "text-violet-400" },
   custom:      { label: "API Custom",                 color: "text-gray-400"   },
 };
 
