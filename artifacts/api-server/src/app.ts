@@ -276,16 +276,25 @@ app.post("/api/meta-reasoning/feedback", async (req: Request, res: Response) => 
 (async () => {
   // Auth real (2.1): sem AUTH_JWT_SECRET as rotas /api/auth/* respondem 503.
   logAuthConfigStatus();
+  // (7.1) Sem NEON_DATABASE_URL o processo nem sobe: @workspace/db lança
+  // erro claro no import. Com URL presente mas banco inacessível, as
+  // migrations falham AQUI — o app sobe em modo degradado (liveness
+  // /api/healthz continua 200; readiness /api/health vira 503; jogos, auth
+  // e admin devolvem 500 genérico) em vez de reiniciar em loop. O log
+  // abaixo deixa a causa explícita.
   try {
     await runMigrations();
     logger.info("Migrations executadas com sucesso");
   } catch (err: any) {
-    logger.error({ err: err.message }, "Falha ao executar migrations");
+    logger.error(
+      { err: err.message },
+      "FALHA ao executar migrations — banco indisponível: app em modo degradado (jogos/auth/admin indisponíveis, /api/health = 503). Verifique NEON_DATABASE_URL.",
+    );
   }
   try {
     await initDefaultProviders();
   } catch (err: any) {
-    logger.error({ err: err.message }, "Falha ao inicializar providers");
+    logger.error({ err: err.message }, "Falha ao inicializar providers (banco indisponível?)");
   }
 })();
 

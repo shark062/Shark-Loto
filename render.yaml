@@ -3,10 +3,12 @@ services:
   - type: web
     name: loto-shark-frontend
     runtime: static
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/loto-shark run build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/loto-shark run typecheck && pnpm --filter @workspace/loto-shark run build
     staticPublishPath: artifacts/loto-shark/dist/public
     pullRequestPreviewsEnabled: false
     envVars:
+      - key: NODE_VERSION
+        value: 24
       - key: VITE_API_BASE_URL
         value: https://loto-shark-api-zcni.onrender.com
     headers:
@@ -22,10 +24,14 @@ services:
   - type: web
     name: loto-shark-api
     runtime: node
-    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @workspace/api-server run typecheck && pnpm --filter @workspace/api-server run build
     startCommand: node artifacts/api-server/dist/index.mjs
-    healthCheckPath: /api/health
+    # (5.1) Liveness, não readiness: /api/healthz sempre retorna 200 sem
+    # tocar no banco. /api/health continua sendo o readiness (503 sem DB).
+    healthCheckPath: /api/healthz
     envVars:
+      - key: NODE_VERSION
+        value: 24
       - key: NODE_ENV
         value: production
       - key: PORT

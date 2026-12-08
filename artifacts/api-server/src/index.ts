@@ -28,7 +28,10 @@ app.listen(port, (err) => {
     const PING_INTERVAL_MS = 10 * 60 * 1000;
     setInterval(async () => {
       try {
-        await fetch(`${selfUrl}/api/health`);
+        // (5.1) Ping de liveness, não de readiness: /api/health vira 503
+        // quando o banco está degradado e não deve acordar/manter o serviço
+        // por esse motivo.
+        await fetch(`${selfUrl}/api/healthz`);
         logger.info("Keep-alive ping OK");
       } catch (e) {
         logger.warn({ e }, "Keep-alive ping failed");
