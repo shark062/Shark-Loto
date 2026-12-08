@@ -1,9 +1,27 @@
-import { pgTable, text, serial, integer, numeric, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, numeric, boolean, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
+// ── Usuários (auth real — 2.1) ──────────────────────────────────────────────
+// Senhas NUNCA são guardadas em claro: passwordHash guarda "salt:hash" (scrypt,
+// mesmos parâmetros do painel admin). isPremium é sempre false por enquanto:
+// premium só será concedido após pagamento real (ver 2.3).
+export const usersTable = pgTable("users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  name: text("name"),
+  passwordHash: text("password_hash").notNull(),
+  isPremium: boolean("is_premium").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("users_email_unique_idx").on(table.email),
+]);
+
+export type User = typeof usersTable.$inferSelect;
+
 export const userGamesTable = pgTable("user_games", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => usersTable.id),
   lotteryId: text("lottery_id").notNull(),
   selectedNumbers: jsonb("selected_numbers").notNull().$type<number[]>(),
   strategy: text("strategy").notNull().default("mixed"),
@@ -19,7 +37,9 @@ export const userGamesTable = pgTable("user_games", {
   status: text("status").notNull().default("pending"),
   hits: integer("hits").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("user_games_user_id_idx").on(table.userId),
+]);
 
 export const insertUserGameSchema = createInsertSchema(userGamesTable).omit({ id: true, createdAt: true });
 export type InsertUserGame = z.infer<typeof insertUserGameSchema>;

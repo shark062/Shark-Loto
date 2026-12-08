@@ -30,6 +30,16 @@ export async function runMigrations(): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query(`
+      CREATE TABLE IF NOT EXISTS "users" (
+        "id" serial PRIMARY KEY,
+        "email" text NOT NULL,
+        "name" text,
+        "password_hash" text NOT NULL,
+        "is_premium" boolean NOT NULL DEFAULT false,
+        "created_at" timestamp NOT NULL DEFAULT now()
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS "users_email_unique_idx" ON "users" ("email");
+
       CREATE TABLE IF NOT EXISTS "user_games" (
         "id" serial PRIMARY KEY,
         "lottery_id" text NOT NULL,
@@ -73,6 +83,11 @@ export async function runMigrations(): Promise<void> {
         "value" text NOT NULL,
         "updated_at" timestamp NOT NULL DEFAULT now()
       );
+
+      -- Isolamento por usuário (2.2): cada jogo pertence a um usuário.
+      -- Jogos antigos (user_id NULL) ficam órfãos e não aparecem para ninguém.
+      ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "user_id" integer REFERENCES "users" ("id");
+      CREATE INDEX IF NOT EXISTS "user_games_user_id_idx" ON "user_games" ("user_id");
     `);
   } finally {
     client.release();

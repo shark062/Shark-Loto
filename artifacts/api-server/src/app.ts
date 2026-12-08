@@ -17,6 +17,7 @@ import { renderProxyMiddleware, isRenderProxyEnabled } from "./lib/renderProxy";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "./lib/lotteryData";
 import { runEnsemble } from "./lib/aiEnsemble";
 import type { LotteryContext } from "./lib/aiEnsemble";
+import { logAuthConfigStatus } from "./lib/auth";
 
 const app: Express = express();
 
@@ -216,6 +217,8 @@ app.post("/api/meta-reasoning/feedback", (req: Request, res: Response) => {
 
 // ── Init (async — roda migrations e carrega providers do banco antes de servir) ──
 (async () => {
+  // Auth real (2.1): sem AUTH_JWT_SECRET as rotas /api/auth/* respondem 503.
+  logAuthConfigStatus();
   try {
     await runMigrations();
     logger.info("Migrations executadas com sucesso");

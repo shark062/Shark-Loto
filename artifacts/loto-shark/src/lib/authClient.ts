@@ -1,13 +1,14 @@
 /**
- * Auth Client - Frontend utilities for authentication
+ * Auth Client - Frontend utilities for authentication.
+ * Sessão real (2.1): o token é um JWT emitido pelo servidor; o usuário
+ * guardado aqui é só um espelho do que GET /api/auth/user devolve.
  */
 
 export interface AuthUser {
-  id: string;
+  id: number;
   email: string;
-  firstName?: string;
-  role: 'FREE' | 'PREMIUM';
-  subscriptionExpires?: string;
+  name: string | null;
+  isPremium: boolean;
 }
 
 export class AuthClient {
@@ -45,7 +46,23 @@ export class AuthClient {
 
   isPremium(): boolean {
     const user = this.getUser();
-    return user?.role === 'PREMIUM';
+    return user?.isPremium === true;
+  }
+
+  /**
+   * Identificador para o chat de IA: o id do usuário logado, ou um id
+   * anônimo estável por navegador quando deslogado (nunca "guest-user").
+   */
+  getChatUserId(): string {
+    const user = this.getUser();
+    if (user) return `user-${user.id}`;
+    const key = "chat-anon-id";
+    let anon = localStorage.getItem(key);
+    if (!anon) {
+      anon = `anon-${crypto.randomUUID()}`;
+      localStorage.setItem(key, anon);
+    }
+    return anon;
   }
 
   logout(): void {

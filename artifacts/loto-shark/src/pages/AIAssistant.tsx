@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/queryClient";
+import { authClient } from "@/lib/authClient";
 import { useState, useEffect, useRef } from 'react';
 import Navigation from '@/components/Navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -72,7 +73,7 @@ export default function AIAssistant() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 'guest-user',
+          userId: authClient.getChatUserId(),
           message: messageText,
           context: {}
         })

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/queryClient";
+import { authClient } from "@/lib/authClient";
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,9 +33,9 @@ export default function Register() {
         throw new Error(data.message || 'Registration failed');
       }
 
-      // Store token
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      // Sessão real (2.1): conta criada no servidor, JWT emitido no cadastro.
+      authClient.setToken(data.token);
+      authClient.setUser(data.user);
 
       toast({
         title: 'Success',
@@ -85,10 +86,11 @@ export default function Register() {
             />
             <Input
               type="password"
-              placeholder="Senha"
+              placeholder="Senha (mínimo 8 caracteres)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={8}
               data-testid="input-password"
               className="bg-white/[0.04]"
             />

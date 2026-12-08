@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/queryClient";
+import { authClient } from "@/lib/authClient";
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,9 +32,9 @@ export default function Login() {
         throw new Error(data.message || 'Login failed');
       }
 
-      // Store token
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      // Sessão real (2.1): JWT emitido pelo servidor após verificar a senha.
+      authClient.setToken(data.token);
+      authClient.setUser(data.user);
 
       toast({
         title: 'Success',

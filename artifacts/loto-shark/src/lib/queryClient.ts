@@ -31,6 +31,19 @@ function resolveApiBase(): string {
 const API_BASE = resolveApiBase();
 
 /**
+ * Token JWT da sessão (guardado pelo login/cadastro). Lido a cada chamada
+ * para que login/logout tenham efeito imediato em todas as rotas.
+ */
+export function getAuthHeaders(): Record<string, string> {
+  try {
+    const token = localStorage.getItem("token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Resolve um caminho de API relativo para a URL completa.
  */
 export function resolveApiUrl(url: string): string {
@@ -48,13 +61,15 @@ function credentialsMode(url: string): RequestCredentials {
 }
 
 /**
- * Substituto para fetch() que resolve URLs de API automaticamente.
+ * Substituto para fetch() que resolve URLs de API automaticamente e anexa o
+ * token JWT da sessão (quando houver) — as rotas de jogos exigem auth (2.2).
  */
 export function apiFetch(url: string, options?: RequestInit): Promise<Response> {
   const resolved = resolveApiUrl(url);
   return fetch(resolved, {
     credentials: credentialsMode(url),
     ...options,
+    headers: { ...getAuthHeaders(), ...(options?.headers ?? {}) },
   });
 }
 
@@ -72,7 +87,7 @@ export async function apiRequest(
 ): Promise<Response> {
   const res = await fetch(resolveApiUrl(url), {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: { ...getAuthHeaders(), ...(data ? { "Content-Type": "application/json" } : {}) },
     body: data ? JSON.stringify(data) : undefined,
     credentials: credentialsMode(url),
   });
@@ -90,6 +105,7 @@ export const getQueryFn: <T>(options: {
     const path = queryKey.join("/") as string;
     const res = await fetch(resolveApiUrl(path), {
       credentials: credentialsMode(path),
+      headers: { ...getAuthHeaders() },
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

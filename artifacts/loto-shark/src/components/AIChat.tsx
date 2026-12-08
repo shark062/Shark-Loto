@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/queryClient";
+import { authClient } from "@/lib/authClient";
 
 import { useState, useRef, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,7 +47,7 @@ export default function AIChat({ lotteryId, context }: { lotteryId: string; cont
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 'guest-user',
+          userId: authClient.getChatUserId(),
           message: input,
           context: { lotteryId, ...context },
           persona
