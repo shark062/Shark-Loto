@@ -21,7 +21,7 @@ const lotteryIdSchema = z
   .max(30)
   .regex(/^[a-z0-9]+$/, "lotteryId inválido");
 
-const strategySchema = z.enum(["hot", "cold", "mixed", "ai", "shark", "avancado", "manual", "random"]);
+const strategySchema = z.enum(["hot", "cold", "mixed", "ai", "shark", "avancado", "manual", "random", "engine"]);
 
 const pesosSchema = z
   .object({
@@ -142,6 +142,18 @@ export const aiProviderUpdateSchema = z
 export const predictionSchema = z.object({
   lotteryId: lotteryIdSchema.default("megasena"),
   gamesCount: z.number().int().min(1).max(10).optional().default(3),
+});
+
+/** POST /api/analysis/:type/games — jogos sugeridos pelo motor (Fase 4). */
+export const analysisGamesSchema = z.object({
+  gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional().default(3),
+  gameSize: z.number().int().min(1).max(100).optional(),
+  logic: z.enum(["balanced", "hot", "cold"]).optional(),
+});
+
+/** POST /api/analysis/learning/run — roda o aprendizado de uma modalidade. */
+export const learningRunSchema = z.object({
+  lotteryId: lotteryIdSchema,
 });
 
 export const aiAnalysisSchema = z.object({

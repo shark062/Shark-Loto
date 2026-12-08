@@ -7,6 +7,7 @@ import router from "./routes";
 import aiProvidersRouter from "./routes/aiProviders";
 import aiAnalysisRouter from "./routes/aiAnalysis";
 import predictionRouter from "./routes/prediction";
+import analysisRouter from "./routes/analysis";
 import chatRouter from "./routes/chat";
 import mcpGatewayRouter from "./routes/mcp-gateway";
 import adminRouter from "./routes/admin";
@@ -151,6 +152,7 @@ app.use("/api/chat",        aiLimiter);
 app.use("/api/mcp",         mcpLimiter);
 app.use("/api/prediction",  gameLimiter);
 app.use("/api/user/games",  gameLimiter);
+app.use("/api/analysis",    gameLimiter);
 // (2.8) Antes dos routers: o limiter por caminho só casa o prefixo exato.
 app.use("/api/auth/login",  bruteForceLimiter);
 app.use("/api/admin/login", bruteForceLimiter);
@@ -158,6 +160,9 @@ app.use("/api/admin/setup", bruteForceLimiter);
 
 // ── Core routes ───────────────────────────────────────────────
 app.use("/api", router);
+
+// Motor de análise (Fase 4): /api/analysis/:type, /games, /heatmap, /learning
+app.use("/api/analysis", analysisRouter);
 
 // ── Proxy Render (quando RENDER_API_URL está configurado) ─────
 // Encaminha rotas de IA para o servidor Render, evitando conflito de chaves.

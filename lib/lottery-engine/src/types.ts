@@ -162,6 +162,8 @@ export interface EngineOptions {
   gameSize?: number;
   /** Quantidade de jogos sugeridos (padrão 3, um por lógica). */
   gamesCount?: number;
+  /** Lógicas a usar, na ordem (padrão: balanced, hot, cold, ciclando). */
+  logics?: GameLogic[];
   /** Gerador de aleatoriedade (padrão Math.random; injetável para testes). */
   random?: () => number;
 }

@@ -1,0 +1,273 @@
+/**
+ * Rotas do novo motor de análise (Fase 4).
+ *
+ * - GET    /api/analysis/:type          — análise completa da modalidade
+ * - POST   /api/analysis/:type/games    — jogos sugeridos (auth; persiste)
+ * - GET    /api/analysis/:type/heatmap  — mapa de calor (dados normalizados)
+ * - GET    /api/analysis/learning       — estado do aprendizado (leitura)
+ * - POST   /api/analysis/learning/run   — roda o aprendizado p/ modalidade
+ *
+ * Dados desatualizados (stale) nunca são apresentados como atuais: toda
+ * resposta carrega stale/source/fallbackDate.
+ */
+import { Router, type Request, type Response } from "express";
+import { db, userGamesTable } from "@workspace/db";
+import {
+  analyzeDraws,
+  getLotteryRule,
+  hitRateRatio,
+  HONESTY_NOTE,
+  type GameLogic,
+} from "@workspace/lottery-engine";
+import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "../lib/lotteryData";
+import { requireAuth } from "../lib/auth";
+import { parseBody, analysisGamesSchema, learningRunSchema, MAX_GAMES_PER_REQUEST } from "../lib/validation";
+import { runAnalysisPipeline } from "../lib/orchestrator";
+import {
+  getLearningState,
+  persistDraw,
+  scoreEngineGamesAndReweight,
+} from "../lib/learningStore";
+import { logger } from "../lib/logger";
+
+const router = Router();
+
+// ── GET /api/analysis/learning — estado do aprendizado (leitura) ─────────────
+router.get("/learning", async (req: Request, res: Response) => {
+  const lotteryId = typeof req.query.lotteryId === "string" ? req.query.lotteryId : undefined;
+  try {
+    const ids = lotteryId ? [lotteryId] : LOTTERIES.map((l) => l.id);
+    const states = [];
+    for (const id of ids) {
+      if (!getLotteryRule(id)) {
+        res.status(404).json({ message: `Loteria não encontrada: ${id}` });
+        return;
+      }
+      const state = await getLearningState(id);
+      states.push({
+        lotteryId: id,
+        mix: state.mix,
+        gamesScored: state.gamesScored,
+        totalHits: state.totalHits,
+        expectedHits: state.expectedHits,
+        hitRateRatio: hitRateRatio(state),
+        perLogic: state.perLogic,
+        updatedAt: state.updatedAt,
+      });
+    }
+    res.json({
+      states,
+      note: "O aprendizado ajusta os pesos dos padrões históricos a partir dos acertos conferidos. Ele não aumenta a probabilidade de acerto futuro — cada sorteio é independente.",
+    });
+  } catch (err) {
+    logger.error({ err }, "analysis/learning: falha ao ler estado");
+    res.status(500).json({ message: "Erro interno ao ler o aprendizado" });
+  }
+});
+
+// ── POST /api/analysis/learning/run — confere jogos e re-pesa ───────────────
+router.post("/learning/run", requireAuth, async (req: Request, res: Response) => {
+  const body = parseBody(learningRunSchema, req, res);
+  if (!body) return;
+  const { lotteryId } = body;
+  const rule = getLotteryRule(lotteryId);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  try {
+    const latest = await fetchLatestDraw(lotteryId);
+    if (!latest) {
+      res.status(503).json({ message: "Resultado indisponível no momento" });
+      return;
+    }
+    const numbers = latest.dezenas?.map(Number) ?? latest.listaDezenas?.map(Number) ?? [];
+    const contestNumber = latest.numero ?? latest.contestNumber ?? 0;
+    if (numbers.length === 0 || !contestNumber) {
+      res.status(503).json({ message: "Resultado incompleto no momento" });
+      return;
+    }
+    const isNew = await persistDraw(
+      lotteryId,
+      contestNumber,
+      numbers,
+      latest.dataApuracao ?? null,
+      latest.source,
+      latest.stale ?? false,
+    );
+    const scored = await scoreEngineGamesAndReweight(lotteryId, numbers, contestNumber);
+    res.json({
+      lotteryId,
+      contestNumber,
+      isNewContest: isNew,
+      gamesScored: scored.results.length,
+      state: scored.state,
+      events: scored.events,
+      note: HONESTY_NOTE,
+    });
+  } catch (err) {
+    logger.error({ err, lotteryId }, "analysis/learning/run: falha");
+    res.status(500).json({ message: "Erro interno ao rodar o aprendizado" });
+  }
+});
+
+// ── GET /api/analysis/:type — análise completa ───────────────────────────────
+router.get("/:type", async (req: Request, res: Response) => {
+  const type = req.params.type as string;
+  if (!getLotteryRule(type)) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  const explain = req.query.explain === "online" ? "online" : "engine";
+  const withGames = req.query.games !== "0";
+  try {
+    const result = await runAnalysisPipeline(type, {
+      gamesCount: withGames ? 3 : 0,
+      explain,
+    });
+    if (result.data.drawsAnalyzed === 0) {
+      res.status(503).json({
+        message: "Sorteios indisponíveis no momento para análise.",
+        lotteryId: type,
+        drawsAnalyzed: 0,
+        stale: result.data.stale,
+        source: result.data.source,
+        fallbackDate: result.data.fallbackDate,
+      });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    logger.error({ err, type }, "analysis/:type: falha");
+    res.status(500).json({ message: "Erro interno ao analisar modalidade" });
+  }
+});
+
+// ── POST /api/analysis/:type/games — jogos sugeridos (persiste p/ usuário) ──
+router.post("/:type/games", requireAuth, async (req: Request, res: Response) => {
+  const type = req.params.type as string;
+  const rule = getLotteryRule(type);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  const body = parseBody(analysisGamesSchema, req, res);
+  if (!body) return;
+  const count = Math.min(Math.max(body.gamesCount ?? 3, 1), MAX_GAMES_PER_REQUEST);
+  const gameSize = body.gameSize
+    ? Math.min(Math.max(body.gameSize, rule.minNumbers), rule.maxNumbers)
+    : rule.minNumbers;
+  const logics: GameLogic[] | undefined = body.logic
+    ? Array.from({ length: count }, (_, i) =>
+        i === 0 ? body.logic! : (["balanced", "hot", "cold"] as GameLogic[])[i % 3],
+      )
+    : undefined;
+  try {
+    const draws = await fetchHistoricalDraws(type, 30);
+    if (draws.length < 2) {
+      res.status(503).json({ message: "Sorteios indisponíveis no momento para gerar jogos." });
+      return;
+    }
+    const analysis = analyzeDraws(rule, draws, { gamesCount: count, gameSize, logics });
+    const games = analysis.suggestedGames;
+
+    let nextContestNumber: number | null = null;
+    try {
+      const latest = await fetchLatestDraw(type);
+      if (latest) nextContestNumber = latest.numeroConcursoProximo ?? ((latest.numero ?? 0) + 1);
+    } catch { /* ignora */ }
+
+    const inserted = await db
+      .insert(userGamesTable)
+      .values(
+        games.map((g) => ({
+          userId: req.user!.id,
+          lotteryId: type,
+          selectedNumbers: g.numbers,
+          strategy: "engine",
+          confidence: String(g.fitScore),
+          reasoning: `${g.explanation} ${HONESTY_NOTE}`,
+          dataSource: `${draws.length} sorteios reais — motor estatístico local`,
+          sharkScore: String(Math.round(g.fitScore * 100)),
+          sharkOrigem: "lottery-engine",
+          sharkContexto: { logic: g.logic, fitScore: g.fitScore, drawsAnalyzed: draws.length },
+          matches: 0,
+          prizeWon: "0",
+          contestNumber: nextContestNumber,
+          status: "pending",
+          hits: 0,
+        })),
+      )
+      .returning();
+
+    res.status(201).json(
+      inserted.map((g) => ({
+        id: g.id,
+        lotteryId: g.lotteryId,
+        numbers: g.selectedNumbers as number[],
+        selectedNumbers: g.selectedNumbers as number[],
+        strategy: "engine",
+        logic: (g.sharkContexto as { logic?: string } | null)?.logic,
+        explanation: g.reasoning,
+        fitScore: g.sharkScore ? Number(g.sharkScore) / 100 : undefined,
+        dataSource: g.dataSource,
+        contestNumber: g.contestNumber,
+        createdAt: g.createdAt.toISOString(),
+      })),
+    );
+  } catch (err) {
+    logger.error({ err, type }, "analysis/:type/games: falha");
+    res.status(500).json({ message: "Erro interno ao gerar jogos" });
+  }
+});
+
+// ── GET /api/analysis/:type/heatmap — mapa de calor normalizado ──────────────
+router.get("/:type/heatmap", async (req: Request, res: Response) => {
+  const type = req.params.type as string;
+  const rule = getLotteryRule(type);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  try {
+    const latest = await fetchLatestDraw(type);
+    const draws = await fetchHistoricalDraws(type, 30);
+    if (draws.length === 0) {
+      res.status(503).json({
+        message: "Sorteios indisponíveis no momento.",
+        lotteryId: type,
+        stale: latest?.stale ?? true,
+        source: latest?.source ?? "indisponível",
+        fallbackDate: latest?.fallbackDate,
+      });
+      return;
+    }
+    const analysis = analyzeDraws(rule, draws);
+    const stale = latest?.stale ?? false;
+    res.json({
+      lotteryId: type,
+      lotteryName: rule.displayName,
+      cells: analysis.heatmap,
+      drawsAnalyzed: analysis.drawsAnalyzed,
+      latestContest: latest?.numero ?? latest?.contestNumber ?? null,
+      latestDrawDate: latest?.dataApuracao ?? null,
+      stale,
+      source: latest?.source ?? "desconhecida",
+      fallbackDate: latest?.fallbackDate,
+      insufficient: analysis.drawsAnalyzed < 2,
+      warning: stale
+        ? `Dados desatualizados (fonte: ${latest?.source ?? "desconhecida"}${latest?.fallbackDate ? `, sorteio de ${latest.fallbackDate}` : ""}). O mapa usa o último dado disponível — não é o resultado atual.`
+        : analysis.drawsAnalyzed < 2
+          ? "Poucos sorteios disponíveis — o mapa precisa de pelo menos 2 concursos para ser confiável."
+          : null,
+      // Sorteios usados (para o app guardar em cache e analisar offline).
+      draws,
+      note: "Cor = desvio normalizado em relação ao esperado (não só contagem bruta). Anel âmbar = dezena atrasada. Frequência alta no passado não aumenta a probabilidade no próximo sorteio.",
+    });
+  } catch (err) {
+    logger.error({ err, type }, "analysis/:type/heatmap: falha");
+    res.status(500).json({ message: "Erro interno ao montar o mapa de calor" });
+  }
+});
+
+export default router;

@@ -374,7 +374,11 @@ function buildSuggestedGames(
   const logics: GameLogic[] = ["balanced", "hot", "cold"];
   const count = options.gamesCount ?? 3;
   const picked: GameLogic[] =
-    count <= 3 ? logics.slice(0, count) : [...logics, ...Array.from({ length: count - 3 }, (_, i) => logics[i % 3])];
+    options.logics?.length
+      ? Array.from({ length: count }, (_, i) => options.logics![i % options.logics!.length])
+      : count <= 3
+        ? logics.slice(0, count)
+        : [...logics, ...Array.from({ length: count - 3 }, (_, i) => logics[i % 3])];
   const games = picked.map(makeGame);
   // Sem duplicatas entre os jogos sugeridos (quando possível).
   const seen = new Set<string>();

@@ -5,6 +5,7 @@ import simpleResultsRouter from "./simpleResults";
 import { Request, Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
+import { generateEngineGames } from "../lib/orchestrator";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import { db, userGamesTable, usersTable } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
@@ -208,6 +209,22 @@ router.post("/lottery/generate", async (req: Request, res: Response) => {
     const draws     = await fetchHistoricalDraws(finalLotteryId, 30);
     const drawsUsed = draws.length;
     if (drawsUsed < 2) { res.status(503).json({ message: 'Sorteios indisponíveis no momento.' }); return; }
+
+    // (Fase 4) strategy 'engine': jogos do novo motor estatístico, mantendo
+    // o formato de resposta da rota legada.
+    if (strategy === 'engine') {
+      const engineGames = await generateEngineGames(finalLotteryId, draws, count, qty);
+      res.json(engineGames.map(g => ({
+        numbers: g.numbers,
+        strategy,
+        logic: g.logic,
+        explanation: g.explanation,
+        sharkScore: Math.round(g.fitScore * 100),
+        sharkOrigem: 'lottery-engine',
+        dataSource: `${drawsUsed} sorteios reais — motor estatístico local`,
+      })));
+      return;
+    }
 
     const pesosEstrategia = STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed;
     const { jogos } = gerarJogosMaster(draws, count, lottery.totalNumbers, qty, pesosEstrategia, finalLotteryId);
@@ -497,6 +514,7 @@ const STRATEGY_LABEL: Record<string, string> = {
   ai:       'IA Avançada',
   shark:    'Motor Shark Master',
   avancado: 'Motor Avançado (Ensemble)',
+  engine:   'Motor Estatístico (Fase 4)',
 };
 
 const STRATEGY_REASONING: Record<string, string> = {
@@ -506,6 +524,7 @@ const STRATEGY_REASONING: Record<string, string> = {
   ai:       'Análise dos 30 últimos sorteios — pesos iguais para frequência recente e atraso, análise estatística completa',
   shark:    'Motor Shark Master — desdobramento quente/fria com score de variação sobre os 30 últimos sorteios',
   avancado: 'Motor Avançado Ensemble — correlação (co-ocorrência), decaimento exponencial, periodicidade e centralidade por autovetor (PCA-lite)',
+  engine:   'Motor estatístico local — jogos montados a partir de padrões históricos dos 30 últimos sorteios; não prevê resultados nem aumenta a probabilidade de acerto',
 };
 
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
@@ -541,10 +560,23 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
         }
       : pesosEstrategia;
 
-    // Despacha para o motor correto conforme estratégia
-    const { jogos, contexto } = strategy === 'avancado'
-      ? gerarJogosAvancado(draws, count, lottery.totalNumbers, qty, lotteryId)
-      : gerarJogosMaster(draws, count, lottery.totalNumbers, qty, pesosFinais, lotteryId);
+    // Despacha para o motor correto conforme estratégia.
+    // (Fase 4) 'engine' usa o novo motor estatístico (@workspace/lottery-engine)
+    // com a mistura aprendida; os jogos saem no mesmo formato do motor master
+    // para reaproveitar o insert e a resposta abaixo.
+    let jogos: Array<{ jogo: number[]; score: number; origem: string }>;
+    let contexto: { totalValidados: number; hot: number[]; warm: number[]; cold: number[]; totalCandidatos: number; estrategiasUsadas: string[] };
+    if (strategy === 'engine') {
+      const engineGames = await generateEngineGames(lotteryId, draws, count, qty);
+      jogos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
+      contexto = { totalValidados: jogos.length, hot: [], warm: [], cold: [], totalCandidatos: 0, estrategiasUsadas: ['engine'] };
+    } else {
+      const r = strategy === 'avancado'
+        ? gerarJogosAvancado(draws, count, lottery.totalNumbers, qty, lotteryId)
+        : gerarJogosMaster(draws, count, lottery.totalNumbers, qty, pesosFinais, lotteryId);
+      jogos = r.jogos;
+      contexto = r.contexto;
+    }
 
     if (jogos.length === 0) {
       res.status(422).json({ message: `Não foi possível gerar jogos válidos com ${qty} dezenas para ${lottery.displayName}. Tente um número menor de dezenas.` });
