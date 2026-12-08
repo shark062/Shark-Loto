@@ -21,14 +21,14 @@ export default function Dashboard() {
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
           <div className="max-w-2xl">
             <h2 className="text-4xl md:text-6xl font-display font-black text-foreground mb-4 leading-tight">
-              PREDICT THE <br/>
+              ANALISE O <br/>
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-white to-secondary animate-pulse">
-                FUTURE
+                HISTÓRICO
               </span>
             </h2>
             <p className="text-lg text-muted-foreground font-ui max-w-md">
-              Welcome to the advanced lottery analysis system. 
-              AI-driven insights for maximum probability.
+              Análise estatística dos sorteios passados. Nenhuma análise muda a
+              probabilidade de cada combinação — cada sorteio é independente.
             </p>
           </div>
           

@@ -314,7 +314,7 @@ export default function Generator() {
       shark: {
         icon: <Brain className="h-4 w-4 text-primary" />,
         emoji: '',
-        name: 'Predições com IA',
+        name: 'Análise com IA',
         description: 'Motor autônomo: simula milhares de combinações e seleciona as melhores com aprendizado contínuo',
         color: 'text-primary',
       },
@@ -475,7 +475,7 @@ export default function Generator() {
                           <Brain className="h-4 w-4 text-primary" />
                         </div>
                         <div>
-                          <h4 className="font-semibold text-primary">Predições com IA</h4>
+                          <h4 className="font-semibold text-primary">Análise com IA</h4>
                           <p className="text-sm text-muted-foreground mt-1">
                             Motor autônomo: simula milhares de combinações e seleciona as melhores com aprendizado contínuo
                           </p>
@@ -695,7 +695,7 @@ export default function Generator() {
                           <div className="text-sm text-muted-foreground">
                             <div className="flex items-center mb-2">
                               <Brain className="h-4 w-4 mr-2 text-primary" />
-                              <span className="font-medium text-primary">Predições com IA</span>
+                              <span className="font-medium text-primary">Análise com IA</span>
                             </div>
                             <ul className="space-y-1 ml-6">
                               <li>• 🔬 Analisa os 30 últimos sorteios reais da Caixa</li>
@@ -719,9 +719,9 @@ export default function Generator() {
                   data-testid="generate-games-button"
                 >
                   {isGenerating ? (
-                    <><RefreshCw className="h-5 w-5 mr-2 animate-spin" />GERANDO PREDIÇÕES...</>
+                    <><RefreshCw className="h-5 w-5 mr-2 animate-spin" />GERANDO JOGOS...</>
                   ) : (
-                    <><Brain className="h-5 w-5 mr-2" />GERAR PREDIÇÕES COM IA</>
+                    <><Brain className="h-5 w-5 mr-2" />GERAR JOGOS COM IA</>
                   )}
                 </Button>
               </form>

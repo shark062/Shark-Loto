@@ -27,8 +27,8 @@ export default function AIAssistant() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: '👋 Olá! Sou o assistente inteligente da **Shark Loterias**!\n\nPosso te ajudar a:\n\n🎲 Gerar jogos inteligentes\n🔥 Mostrar mapas de calor\n📊 Fazer análises completas\n🔮 Ver predições\n📈 Conferir resultados\n\nComo posso te ajudar hoje?',
-      suggestions: ['Gerar 3 jogos para mega-sena', 'Mostrar mapa de calor', 'Ver predições', 'Analisar quina'],
+      content: '👋 Olá! Sou o assistente inteligente da **Shark Loterias**!\n\nPosso te ajudar a:\n\n🎲 Gerar jogos inteligentes\n🔥 Mostrar mapas de calor\n📊 Fazer análises completas\n🔮 Ver análises\n📈 Conferir resultados\n\nComo posso te ajudar hoje?',
+      suggestions: ['Gerar 3 jogos para mega-sena', 'Mostrar mapa de calor', 'Ver análises', 'Analisar quina'],
       timestamp: new Date()
     }
   ]);

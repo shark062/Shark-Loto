@@ -190,7 +190,7 @@ class SharkGamificationEngine {
 
   onPredictionMade(numbers: number[], lotteryType: string) {
     this.stats.totalPredictions++;
-    this.addExperience(15, 'Predição gerada');
+    this.addExperience(15, 'Análise gerada');
 
     // Missões
     this.updateMissionProgress('daily_predictions', this.getMissionProgress('daily_predictions') + 1);
@@ -468,7 +468,7 @@ class SharkGamificationEngine {
       {
         id: 'daily_predictions',
         title: 'Palpites Diários',
-        description: 'Gere 3 predições hoje',
+        description: 'Gere 3 análises hoje',
         icon: '🔮',
         type: 'daily',
         reward: 30,

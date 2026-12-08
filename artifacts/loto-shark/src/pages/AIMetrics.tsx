@@ -106,6 +106,19 @@ export default function AIMetrics() {
           <p className="text-purple-200 text-sm mb-4">
             Análise de Performance dos Modelos Multi-IA
           </p>
+          {!metaAnalysis && (
+            <div className="mx-auto max-w-2xl mb-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-left">
+              <p className="text-sm text-amber-200 font-medium flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Valores ilustrativos — selecione uma modalidade para métricas reais
+              </p>
+              <p className="text-xs text-amber-200/80 mt-1">
+                Sem dados medidos, esta página mostra números de exemplo. Nenhum
+                número aqui prevê o próximo sorteio: cada combinação tem a mesma
+                probabilidade e cada sorteio é independente.
+              </p>
+            </div>
+          )}
 
           {/* Lottery Selector */}
           <div className="flex justify-center">
@@ -148,7 +161,7 @@ export default function AIMetrics() {
                     {optimalCombination?.primaryModel || "DeepSeek"}
                   </div>
                   <p className="text-purple-200 text-sm mt-2">
-                    {((optimalCombination?.expectedAccuracy || 0.25) * 100).toFixed(1)}% Accuracy Esperada
+                    {((optimalCombination?.expectedAccuracy || 0.25) * 100).toFixed(1)}% acerto em backtest (histórico)
                   </p>
                   <Progress 
                     value={(optimalCombination?.expectedAccuracy || 0.25) * 100} 
@@ -185,7 +198,7 @@ export default function AIMetrics() {
                 <CardHeader>
                   <CardTitle className="text-white flex items-center justify-center gap-2">
                     <Award className="h-5 w-5 text-yellow-400" />
-                    Melhor Accuracy
+                    Melhor acerto em backtest
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col items-center text-center">
@@ -451,7 +464,7 @@ export default function AIMetrics() {
               <CardContent>
                 <div className="p-6 bg-gradient-to-r from-purple-900/50 to-pink-900/50 rounded-lg border border-purple-500/20">
                   <h3 className="text-xl font-bold text-white mb-4">
-                    {metaAnalysis?.optimalStrategy || "Ensemble Weighted - Máxima Precisão"}
+                    {metaAnalysis?.optimalStrategy || "Ensemble Weighted - análise combinada dos modelos"}
                   </h3>
                   <div className="grid grid-cols-1 gap-4">
                     <div>

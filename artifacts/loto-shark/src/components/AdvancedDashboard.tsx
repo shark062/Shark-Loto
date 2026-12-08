@@ -18,7 +18,6 @@ import {
   Brain, 
   Shield, 
   Zap, 
-  Target, 
   BarChart3, 
   AlertTriangle,
   CheckCircle,
@@ -35,7 +34,6 @@ import {
 
 interface QualityMetrics {
   dataConsistency: number;
-  predictionAccuracy: number;
   systemPerformance: number;
   userSatisfaction: number;
 }
@@ -73,7 +71,6 @@ export default function AdvancedDashboard() {
 
   const mockQualityMetrics: QualityMetrics = (qualityMetrics && typeof qualityMetrics === 'object' && 'dataConsistency' in qualityMetrics) ? qualityMetrics as QualityMetrics : {
     dataConsistency: 95,
-    predictionAccuracy: 32,
     systemPerformance: 88,
     userSatisfaction: 91,
   };
@@ -82,7 +79,7 @@ export default function AdvancedDashboard() {
     {
       type: 'success',
       title: 'Padrão Identificado na Mega-Sena',
-      description: 'Análise temporal detectou ciclo favorável para números 15-25',
+      description: 'Análise temporal dos últimos sorteios da Mega-Sena — padrões históricos, sem promessa de resultado',
       confidence: 84,
       action: 'Ver Recomendações'
     },
@@ -129,15 +126,6 @@ export default function AdvancedDashboard() {
             color="emerald"
             trend="up"
             data-testid="metric-consistency"
-          />
-          <MetricCard
-            title="Precisão Preditiva"
-            value={mockQualityMetrics.predictionAccuracy}
-            unit="%"
-            icon={Target}
-            color="blue"
-            trend="up"
-            data-testid="metric-accuracy"
           />
           <MetricCard
             title="Performance do Sistema"
@@ -227,7 +215,7 @@ export default function AdvancedDashboard() {
                   Análises Recentes
                 </CardTitle>
                 <CardDescription className="text-purple-200">
-                  Últimas predições geradas
+                  Últimas análises geradas
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
