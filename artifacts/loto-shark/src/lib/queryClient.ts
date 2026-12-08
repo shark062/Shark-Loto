@@ -10,7 +10,9 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
  *  3. "" — fallback para desenvolvimento local (usa o proxy Vite /api → :8080)
  */
 const HOSTNAME_TO_API: Record<string, string> = {
-  "loto-shark-app.onrender.com": "https://loto-shark-api-zcni.onrender.com",
+  // (5.2) O serviço do render.yaml se chama loto-shark-frontend — o mapa
+  // antigo apontava loto-shark-app.onrender.com, que não existe.
+  "loto-shark-frontend.onrender.com": "https://loto-shark-api-zcni.onrender.com",
 };
 
 function resolveApiBase(): string {
@@ -122,8 +124,10 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
-      retry: false,
+      // (3.2) Antes: staleTime Infinity + retry false — resultados nunca
+      // atualizavam sozinhos e erros de rede não eram retentados.
+      staleTime: 45_000,
+      retry: 1,
     },
     mutations: {
       retry: false,
