@@ -10,7 +10,7 @@
  * logam e devolvem valores padrão — a análise nunca quebra por causa disso.
  */
 import { db, drawHistoryTable, learningEventsTable, learningStateTable, userGamesTable } from "@workspace/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import {
   defaultLearningState,
   expectedHitsForGame,
@@ -169,6 +169,14 @@ export async function scoreEngineGamesAndReweight(
           eq(userGamesTable.lotteryId, lotteryId),
           eq(userGamesTable.status, "pending"),
           eq(userGamesTable.sharkOrigem, "lottery-engine"),
+          // Só o concurso sorteado (ou sem concurso definido, ex.: salvo
+          // à mão). Antes, um jogo gerado para o concurso N+1 era
+          // conferido contra o resultado do concurso N — won/lost falso
+          // e aprendizado re-pesado com acertos do concurso errado.
+          or(
+            isNull(userGamesTable.contestNumber),
+            eq(userGamesTable.contestNumber, contestNumber),
+          ),
         ),
       );
   } catch (err) {

@@ -356,7 +356,7 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       .where(and(eq(userGamesTable.status, 'pending'), eq(userGamesTable.userId, req.user!.id)));
 
     if (pendingGames.length === 0) {
-      res.json({ updatedCount: 0, checked: 0 }); return;
+      res.json({ updatedCount: 0, checked: 0, skipped: 0 }); return;
     }
 
     // 2. Loterias únicas presentes nos jogos pendentes
@@ -396,10 +396,20 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
     };
 
     let updatedCount = 0;
+    let skippedCount = 0;
 
     for (const game of pendingGames) {
       const draw = drawResults[game.lotteryId];
       if (!draw) continue; // Sem resultado disponível — mantém pending
+
+      // (correção) Jogo de outro concurso (ex.: gerado para o próximo
+      // concurso) NÃO é conferido contra este resultado — fica pending.
+      // Antes, um jogo do concurso 3849 era marcado won/lost com os
+      // acertos do concurso 3848, um resultado falso no histórico.
+      if (game.contestNumber != null && game.contestNumber !== draw.contestNumber) {
+        skippedCount++;
+        continue;
+      }
 
       const gameNumbers  = game.selectedNumbers as number[];
       const matchedNums  = gameNumbers.filter(n => draw.numbers.includes(n));
@@ -420,7 +430,7 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       updatedCount++;
     }
 
-    res.json({ updatedCount, checked: pendingGames.length });
+    res.json({ updatedCount, checked: pendingGames.length, skipped: skippedCount });
   } catch (err) {
     logger.error({ err }, "user/games/check: falha ao conferir jogos");
     res.status(500).json({ message: 'Erro ao conferir jogos' });
