@@ -1,8 +1,18 @@
 import { apiFetch } from "@/lib/queryClient";
 import { useState, useEffect } from "react";
-import { Brain, CheckCircle, XCircle, TrendingUp, Zap, Shield, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
+import { Brain, CheckCircle, XCircle, TrendingUp, Zap, Shield, RefreshCw, ChevronDown, ChevronUp, Cpu, Download } from "lucide-react";
 import { NeonCard } from "@/components/NeonCard";
 import Navigation from "@/components/Navigation";
+import {
+  LOCAL_MODEL_ID,
+  explainWithLocalAI,
+  isWebGPUSupported,
+  isWebLLMEnabled,
+  loadLocalEngine,
+  setWebLLMEnabled,
+  unloadLocalEngine,
+  type WebLLMProgress,
+} from "@/lib/webllm";
 
 type AIProviderType =
   | "openai" | "anthropic" | "gemini" | "deepseek"
@@ -54,6 +64,45 @@ export default function AIProviders() {
   const [stats, setStats]               = useState<any>(null);
   const [showLog, setShowLog]           = useState(false);
   const [loading, setLoading]           = useState(false);
+
+  // ── IA local on-device (WebLLM + Qwen — Fase 4) ──────────────────────────
+  // Carregamento preguiçoso: o modelo só baixa quando o usuário ativa aqui.
+  const [webllmEnabled, setWebllmEnabledState] = useState(isWebLLMEnabled());
+  const [webllmStatus, setWebllmStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [webllmProgress, setWebllmProgress] = useState<WebLLMProgress | null>(null);
+  const [webllmError, setWebllmError] = useState<string | null>(null);
+  const [webllmTest, setWebllmTest] = useState<string | null>(null);
+  const webgpuSupported = isWebGPUSupported();
+
+  const toggleWebLLM = (enabled: boolean) => {
+    setWebLLMEnabled(enabled);
+    setWebllmEnabledState(enabled);
+    if (!enabled) {
+      void unloadLocalEngine();
+      setWebllmStatus("idle");
+      setWebllmTest(null);
+      setWebllmError(null);
+    }
+  };
+
+  const testWebLLM = async () => {
+    setWebllmStatus("loading");
+    setWebllmError(null);
+    setWebllmTest(null);
+    try {
+      await loadLocalEngine((p) => setWebllmProgress(p));
+      const text = await explainWithLocalAI(
+        "Modalidade: Lotofácil. Sorteios analisados: 30. Dezenas mais frequentes: 15 (23x), 13 (22x), 23 (21x). " +
+          "Dezena há mais tempo sem sair: 19 (7 concursos). Soma média: 198,2. Paridade média: 7,1 pares por concurso. " +
+          "Explique esses padrões em linguagem simples.",
+      );
+      setWebllmTest(text);
+      setWebllmStatus("ready");
+    } catch (err) {
+      setWebllmStatus("error");
+      setWebllmError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -220,6 +269,67 @@ export default function AIProviders() {
             })}
           </div>
         )}
+
+        {/* IA local on-device (WebLLM + Qwen — Fase 4) */}
+        <NeonCard className="mb-5 border border-violet-500/20 bg-violet-500/5">
+          <div className="flex items-start gap-3">
+            <Cpu className="text-violet-400 w-5 h-5 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <p className="text-violet-300 text-sm font-medium">IA local no aparelho (Qwen via WebLLM)</p>
+                <button
+                  onClick={() => toggleWebLLM(!webllmEnabled)}
+                  disabled={!webgpuSupported}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all disabled:opacity-50 ${
+                    webllmEnabled ? "bg-violet-500/30 text-violet-200" : "bg-white/10 text-gray-300"
+                  }`}
+                >
+                  {webllmEnabled ? "Ativada" : "Desativada"}
+                </button>
+              </div>
+              <p className="text-gray-400 text-xs leading-relaxed mt-1">
+                Modelo pequeno ({LOCAL_MODEL_ID}) rodando no seu aparelho com WebGPU — sem enviar
+                dados para nenhum servidor. Serve só para explicar padrões históricos em linguagem
+                natural; nunca prevê sorteios. Os pesos (~1 GB) baixam na primeira ativação e ficam
+                no cache do navegador — nada vai para o repositório.
+              </p>
+              {!webgpuSupported && (
+                <p className="text-amber-400 text-xs mt-2">
+                  Este aparelho/navegador não suporta WebGPU — a IA local não pode rodar aqui.
+                  A explicação do motor estatístico continua disponível.
+                </p>
+              )}
+              {webllmEnabled && webgpuSupported && (
+                <div className="mt-3">
+                  <button
+                    onClick={testWebLLM}
+                    disabled={webllmStatus === "loading"}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {webllmStatus === "loading"
+                      ? `Carregando modelo… ${webllmProgress ? Math.round(webllmProgress.progress * 100) : 0}%`
+                      : webllmStatus === "ready"
+                        ? "Testar novamente"
+                        : "Carregar modelo e testar"}
+                  </button>
+                  {webllmProgress && webllmStatus === "loading" && (
+                    <p className="text-[11px] text-gray-500 mt-1">{webllmProgress.text}</p>
+                  )}
+                  {webllmError && (
+                    <p className="text-xs text-red-400 mt-2">{webllmError}</p>
+                  )}
+                  {webllmTest && (
+                    <div className="mt-2 rounded-lg bg-black/40 p-3 text-xs text-gray-300 leading-relaxed">
+                      <span className="text-violet-300 font-semibold">Qwen local: </span>
+                      {webllmTest}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </NeonCard>
 
         {/* Log Evolutivo */}
         {evolutionLog.length > 0 && (

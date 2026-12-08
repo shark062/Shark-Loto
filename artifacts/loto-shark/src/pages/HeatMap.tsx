@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import Navigation from "@/components/Navigation";
 import HeatMapGrid from "@/components/HeatMapGrid";
@@ -7,51 +6,84 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { useLotteryTypes, useNumberFrequencies } from "@/hooks/useLotteryData";
-import { apiRequest } from "@/lib/queryClient";
+import { useLotteryTypes, useHeatmap } from "@/hooks/useLotteryData";
 import { useToast } from "@/hooks/use-toast";
-import { 
-  Flame, 
-  Snowflake, 
-  Sun, 
-  RefreshCw, 
+import {
+  Flame,
+  Snowflake,
+  Sun,
+  RefreshCw,
   BarChart3,
   TrendingUp,
   TrendingDown,
   Calendar,
   Target,
-  Zap
+  Zap,
+  AlertTriangle,
+  WifiOff,
 } from "lucide-react";
-import type { NumberFrequency } from "@/types/lottery";
+import type { HeatmapCell } from "@/types/lottery";
+import { analyzeOffline, saveCachedDraws } from "@/lib/offlineEngine";
 
+/**
+ * Mapa de calor — refatorado (Fase 4).
+ * Dados do motor estatístico (GET /api/analysis/:type/heatmap): frequência
+ * com escala normalizada (desvio vs esperado), janela recente ponderada e
+ * atraso. Nunca usa os fallbacks desatualizados de junho/2026 como se
+ * fossem atuais — quando só há fallback, o aviso de desatualizado aparece.
+ * Sem API, usa os sorteios em cache e roda o motor no navegador (offline).
+ */
 export default function HeatMap() {
   const [, setLocation] = useLocation();
-  const [selectedLottery, setSelectedLottery] = useState<string>('');
+  const [selectedLottery, setSelectedLottery] = useState<string>("");
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const { toast } = useToast();
 
-  // Data queries
   const { data: lotteryTypes, isLoading: lotteriesLoading } = useLotteryTypes();
-  const { data: frequencies, isLoading: frequenciesLoading, refetch } = useNumberFrequencies(selectedLottery);
+  const {
+    data: heatmap,
+    isLoading: heatmapLoading,
+    isError: heatmapError,
+    refetch,
+  } = useHeatmap(selectedLottery);
 
-  const selectedLotteryData = lotteryTypes?.find(l => l.id === selectedLottery);
+  const selectedLotteryData = lotteryTypes?.find((l) => l.id === selectedLottery);
 
-  const handleUpdateFrequencies = async () => {
+  // Guarda os sorteios em cache para análise offline.
+  useEffect(() => {
+    if (heatmap?.draws?.length) {
+      saveCachedDraws(selectedLottery, heatmap.draws, heatmap.latestContest);
+    }
+  }, [heatmap, selectedLottery]);
+
+  // Fallback offline: motor local sobre os sorteios em cache.
+  const offline = useMemo(() => {
+    if (!selectedLottery || !heatmapError) return null;
+    const result = analyzeOffline(selectedLottery);
+    if (!result || result.analysis.drawsAnalyzed < 2) return null;
+    return result;
+  }, [selectedLottery, heatmapError]);
+
+  const cells: HeatmapCell[] = heatmap?.cells ?? offline?.analysis.heatmap ?? [];
+  const isOfflineMode = !heatmap && !!offline;
+  const stale = heatmap?.stale ?? false;
+  const warning = heatmap?.warning ?? null;
+  const drawsAnalyzed = heatmap?.drawsAnalyzed ?? offline?.analysis.drawsAnalyzed ?? 0;
+
+  const handleUpdate = async () => {
     if (!selectedLottery) return;
-
     setIsUpdating(true);
     try {
-      await apiRequest('POST', `/api/lotteries/${selectedLottery}/update-frequency`);
       await refetch();
       toast({
-        title: "Frequências Atualizadas",
-        description: "Os dados do mapa de calor foram atualizados com sucesso.",
+        title: "Mapa atualizado",
+        description: "Os dados do mapa de calor foram atualizados.",
       });
-    } catch (error) {
+    } catch {
       toast({
-        title: "Erro ao Atualizar",
-        description: "Não foi possível atualizar as frequências. Tente novamente.",
+        title: "Erro ao atualizar",
+        description: "Não foi possível atualizar o mapa. Tente novamente.",
         variant: "destructive",
       });
     } finally {
@@ -59,37 +91,19 @@ export default function HeatMap() {
     }
   };
 
-  const getNumberDetails = (number: number): NumberFrequency | undefined => {
-    return frequencies?.find(f => f.number === number);
+  const getCell = (number: number): HeatmapCell | undefined =>
+    cells.find((c) => c.number === number);
+
+  const stats = {
+    hot: cells.filter((c) => c.temperature === "hot").length,
+    warm: cells.filter((c) => c.temperature === "warm").length,
+    cold: cells.filter((c) => c.temperature === "cold").length,
+    overdue: cells.filter((c) => c.overdue).length,
   };
 
-  const getTemperatureStats = () => {
-    if (!frequencies) return { hot: 0, warm: 0, cold: 0 };
-
-    return {
-      hot: frequencies.filter(f => f.temperature === 'hot').length,
-      warm: frequencies.filter(f => f.temperature === 'warm').length,
-      cold: frequencies.filter(f => f.temperature === 'cold').length,
-    };
-  };
-
-  const getMostFrequent = () => {
-    if (!frequencies) return [];
-    return frequencies
-      .sort((a, b) => b.frequency - a.frequency)
-      .slice(0, 5);
-  };
-
-  const getLeastFrequent = () => {
-    if (!frequencies) return [];
-    return frequencies
-      .sort((a, b) => a.frequency - b.frequency)
-      .slice(0, 5);
-  };
-
-  const stats = getTemperatureStats();
-  const mostFrequent = getMostFrequent();
-  const leastFrequent = getLeastFrequent();
+  const mostFrequent = [...cells].sort((a, b) => b.frequency - a.frequency).slice(0, 5);
+  const leastFrequent = [...cells].sort((a, b) => a.frequency - b.frequency).slice(0, 5);
+  const selected = selectedNumber !== null ? getCell(selectedNumber) : undefined;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -102,9 +116,43 @@ export default function HeatMap() {
             Mapa de Calor 🔥❄️♨️
           </h2>
           <p className="text-sm text-muted-foreground">
-            Análise de frequência dos números sorteados
+            Frequência das dezenas em relação ao esperado — padrões históricos, não previsão
           </p>
         </div>
+
+        {/* Aviso de dado desatualizado (nunca apresentar fallback como atual) */}
+        {selectedLottery && stale && warning && (
+          <div
+            className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+            data-testid="stale-warning"
+          >
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-400" />
+            <div>
+              <div className="font-semibold text-amber-300">Dados desatualizados</div>
+              <div className="text-muted-foreground">{warning}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Modo offline (cache local + motor no navegador) */}
+        {selectedLottery && isOfflineMode && (
+          <div
+            className="mb-6 flex items-start gap-3 rounded-xl border border-sky-500/40 bg-sky-500/10 p-4 text-sm"
+            data-testid="offline-notice"
+          >
+            <WifiOff className="h-5 w-5 shrink-0 text-sky-400" />
+            <div>
+              <div className="font-semibold text-sky-300">Modo offline — dados em cache</div>
+              <div className="text-muted-foreground">
+                A API não respondeu. Mapa calculado no aparelho com os sorteios guardados em{" "}
+                {offline?.cached.fetchedAt
+                  ? new Date(offline.cached.fetchedAt).toLocaleDateString("pt-BR")
+                  : "cache"}
+                . Os números podem estar desatualizados.
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Controls */}
         <div className="flex flex-col sm:flex-row gap-4 items-center justify-between mb-8">
@@ -123,20 +171,25 @@ export default function HeatMap() {
             </Select>
 
             <Button
-              onClick={handleUpdateFrequencies}
+              onClick={handleUpdate}
               disabled={isUpdating || !selectedLottery}
               variant="outline"
               size="sm"
               data-testid="update-frequencies-button"
             >
-              <RefreshCw className={`h-4 w-4 mr-2 ${isUpdating ? 'animate-spin' : ''}`} />
-              {isUpdating ? 'Atualizando...' : 'Atualizar'}
+              <RefreshCw className={`h-4 w-4 mr-2 ${isUpdating ? "animate-spin" : ""}`} />
+              {isUpdating ? "Atualizando..." : "Atualizar"}
             </Button>
           </div>
 
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Calendar className="h-4 w-4" />
-            <span>Baseado nos últimos 20 concursos</span>
+            <span>
+              {drawsAnalyzed > 0
+                ? `Baseado nos últimos ${drawsAnalyzed} concursos`
+                : "Selecione uma modalidade"}
+              {heatmap?.latestDrawDate ? ` • último sorteio ${heatmap.latestDrawDate}` : ""}
+            </span>
           </div>
         </div>
 
@@ -186,10 +239,10 @@ export default function HeatMap() {
         {selectedLotteryData && (
           <div className="mb-8">
             <HeatMapGrid
-              frequencies={frequencies || []}
+              cells={cells}
               maxNumbers={selectedLotteryData.totalNumbers}
               lotteryId={selectedLottery}
-              isLoading={frequenciesLoading}
+              isLoading={heatmapLoading}
               onNumberClick={setSelectedNumber}
             />
           </div>
@@ -206,18 +259,19 @@ export default function HeatMap() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {mostFrequent.map((freq, index) => (
-                <div key={freq.number} className="flex items-center justify-between p-2 bg-black/30 rounded">
+              {mostFrequent.map((cell, index) => (
+                <div key={cell.number} className="flex items-center justify-between p-2 bg-black/30 rounded">
                   <div className="flex items-center space-x-3">
                     <Badge variant="destructive" className="w-8 h-8 rounded-full flex items-center justify-center p-0">
-                      {freq.number}
+                      {cell.number}
                     </Badge>
                     <span className="font-mono">#{index + 1}</span>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-destructive">{freq.frequency}x</div>
+                    <div className="font-bold text-destructive">{cell.frequency}x</div>
                     <div className="text-xs text-muted-foreground">
-                      {freq.lastDrawn ? new Date(freq.lastDrawn).toLocaleDateString('pt-BR') : 'N/A'}
+                      esperado {cell.expected.toFixed(1)} • z {cell.z >= 0 ? "+" : ""}
+                      {cell.z.toFixed(1)}
                     </div>
                   </div>
                 </div>
@@ -234,18 +288,22 @@ export default function HeatMap() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {leastFrequent.map((freq, index) => (
-                <div key={freq.number} className="flex items-center justify-between p-2 bg-black/30 rounded">
+              {leastFrequent.map((cell, index) => (
+                <div key={cell.number} className="flex items-center justify-between p-2 bg-black/30 rounded">
                   <div className="flex items-center space-x-3">
-                    <Badge variant="secondary" className="w-8 h-8 rounded-full flex items-center justify-center p-0 bg-black/30 text-primary-foreground">
-                      {freq.number}
+                    <Badge
+                      variant="secondary"
+                      className="w-8 h-8 rounded-full flex items-center justify-center p-0 bg-black/30 text-primary-foreground"
+                    >
+                      {cell.number}
                     </Badge>
                     <span className="font-mono">#{index + 1}</span>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-primary">{freq.frequency}x</div>
+                    <div className="font-bold text-primary">{cell.frequency}x</div>
                     <div className="text-xs text-muted-foreground">
-                      {freq.lastDrawn ? new Date(freq.lastDrawn).toLocaleDateString('pt-BR') : 'N/A'}
+                      atraso {cell.delay} concurso(s)
+                      {cell.overdue ? " • atrasada" : ""}
                     </div>
                   </div>
                 </div>
@@ -262,28 +320,33 @@ export default function HeatMap() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {selectedNumber ? (
+              {selectedNumber !== null && selected ? (
                 <div className="space-y-4">
                   <div className="text-center">
                     <div className="flex justify-center mb-2" data-testid="selected-number">
                       <img
-                        src={`/dezenas/dezena_${selectedNumber.toString().padStart(2, '0')}.svg`}
-                        alt={selectedNumber.toString().padStart(2, '0')}
+                        src={`/dezenas/dezena_${selectedNumber.toString().padStart(2, "0")}.svg`}
+                        alt={selectedNumber.toString().padStart(2, "0")}
                         draggable={false}
                         className="w-16 h-16 [filter:drop-shadow(0_0_4px_rgba(0,220,255,0.35))]"
                       />
                     </div>
-                    <Badge 
-                      variant="secondary" 
+                    <Badge
+                      variant="secondary"
                       className={`${
-                        getNumberDetails(selectedNumber)?.temperature === 'hot' ? 'bg-destructive' :
-                        getNumberDetails(selectedNumber)?.temperature === 'warm' ? 'bg-black/30' :
-                        'bg-primary'
+                        selected.temperature === "hot"
+                          ? "bg-destructive"
+                          : selected.temperature === "warm"
+                            ? "bg-black/30"
+                            : "bg-primary"
                       } text-white`}
                     >
-                      {getNumberDetails(selectedNumber)?.temperature === 'hot' ? '🔥 Quente' :
-                       getNumberDetails(selectedNumber)?.temperature === 'warm' ? '♨️ Morno' :
-                       '❄️ Frio'}
+                      {selected.temperature === "hot"
+                        ? "🔥 Quente"
+                        : selected.temperature === "warm"
+                          ? "♨️ Morno"
+                          : "❄️ Frio"}
+                      {selected.overdue ? " • Atrasada" : ""}
                     </Badge>
                   </div>
 
@@ -291,21 +354,31 @@ export default function HeatMap() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Frequência:</span>
                       <span className="font-mono font-bold" data-testid="selected-frequency">
-                        {getNumberDetails(selectedNumber)?.frequency || 0}x
+                        {selected.frequency}x (esperado {selected.expected.toFixed(1)})
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Último sorteio:</span>
-                      <span className="font-mono" data-testid="selected-last-drawn">
-                        {getNumberDetails(selectedNumber)?.lastDrawn 
-                          ? new Date(getNumberDetails(selectedNumber)!.lastDrawn!).toLocaleDateString('pt-BR')
-                          : 'Nunca'
-                        }
+                      <span className="text-muted-foreground">Desvio normalizado:</span>
+                      <span className="font-mono font-bold">
+                        z {selected.z >= 0 ? "+" : ""}
+                        {selected.z.toFixed(2)} ({selected.deviation >= 0 ? "+" : ""}
+                        {(selected.deviation * 100).toFixed(0)}%)
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Frequência recente (ponderada):</span>
+                      <span className="font-mono font-bold">{selected.recentWeighted}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Atraso:</span>
+                      <span className="font-mono font-bold">
+                        {selected.delay} concurso(s)
+                        {selected.delay === 0 ? " (saiu no último)" : ""}
                       </span>
                     </div>
                   </div>
 
-                  <Button 
+                  <Button
                     onClick={() => setLocation(`/generator?lottery=${selectedLottery}&number=${selectedNumber}`)}
                     className="w-full bg-black/30"
                     data-testid="use-in-generator-button"
@@ -324,19 +397,22 @@ export default function HeatMap() {
           </Card>
         </div>
 
+        {/* Honestidade */}
+        <p className="text-center text-xs text-muted-foreground mb-8">
+          O mapa mostra padrões dos últimos concursos. Frequência alta no passado não aumenta a
+          probabilidade no próximo sorteio — cada sorteio é independente.
+        </p>
+
         {/* Quick Actions */}
         <div className="text-center">
           <div className="inline-flex gap-4">
-            <Button 
-              onClick={() => setLocation('/generator')}
-              data-testid="go-to-generator-button"
-            >
+            <Button onClick={() => setLocation("/generator")} data-testid="go-to-generator-button">
               <Zap className="h-4 w-4 mr-2" />
               Ir para Gerador
             </Button>
 
-            <Button 
-              onClick={() => setLocation('/ai-analysis')}
+            <Button
+              onClick={() => setLocation("/ai-analysis")}
               variant="outline"
               data-testid="ai-analysis-button"
             >

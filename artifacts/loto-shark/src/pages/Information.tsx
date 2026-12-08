@@ -184,7 +184,7 @@ const getTipsForLottery = (id: string) => {
       'Distribua os números pelas dezenas (1-10, 11-20, etc.)',
       'Misture números pares e ímpares',
       'Observe os números mais sorteados recentemente',
-      'Use fechamentos para aumentar as chances'
+      'Use fechamentos para cobrir mais combinações (o custo sobe junto)'
     ],
     'lotomania': [
       'Distribua os números por toda a cartela (1 a 100)',
@@ -762,8 +762,7 @@ export default function Information() {
                     A IA realmente aumenta as chances de ganhar?
                   </AccordionTrigger>
                   <AccordionContent className="text-sm text-muted-foreground">
-                    Nossa IA otimiza estratégias baseadas em análise estatística de dados históricos,
-                    mas não pode garantir prêmios. O objetivo é maximizar suas chances dentro das probabilidades matemáticas.
+                    Não. Nenhuma análise muda a probabilidade de uma combinação ser sorteada — cada jogo tem a mesma chance, e cada sorteio é independente. O que a análise faz é organizar os jogos a partir de padrões históricos (frequência, atraso, soma, paridade), sem prometer prêmios.
                   </AccordionContent>
                 </AccordionItem>
 

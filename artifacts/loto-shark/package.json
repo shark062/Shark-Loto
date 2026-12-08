@@ -79,6 +79,8 @@
     "qrcode": "^1.5.4",
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "@workspace/lottery-engine": "workspace:*",
+    "@mlc-ai/web-llm": "^0.2.89"
   }
 }

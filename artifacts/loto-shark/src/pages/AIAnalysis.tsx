@@ -1,11 +1,22 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import Navigation from "@/components/Navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useLotteryTypes, useUserStats } from "@/hooks/useLotteryData";
-import { Brain, Target, BarChart3, Zap, Activity } from "lucide-react";
+import { apiFetch } from "@/lib/queryClient";
+import { Brain, Target, BarChart3, Zap, Activity, Scale } from "lucide-react";
+
+interface LearningStateView {
+  lotteryId: string;
+  mix: { balanced: number; hot: number; cold: number };
+  gamesScored: number;
+  totalHits: number;
+  expectedHits: number;
+  hitRateRatio: number;
+  updatedAt: string;
+}
 
 const CARD_STYLE: React.CSSProperties = {};
 
@@ -13,6 +24,25 @@ export default function AIAnalysis() {
   const [, setLocation] = useLocation();
 
   const { data: userStats } = useUserStats();
+  const [learning, setLearning] = useState<LearningStateView[]>([]);
+  const [learningError, setLearningError] = useState(false);
+
+  // Aprendizado contínuo real (Fase 4): mistura das lógicas + acertos vs
+  // esperados, por modalidade. Não é "nível de IA" inventado.
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch("/api/analysis/learning")
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data) => {
+        if (!cancelled) setLearning(data.states ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setLearningError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const aiLearningProgress = userStats
     ? Math.min(100, Math.floor((userStats.totalGames / 100) * 100))
@@ -32,8 +62,8 @@ export default function AIAnalysis() {
             Análises Inteligentes 🤖
           </h2>
           <p className="text-muted-foreground">
-            Análise avançada com inteligência artificial para otimizar suas
-            estratégias
+            Análise dos padrões históricos das modalidades, com aprendizado
+            contínuo sobre os jogos gerados — sem prometer acertos
           </p>
         </div>
 
@@ -85,6 +115,55 @@ export default function AIAnalysis() {
                 <div className="text-xs text-muted-foreground">Taxa de Acerto</div>
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Aprendizado contínuo (Fase 4) — estado real do servidor */}
+        <Card className="sk-card analysis-card mb-6">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2 mb-1">
+              <Scale className="h-5 w-5 text-secondary" />
+              <h3 className="text-lg font-bold">Aprendizado contínuo</h3>
+            </div>
+            <p className="text-xs text-muted-foreground mb-4">
+              A cada sorteio novo, os jogos do motor são conferidos e a mistura
+              das lógicas (equilibrado / quentes / frias) é re-pesada pelos
+              acertos observados. Isso ajusta os pesos dos padrões históricos —
+              não aumenta a probabilidade de acerto futuro.
+            </p>
+            {learningError ? (
+              <p className="text-sm text-muted-foreground">
+                Aprendizado indisponível no momento.
+              </p>
+            ) : learning.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Carregando aprendizado...</p>
+            ) : (
+              <div className="space-y-3">
+                {learning
+                  .filter((s) => s.gamesScored > 0)
+                  .map((s) => (
+                    <div key={s.lotteryId} className="rounded-lg bg-black/30 p-3 text-sm">
+                      <div className="flex justify-between font-semibold">
+                        <span className="capitalize">{s.lotteryId}</span>
+                        <span>
+                          {s.gamesScored} jogo(s) conferido(s) • {s.totalHits} acertos vs{" "}
+                          {s.expectedHits} esperados (razão {s.hitRateRatio.toFixed(2)})
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        Mistura atual — equilibrado {(s.mix.balanced * 100).toFixed(0)}% • quentes{" "}
+                        {(s.mix.hot * 100).toFixed(0)}% • frias {(s.mix.cold * 100).toFixed(0)}%
+                      </div>
+                    </div>
+                  ))}
+                {learning.every((s) => s.gamesScored === 0) && (
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum jogo do motor conferido ainda — gere jogos na aba
+                    Gerador e o aprendizado aparece aqui após o próximo sorteio.
+                  </p>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 

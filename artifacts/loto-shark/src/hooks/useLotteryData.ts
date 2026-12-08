@@ -60,6 +60,29 @@ export function useFrequencyAnalysis(lotteryId?: string) {
   });
 }
 
+/**
+ * Mapa de calor novo (Fase 4): GET /api/analysis/:type/heatmap.
+ * Devolve células com desvio normalizado (z), janela recente ponderada e
+ * atraso — mais stale/source/fallbackDate para avisar quando o dado é
+ * fallback desatualizado. O array `draws` vem junto para o cache offline.
+ */
+export function useHeatmap(lotteryId?: string) {
+  return useQuery<import("@/types/lottery").HeatmapData>({
+    queryKey: ["analysis/heatmap", lotteryId],
+    queryFn: async () => {
+      const res = await apiFetch(`/api/analysis/${lotteryId}/heatmap`);
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || `Mapa de calor indisponível (${res.status})`);
+      }
+      return res.json();
+    },
+    enabled: !!lotteryId,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useUserStats() {
   return useQuery<UserStats>({
     queryKey: ["/api/users/stats"],

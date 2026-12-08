@@ -49,6 +49,42 @@ export interface NumberFrequency {
   lastDrawn?: string;
   isHot?: boolean;
   isCold?: boolean;
+  /** Campos do motor (Fase 4) — presentes no mapa de calor novo. */
+  expected?: number;
+  deviation?: number;
+  z?: number;
+  recentWeighted?: number;
+  delay?: number;
+}
+
+/** Célula do mapa de calor (Fase 4): desvio normalizado + atraso. */
+export interface HeatmapCell {
+  number: number;
+  frequency: number;
+  expected: number;
+  deviation: number;
+  z: number;
+  recentWeighted: number;
+  delay: number;
+  temperature: 'hot' | 'warm' | 'cold';
+  overdue: boolean;
+  heat: number;
+}
+
+export interface HeatmapData {
+  lotteryId: string;
+  lotteryName: string;
+  cells: HeatmapCell[];
+  drawsAnalyzed: number;
+  latestContest: number | null;
+  latestDrawDate: string | null;
+  stale: boolean;
+  source: string;
+  fallbackDate?: string;
+  insufficient: boolean;
+  warning: string | null;
+  draws: number[][];
+  note: string;
 }
 
 export interface UserStats {
