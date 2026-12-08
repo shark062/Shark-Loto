@@ -189,8 +189,10 @@ function validarJogo(jogo: number[], totalNumbers: number, minNumbers: number): 
     else seq = 1;
   }
 
-  // Para loterias muito densas, sequências longas são naturais e não devem ser penalizadas
-  const seqFactor = density > 0.70 ? 0.90 : density > 0.50 ? 0.75 : density > 0.30 ? 0.50 : 0.38;
+  // Para loterias muito densas, sequências longas são naturais e não devem ser penalizadas.
+  // Quando o jogo usa TODAS as dezenas (densidade 1, ex.: Lotofácil com 25),
+  // a sequência é o próprio universo — não há o que validar aqui.
+  const seqFactor = density >= 1 ? 1 : density > 0.70 ? 0.90 : density > 0.50 ? 0.75 : density > 0.30 ? 0.50 : 0.38;
   if (maxSeq > Math.ceil(minNumbers * seqFactor)) return false;
 
   return true;

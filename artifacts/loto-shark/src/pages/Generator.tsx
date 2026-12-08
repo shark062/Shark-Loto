@@ -49,15 +49,36 @@ import {
 import { gerarRelatorio, getEmojiEstrategia, type Relatorio } from "@/core/sharkAnalytics";
 import { salvarJogosGerados, toSavedGame } from "@/core/sharkSavedGames";
 import BettingPlatformIntegration from "@/components/BettingPlatformIntegration";
+import { LOTTERIES as LOTTERY_RULES } from "@/lib/caixaApi";
+
+// Campo numérico vazio vira NaN com valueAsNumber — trata como "não preenchido"
+// para a mensagem de erro ser a nossa ("Informe a quantidade..."), não a do zod.
+const optionalCount = (min: number, max: number) =>
+  z.preprocess(
+    (v) => (typeof v === "number" && Number.isNaN(v) ? undefined : v),
+    z.number().int().min(min).max(max).optional(),
+  );
 
 const generateGameSchema = z.object({
   lotteryId: z.string().min(1, "Selecione uma modalidade"),
-  numbersCount: z.number().min(1).optional(),
-  gamesCount: z.number().min(1).max(20).optional(),
+  numbersCount: optionalCount(1, 100),
+  gamesCount: optionalCount(1, 20),
   strategy: z.enum(['hot', 'cold', 'mixed', 'ai', 'shark', 'manual']),
 }).superRefine((data, ctx) => {
   if (data.strategy !== 'manual') {
-    if (!data.numbersCount || data.numbersCount < 1) ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de dezenas', path: ['numbersCount'] });
+    if (!data.numbersCount || data.numbersCount < 1) {
+      ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de dezenas', path: ['numbersCount'] });
+    } else if (data.lotteryId) {
+      // Qualquer quantidade acima do padrão, até o total da modalidade
+      // (ex.: Lotofácil de 15 a 25 dezenas).
+      const rule = LOTTERY_RULES.find((l) => l.id === data.lotteryId);
+      if (rule && data.numbersCount < rule.minNumbers) {
+        ctx.addIssue({ code: 'custom', message: `Mínimo de ${rule.minNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
+      }
+      if (rule && data.numbersCount > rule.totalNumbers) {
+        ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.totalNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
+      }
+    }
     if (!data.gamesCount  || data.gamesCount  < 1) ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de jogos',   path: ['gamesCount']  });
   }
 });
@@ -155,10 +176,12 @@ export default function Generator() {
 
   const selectedLottery = lotteryTypes?.find(l => l.id === selectedLotteryId);
 
-  // Preenche automaticamente dezenas com o mínimo da modalidade ao trocar
+  // Os campos de dezenas e jogos começam sempre em branco e continuam em
+  // branco ao trocar de modalidade — nada é preenchido sozinho. Quem digita
+  // a quantidade é o usuário; o placeholder mostra o mínimo da modalidade.
   useEffect(() => {
     if (selectedLottery) {
-      form.setValue('numbersCount', selectedLottery.minNumbers);
+      form.setValue('numbersCount', undefined);
     }
   }, [selectedLottery?.id]);
 
@@ -363,7 +386,7 @@ export default function Generator() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4">
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
                 {/* Lottery Selection */}
                 <div>
                   <Label className="flex items-center text-sm font-medium text-foreground mb-2">

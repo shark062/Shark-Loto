@@ -586,6 +586,12 @@ export function evolvePopulation(
   momentumScores?: Record<number, number>,
 ): EvolvedCandidate[] {
   const { totalNumbers, minNumbers } = config;
+
+  // Sem candidatos não há população para evoluir (ex.: só existe um jogo
+  // possível, como Lotofácil com 25 dezenas, e ele foi filtrado antes).
+  // Retornar vazio em vez de quebrar no acesso a elites[0].
+  if (initialCandidates.length === 0) return [];
+
   const allNums = Array.from({ length: totalNumbers }, (_, i) => i + 1);
 
   const score = (jogo: number[]) =>

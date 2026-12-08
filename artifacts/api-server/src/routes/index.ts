@@ -533,8 +533,9 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed' } = body;
 
   const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
-  // Limita dezenas: mínimo da modalidade até totalNumbers-1 (totalNumbers não faz sentido como jogo)
-  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers - 1);
+  // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
+  // qualquer quantidade acima do padrão, inclusive todas as dezenas).
+  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
   // (2.6) teto de jogos por requisição: 20 (antes 100).
   const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
 
