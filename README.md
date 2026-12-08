@@ -75,7 +75,6 @@ PORT=8081 pnpm --filter @workspace/api-server run dev
 pnpm run typecheck                        # Verificação de tipos em todos os pacotes
 pnpm run build                            # Build completo
 pnpm --filter @workspace/db run push      # Aplicar schema do banco (dev)
-pnpm --filter @workspace/api-spec run codegen  # Regenerar hooks da API
 ```
 
 ## Segurança
