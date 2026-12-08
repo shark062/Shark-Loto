@@ -47,3 +47,8 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Variáveis de ambiente (2.4) — nunca commitar segredos ou chaves reais
+.env
+.env.*
+!.env.example
