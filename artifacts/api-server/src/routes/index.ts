@@ -7,6 +7,11 @@ import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, t
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
 import { gerarJogosAvancado } from "../core/advancedEngine";
+import {
+  overlapCap,
+  selectDiversified,
+  type GameObjective,
+} from "@workspace/lottery-engine";
 import { db, userGamesTable, usersTable } from "@workspace/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import {
@@ -190,13 +195,72 @@ router.get("/lottery/analyze/:type", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Ajuste de pesos do motor master pelo objetivo (strategy.ts).
+ * Escolha de CONSTRUÇÃO — não muda a probabilidade de nenhum jogo:
+ * - faixas: equilibra frequencia/atraso/repeticao (mistura 50% rumo a
+ *   terços iguais), sem um sinal dominar a montagem.
+ * - cravar: reduz repeticao pela metade (menos âncora no último sorteio)
+ *   e achata frequencia × atraso um rumo ao outro (menos cluster nas
+ *   dezenas "da moda", mais cobertura do universo).
+ * Significado dos pesos (core/sharkEngine.ts): frequencia = frequência
+ * recente; atraso = concursos sem sair; repeticao = alvo de dezenas
+ * repetidas do último sorteio (repIdeal = tamanho × repeticao × 2).
+ */
+function ajustarPesosPorObjetivo(
+  pesos: { frequencia: number; atraso: number; repeticao: number },
+  objective?: GameObjective,
+): { frequencia: number; atraso: number; repeticao: number } {
+  if (!objective) return pesos;
+  const round = (x: number) => Math.round(x * 10000) / 10000;
+  if (objective === "faixas") {
+    const third = 1 / 3;
+    return {
+      frequencia: round(pesos.frequencia * 0.5 + third * 0.5),
+      atraso: round(pesos.atraso * 0.5 + third * 0.5),
+      repeticao: round(pesos.repeticao * 0.5 + third * 0.5),
+    };
+  }
+  const meanFA = (pesos.frequencia + pesos.atraso) / 2;
+  return {
+    frequencia: round(pesos.frequencia * 0.5 + meanFA * 0.5),
+    atraso: round(pesos.atraso * 0.5 + meanFA * 0.5),
+    repeticao: round(pesos.repeticao * 0.5),
+  };
+}
+
+/**
+ * Diversificação do conjunto entregue: gera-se 3× candidatos (teto 60) e
+ * seleciona-se `count` respeitando o teto de sobreposição par a par
+ * (overlapCap; cravar aperta 1 a mais), preservando a ordem/score do
+ * motor. Só os selecionados são persistidos/devolvidos. Jogo único e
+ * estratégia manual não passam por aqui (intactos).
+ */
+const CANDIDATE_FACTOR = 3;
+const MAX_CANDIDATES = 60;
+function candidateCountFor(count: number, strategy: string): number {
+  if (count <= 1 || strategy === "manual") return count;
+  return Math.min(count * CANDIDATE_FACTOR, MAX_CANDIDATES);
+}
+function selectFinalGames<T extends { jogo: number[] }>(
+  candidatos: T[],
+  count: number,
+  totalNumbers: number,
+  qty: number,
+  objective?: GameObjective,
+): T[] {
+  if (candidatos.length <= count) return candidatos;
+  const cap = Math.max(0, overlapCap(totalNumbers, qty) - (objective === "cravar" ? 1 : 0));
+  return selectDiversified(candidatos, count, (c) => c.jogo, cap);
+}
+
 router.post("/lottery/generate", requireAuth, async (req: Request, res: Response) => {
   // Rota legada — encaminha para o Shark Engine via /api/games/generate.
   // Exige JWT como a rota nova: nenhuma página do frontend chama esta rota
   // (Generator usa /api/games/generate, já autenticada) — nada quebra.
   const body = parseBody(legacyGenerateSchema, req, res);
   if (!body) return;
-  const { gameType, lotteryId, quantity, numbersCount, amountOfGames, gamesCount, strategy = 'mixed' } = body;
+  const { gameType, lotteryId, quantity, numbersCount, amountOfGames, gamesCount, strategy = 'mixed', objective } = body;
   const finalLotteryId  = lotteryId || gameType || 'megasena';
   const finalGamesCount = gamesCount || amountOfGames || 1;
   const finalNumbers    = numbersCount || quantity;
@@ -215,11 +279,17 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
 
     // (Fase 4) strategy 'engine': jogos do novo motor estatístico, mantendo
     // o formato de resposta da rota legada.
+    const candidateCount = candidateCountFor(count, strategy);
     if (strategy === 'engine') {
-      const engineGames = await generateEngineGames(finalLotteryId, draws, count, qty);
-      res.json(engineGames.map(g => ({
-        numbers: g.numbers,
+      const engineGames = await generateEngineGames(finalLotteryId, draws, candidateCount, qty, undefined, objective);
+      const selecionados = selectFinalGames(
+        engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })),
+        count, lottery.totalNumbers, qty, objective,
+      );
+      res.json(selecionados.map(g => ({
+        numbers: g.jogo,
         strategy,
+        objective: objective ?? null,
         logic: g.logic,
         explanation: g.explanation,
         sharkScore: Math.round(g.fitScore * 100),
@@ -229,12 +299,17 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
       return;
     }
 
-    const pesosEstrategia = STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed;
-    const { jogos } = gerarJogosMaster(draws, count, lottery.totalNumbers, qty, pesosEstrategia, finalLotteryId);
+    const pesosEstrategia = ajustarPesosPorObjetivo(
+      STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed,
+      objective,
+    );
+    const { jogos: candidatos } = gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosEstrategia, finalLotteryId);
+    const jogos = selectFinalGames(candidatos, count, lottery.totalNumbers, qty, objective);
 
     res.json(jogos.map(j => ({
       numbers: j.jogo,
       strategy,
+      objective: objective ?? null,
       sharkScore: j.score,
       sharkOrigem: j.origem,
       dataSource: `${drawsUsed} sorteios reais`,
@@ -586,7 +661,7 @@ const STRATEGY_REASONING: Record<string, string> = {
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
   const body = parseBody(generateGamesSchema, req, res);
   if (!body) return;
-  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed' } = body;
+  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed', objective } = body;
 
   const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
   // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
@@ -609,13 +684,16 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     // Pesos: usa do request se veio (estratégia shark com pesos customizados), senão usa o padrão da estratégia
     const pesosReq = body.pesos;
     const pesosEstrategia = STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed;
-    const pesosFinais = (strategy === 'shark' && pesosReq && typeof pesosReq === 'object')
+    const pesosBase = (strategy === 'shark' && pesosReq && typeof pesosReq === 'object')
       ? {
           frequencia: Math.max(0.05, Math.min(0.90, Number(pesosReq.frequencia) || pesosEstrategia.frequencia)),
           atraso:     Math.max(0.05, Math.min(0.90, Number(pesosReq.atraso)     || pesosEstrategia.atraso)),
           repeticao:  Math.max(0.05, Math.min(0.90, Number(pesosReq.repeticao)  || pesosEstrategia.repeticao)),
         }
       : pesosEstrategia;
+    // Objetivo ajusta os pesos de construção (ver ajustarPesosPorObjetivo);
+    // pesosUsados no contexto registra o resultado final aplicado.
+    const pesosFinais = ajustarPesosPorObjetivo(pesosBase, objective);
 
     // Despacha para o motor correto conforme estratégia.
     // (Fase 4) 'engine' usa o novo motor estatístico (@workspace/lottery-engine)
@@ -623,15 +701,20 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     // para reaproveitar o insert e a resposta abaixo.
     let jogos: Array<{ jogo: number[]; score: number; origem: string }>;
     let contexto: { totalValidados: number; hot: number[]; warm: number[]; cold: number[]; totalCandidatos: number; estrategiasUsadas: string[] };
+    // Diversificação: candidatos extras (3×, teto 60) e seleção final com
+    // teto de sobreposição par a par. Só os selecionados são persistidos;
+    // totalCandidatos/totalValidados descrevem o pool de candidatos.
+    const candidateCount = candidateCountFor(count, strategy);
     if (strategy === 'engine') {
-      const engineGames = await generateEngineGames(lotteryId, draws, count, qty);
-      jogos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
-      contexto = { totalValidados: jogos.length, hot: [], warm: [], cold: [], totalCandidatos: 0, estrategiasUsadas: ['engine'] };
+      const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
+      const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
+      jogos = selectFinalGames(candidatos, count, lottery.totalNumbers, qty, objective);
+      contexto = { totalValidados: candidatos.length, hot: [], warm: [], cold: [], totalCandidatos: candidatos.length, estrategiasUsadas: ['engine'] };
     } else {
       const r = strategy === 'avancado'
-        ? gerarJogosAvancado(draws, count, lottery.totalNumbers, qty, lotteryId)
-        : gerarJogosMaster(draws, count, lottery.totalNumbers, qty, pesosFinais, lotteryId);
-      jogos = r.jogos;
+        ? gerarJogosAvancado(draws, candidateCount, lottery.totalNumbers, qty, lotteryId, objective)
+        : gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosFinais, lotteryId);
+      jogos = selectFinalGames(r.jogos, count, lottery.totalNumbers, qty, objective);
       contexto = r.contexto;
     }
 
@@ -657,12 +740,13 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       selectedNumbers: result.jogo,
       strategy,
       confidence: String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
-      reasoning: `${STRATEGY_REASONING[strategy] || 'Análise Shark'} | ${contexto.totalValidados} jogos validados`,
+      reasoning: `${STRATEGY_REASONING[strategy] || 'Análise Shark'}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
       dataSource: `${drawsUsed} sorteios reais da Caixa Econômica Federal`,
       sharkScore: String(result.score),
       sharkOrigem: result.origem,
       sharkContexto: {
         estrategia:        STRATEGY_LABEL[strategy] || strategy,
+        objective:         objective ?? null,
         pesosUsados:       pesosFinais,
         hot:               contexto.hot.slice(0, 10),
         warm:              contexto.warm.slice(0, 10),

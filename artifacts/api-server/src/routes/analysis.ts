@@ -18,7 +18,9 @@ import {
   hitRateRatio,
   HONESTY_NOTE,
   type GameLogic,
+  type GameObjective,
 } from "@workspace/lottery-engine";
+import { runWalkForwardBacktest } from "../lib/backtest";
 import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "../lib/lotteryData";
 import { getOptionalUserId, requireAuth } from "../lib/auth";
 import { parseBody, analysisGamesSchema, learningRunSchema, MAX_GAMES_PER_REQUEST } from "../lib/validation";
@@ -124,6 +126,110 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
   }
 });
 
+
+// ── GET /api/analysis/:type/backtest — backtest walk-forward honesto ────────
+// Gera jogos para concursos passados usando só os 30 sorteios anteriores a
+// cada um (sem lookahead, RNG semeado) e compara com o acaso puro
+// (hipergeométrica exata). Desempenho passado não prevê sorteio futuro.
+const BACKTEST_TRAIN_WINDOW = 30;
+const BACKTEST_SEED = 42;
+const BACKTEST_CACHE_TTL = 10 * 60 * 1000;
+const backtestCache = new Map<string, { at: number; payload: unknown }>();
+
+router.get("/:type/backtest", async (req: Request, res: Response) => {
+  const type = req.params.type as string;
+  const rule = getLotteryRule(type);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  const clampInt = (raw: unknown, fallback: number, min: number, max: number) => {
+    const n = typeof raw === "string" ? parseInt(raw, 10) : NaN;
+    return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : fallback;
+  };
+  const contests = clampInt(req.query.contests, 30, 5, 30);
+  const gamesPerContest = clampInt(req.query.games, 3, 1, 5);
+  const gameSize = clampInt(req.query.gameSize, rule.minNumbers, rule.minNumbers, rule.maxNumbers);
+  const objectiveRaw = typeof req.query.objective === "string" ? req.query.objective : "faixas";
+  if (objectiveRaw !== "faixas" && objectiveRaw !== "cravar") {
+    res.status(400).json({ message: "objective deve ser 'faixas' ou 'cravar'" });
+    return;
+  }
+  const objective = objectiveRaw as GameObjective;
+
+  try {
+    const latest = await fetchLatestDraw(type);
+    const latestContest = latest?.numero ?? latest?.contestNumber ?? null;
+    const stale = latest?.stale ?? true;
+    const source = latest?.source ?? "indisponível";
+
+    const cacheKey = [type, contests, gamesPerContest, objective, gameSize, latestContest ?? "?"].join("|");
+    const cached = backtestCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < BACKTEST_CACHE_TTL) {
+      res.json(cached.payload);
+      return;
+    }
+
+    const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
+    const availableTargets = draws.length - BACKTEST_TRAIN_WINDOW;
+    if (availableTargets < 5) {
+      // Histórico insuficiente: 503 honesto, nunca número inventado.
+      res.status(503).json({
+        message: `Histórico insuficiente para o backtest da ${rule.displayName}: ${draws.length} sorteios disponíveis (precisa de pelo menos ${BACKTEST_TRAIN_WINDOW + 5}).`,
+        lotteryId: type,
+        drawsUsed: draws.length,
+        latestContest,
+        stale,
+        source,
+      });
+      return;
+    }
+
+    const result = runWalkForwardBacktest(rule, draws, {
+      contests,
+      gamesPerContest,
+      gameSize,
+      objective,
+      trainWindow: BACKTEST_TRAIN_WINDOW,
+      seed: BACKTEST_SEED,
+    });
+
+    const payload = {
+      lotteryId: type,
+      lotteryName: rule.displayName,
+      objective,
+      gameSize,
+      gamesPerContest,
+      // Pode ser menor que o pedido se o histórico veio curto — refletido
+      // aqui, nunca escondido.
+      contestsTested: result.contestsTested,
+      totalGames: result.totalGames,
+      drawsUsed: draws.length,
+      latestContest,
+      stale,
+      source,
+      distribution: result.distribution,
+      belowTierGames: result.belowTierGames,
+      tierGames: result.tierGames,
+      tierRate: result.tierRate,
+      expectedTierRate: result.expectedTierRate,
+      averageHits: result.averageHits,
+      expectedAverageHits: result.expectedAverageHits,
+      note:
+        "Backtest walk-forward: jogos gerados só com os sorteios anteriores a cada concurso, sem olhar o resultado. Desempenho passado não prevê sorteio futuro — cada concurso é independente, e o esperado é o acaso puro (probabilidade exata do formato)." +
+        (rule.id === "supersete"
+          ? " No Super Sete os acertos são contados por interseção de dígitos (a ordem das colunas não está no histórico) e a distribuição esperada não é calculável neste formato."
+          : "") +
+        (stale ? " Atenção: a fonte está desatualizada (stale) — o histórico usado pode não incluir o concurso mais recente." : ""),
+    };
+    backtestCache.set(cacheKey, { at: Date.now(), payload });
+    res.json(payload);
+  } catch (err) {
+    logger.error({ err, type }, "analysis/:type/backtest: falha");
+    res.status(500).json({ message: "Erro interno ao rodar o backtest" });
+  }
+});
+
 // ── GET /api/analysis/:type — análise completa ───────────────────────────────
 router.get("/:type", async (req: Request, res: Response) => {
   const type = req.params.type as string;
@@ -184,7 +290,13 @@ router.post("/:type/games", requireAuth, async (req: Request, res: Response) => 
       res.status(503).json({ message: "Sorteios indisponíveis no momento para gerar jogos." });
       return;
     }
-    const analysis = analyzeDraws(rule, draws, { gamesCount: count, gameSize, logics });
+    const analysis = analyzeDraws(rule, draws, {
+      gamesCount: count,
+      gameSize,
+      logics,
+      objective: body.objective,
+      diversify: true,
+    });
     const games = analysis.suggestedGames;
 
     let nextContestNumber: number | null = null;
@@ -206,7 +318,7 @@ router.post("/:type/games", requireAuth, async (req: Request, res: Response) => 
           dataSource: `${draws.length} sorteios reais — motor estatístico local`,
           sharkScore: String(Math.round(g.fitScore * 100)),
           sharkOrigem: "lottery-engine",
-          sharkContexto: { logic: g.logic, fitScore: g.fitScore, drawsAnalyzed: draws.length },
+          sharkContexto: { logic: g.logic, fitScore: g.fitScore, drawsAnalyzed: draws.length, objective: body.objective ?? null },
           matches: 0,
           prizeWon: "0",
           contestNumber: nextContestNumber,

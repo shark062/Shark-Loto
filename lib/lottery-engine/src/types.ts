@@ -1,4 +1,5 @@
 import type { LotteryRule } from "./rules";
+import type { GameObjective } from "./strategy";
 
 /** Um sorteio: dezenas sorteadas (ordem irrelevante; o motor ordena internamente). */
 export type Draw = number[];
@@ -164,6 +165,21 @@ export interface EngineOptions {
   gamesCount?: number;
   /** Lógicas a usar, na ordem (padrão: balanced, hot, cold, ciclando). */
   logics?: GameLogic[];
+  /**
+   * Objetivo do jogo (faixas × cravar — ver strategy.ts). Orienta a
+   * CONSTRUÇÃO: faixas usa lógicas equilibradas (balanced predominante
+   * quando logics não é passado); cravar achata os pesos rumo ao uniforme
+   * (cobertura do universo) e aperta o teto de sobreposição em 1.
+   * Não muda a probabilidade de nenhum jogo — só a quantidade de dezenas
+   * e de jogos muda probabilidade.
+   */
+  objective?: GameObjective;
+  /**
+   * Diversificação entre os jogos sugeridos: cada jogo novo respeita o
+   * teto de sobreposição par a par (overlapCap) contra os já escolhidos,
+   * com relaxamento progressivo nas tentativas finais para nunca travar.
+   */
+  diversify?: boolean;
   /** Gerador de aleatoriedade (padrão Math.random; injetável para testes). */
   random?: () => number;
 }

@@ -9,3 +9,4 @@ export * from "./rules";
 export * from "./types";
 export * from "./engine";
 export * from "./learning";
+export * from "./strategy";

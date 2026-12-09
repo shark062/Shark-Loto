@@ -30,6 +30,7 @@ import {
   type SuggestedGame,
   type Temperature,
 } from "./types";
+import { gameOverlap, overlapCap } from "./strategy";
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
 
@@ -278,6 +279,15 @@ function buildSuggestedGames(
   const freq = new Map(analysis.frequencies.map((f) => [f.number, f]));
   const numbers = getUniverseNumbers(rule);
 
+  // Objetivo (strategy.ts): escolha de CONSTRUÇÃO, não de probabilidade.
+  // - faixas: lógicas equilibradas (balanced predominante — ver abaixo).
+  // - cravar: pesos achatados rumo ao uniforme (w^0.5) para cobrir o
+  //   universo em vez de concentrar nas dezenas "da moda", e teto de
+  //   sobreposição 1 menor entre os jogos do conjunto.
+  // Nenhum dos dois muda a probabilidade de um jogo com o mesmo tamanho.
+  const objective = options.objective;
+  const flatten = (w: number) => (objective === "cravar" ? Math.sqrt(Math.max(w, 0)) : w);
+
   const pools: Record<GameLogic, Array<{ number: number; weight: number }>> = {
     balanced: numbers.map((num) => {
       const f = freq.get(num)!;
@@ -285,22 +295,29 @@ function buildSuggestedGames(
       const freqScore = 1 + Math.max(-0.5, Math.min(0.5, f.deviation));
       const recScore = 1 + (f.recentWeighted / 10) * 0.5;
       const delayScore = 1 + Math.min(f.delay, 10) * 0.02;
-      return { number: num, weight: freqScore * recScore * delayScore };
+      return { number: num, weight: flatten(freqScore * recScore * delayScore) };
     }),
     hot: numbers.map((num) => {
       const f = freq.get(num)!;
-      return { number: num, weight: f.temperature === "hot" ? 2 + f.recentWeighted : f.temperature === "warm" ? 1 : 0.25 };
+      return { number: num, weight: flatten(f.temperature === "hot" ? 2 + f.recentWeighted : f.temperature === "warm" ? 1 : 0.25) };
     }),
     cold: numbers.map((num) => {
       const f = freq.get(num)!;
-      return { number: num, weight: f.temperature === "cold" ? 2 + Math.min(f.delay, 15) * 0.15 : f.temperature === "warm" ? 1 : 0.25 };
+      return { number: num, weight: flatten(f.temperature === "cold" ? 2 + Math.min(f.delay, 15) * 0.15 : f.temperature === "warm" ? 1 : 0.25) };
     }),
   };
 
+  const objectiveNote =
+    objective === "faixas"
+      ? " Objetivo: faixas de premiação — construção equilibrada; a probabilidade é a do formato, igual para qualquer jogo deste tamanho."
+      : objective === "cravar"
+        ? " Objetivo: cobrir todas as sorteadas dentro do jogo — pesos achatados para cobrir o universo e jogos menos sobrepostos; isso não muda a probabilidade, que depende só da quantidade de dezenas."
+        : "";
+
   const explanations: Record<GameLogic, string> = {
-    balanced: `Mistura números com frequência perto da média histórica, alguns quentes recentes e poucos atrasados, com soma e paridade dentro das faixas observadas nos últimos ${analysis.drawsAnalyzed} concursos.`,
-    hot: `Prioriza as dezenas com maior frequência recente nos últimos concursos, mantendo soma e paridade dentro das faixas observadas.`,
-    cold: `Prioriza as dezenas há mais concursos sem sair, mantendo soma e paridade dentro das faixas observadas.`,
+    balanced: `Mistura números com frequência perto da média histórica, alguns quentes recentes e poucos atrasados, com soma e paridade dentro das faixas observadas nos últimos ${analysis.drawsAnalyzed} concursos.${objectiveNote}`,
+    hot: `Prioriza as dezenas com maior frequência recente nos últimos concursos, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}`,
+    cold: `Prioriza as dezenas há mais concursos sem sair, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}`,
   };
 
   function evensOf(game: number[]): number {
@@ -325,11 +342,32 @@ function buildSuggestedGames(
     return sum >= sumMin && sum <= sumMax && ev >= 0 && ev <= size;
   }
 
-  function makeGame(logic: GameLogic): SuggestedGame {
+  // Diversificação: teto de sobreposição par a par contra os jogos já
+  // escolhidos (overlapCap; cravar aperta 1 a mais). O teto relaxa nas
+  // tentativas finais para nunca travar nem devolver jogo inválido —
+  // diversificar evita jogos quase iguais, não muda probabilidade.
+  const baseCap = overlapCap(rule.totalNumbers, size);
+  const cap = objective === "cravar" ? Math.max(0, baseCap - 1) : baseCap;
+  const diversify = options.diversify === true;
+
+  function makeGame(logic: GameLogic, chosenSoFar: number[][]): SuggestedGame {
     let best: number[] | null = null;
     let bestFit = -1;
+    let bestWithinCap: number[] | null = null;
+    let bestWithinCapFit = -1;
+    const seenKeys = new Set(chosenSoFar.map((g) => g.join(",")));
     for (let attempt = 0; attempt < 200; attempt++) {
       const strict = attempt < 120;
+      // Relaxamento progressivo do teto: cap até a tentativa 159,
+      // cap+1 até 179, cap+2 depois (sempre respeitando duplicata exata
+      // enquanto houver alternativa no universo).
+      const effectiveCap = !diversify
+        ? size
+        : attempt < 160
+          ? cap
+          : attempt < 180
+            ? cap + 1
+            : cap + 2;
       let candidate: number[];
       if (allowRepeats) {
         // Super Sete: cada coluna é independente — dígitos podem repetir.
@@ -352,17 +390,35 @@ function buildSuggestedGames(
       } else {
         candidate = weightedSample(pools[logic], size, random);
       }
+      // Antes de relaxar o teto (tentativa 160), prefere o melhor
+      // candidato já visto DENTRO do teto — relaxar é último recurso.
+      if (diversify && attempt === 160 && bestWithinCap) {
+        return {
+          numbers: bestWithinCap,
+          logic,
+          explanation: explanations[logic],
+          fitScore: fitScore(bestWithinCap),
+        };
+      }
       if (candidate.length !== size) continue;
-      if (inObservedRanges(candidate, strict)) {
+      const isDuplicate = seenKeys.has(candidate.join(","));
+      const withinCap =
+        !diversify ||
+        chosenSoFar.every((sel) => gameOverlap(sel, candidate) <= effectiveCap);
+      if (!isDuplicate && withinCap && inObservedRanges(candidate, strict)) {
         return { numbers: candidate, logic, explanation: explanations[logic], fitScore: fitScore(candidate) };
       }
       const fit = fitScore(candidate);
+      if (!isDuplicate && withinCap && fit > bestWithinCapFit) {
+        bestWithinCapFit = fit;
+        bestWithinCap = candidate;
+      }
       if (fit > bestFit) {
         bestFit = fit;
         best = candidate;
       }
     }
-    const fallback = best ?? weightedSample(pools[logic], size, random);
+    const fallback = bestWithinCap ?? best ?? weightedSample(pools[logic], size, random);
     return {
       numbers: fallback,
       logic,
@@ -373,26 +429,24 @@ function buildSuggestedGames(
 
   const logics: GameLogic[] = ["balanced", "hot", "cold"];
   const count = options.gamesCount ?? 3;
+  // faixas sem logics explícito: balanced predominante (3 em cada 5),
+  // com hot/cold como variação — construção equilibrada para mirar as
+  // faixas. cravar mantém o ciclo padrão (o achatamento de pesos e o
+  // teto menor é que fazem o trabalho de cobertura).
+  const faixasPattern: GameLogic[] = ["balanced", "balanced", "hot", "balanced", "cold"];
   const picked: GameLogic[] =
     options.logics?.length
       ? Array.from({ length: count }, (_, i) => options.logics![i % options.logics!.length])
-      : count <= 3
-        ? logics.slice(0, count)
-        : [...logics, ...Array.from({ length: count - 3 }, (_, i) => logics[i % 3])];
-  const games = picked.map(makeGame);
-  // Sem duplicatas entre os jogos sugeridos (quando possível).
-  const seen = new Set<string>();
-  for (const g of games) {
-    let key = g.numbers.join(",");
-    let guard = 0;
-    while (seen.has(key) && guard < 50) {
-      const redo = makeGame(g.logic);
-      g.numbers = redo.numbers;
-      g.fitScore = redo.fitScore;
-      key = g.numbers.join(",");
-      guard++;
-    }
-    seen.add(key);
+      : objective === "faixas"
+        ? Array.from({ length: count }, (_, i) => faixasPattern[i % faixasPattern.length])
+        : count <= 3
+          ? logics.slice(0, count)
+          : [...logics, ...Array.from({ length: count - 3 }, (_, i) => logics[i % 3])];
+  // Geração sequencial: cada jogo enxerga os anteriores (dedupe sempre;
+  // teto de sobreposição quando diversify está ligado).
+  const games: SuggestedGame[] = [];
+  for (const logic of picked) {
+    games.push(makeGame(logic, games.map((g) => g.numbers)));
   }
   return games;
 }

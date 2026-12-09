@@ -24,6 +24,7 @@ import {
   pickLogic,
   validateGame,
   type GameLogic,
+  type GameObjective,
   type LotteryAnalysis,
   type SuggestedGame,
 } from "@workspace/lottery-engine";
@@ -49,6 +50,11 @@ export interface PipelineOptions {
   userId?: number | null;
   /** Persiste o sorteio no histórico e roda o aprendizado (padrão true). */
   persistHistory?: boolean;
+  /**
+   * Objetivo dos jogos sugeridos (faixas × cravar — strategy.ts).
+   * Construção apenas; não muda probabilidade.
+   */
+  objective?: GameObjective;
 }
 
 export interface PipelineDataProvenance {
@@ -114,6 +120,10 @@ export async function runAnalysisPipeline(
   const analysis = analyzeDraws(rule, draws, {
     gamesCount: opts.gamesCount ?? 3,
     gameSize: opts.gameSize,
+    objective: opts.objective,
+    // Conjunto diversificado: teto de sobreposição par a par entre os
+    // jogos sugeridos (evita jogos quase iguais; não muda probabilidade).
+    diversify: true,
   });
   const games = analysis.suggestedGames;
   const validation = games.map((g) => ({
@@ -209,22 +219,34 @@ export async function generateEngineGames(
   count: number,
   gameSize?: number,
   logicsOverride?: GameLogic[],
+  objective?: GameObjective,
 ): Promise<SuggestedGame[]> {
   const rule = getLotteryRule(lotteryId);
   if (!rule) throw new Error(`Loteria não encontrada: ${lotteryId}`);
   const state = await getLearningState(lotteryId);
-  const logics: GameLogic[] =
+  // Com objetivo e sem logics explícito, quem escolhe as lógicas é o
+  // motor (faixas: balanced predominante; cravar: ciclo padrão com pesos
+  // achatados). Sem objetivo, vale a mistura aprendida de sempre.
+  const logics: GameLogic[] | undefined =
     logicsOverride && logicsOverride.length > 0
       ? Array.from({ length: count }, (_, i) => logicsOverride[i % logicsOverride.length])
-      : count <= 3
-        ? (["balanced", "hot", "cold"] as GameLogic[]).slice(0, count)
-        : [
-            "balanced",
-            "hot",
-            "cold",
-            ...Array.from({ length: count - 3 }, () => pickLogic(state.mix)),
-          ];
-  const analysis = analyzeDraws(rule, draws, { gamesCount: count, gameSize, logics });
+      : objective
+        ? undefined
+        : count <= 3
+          ? (["balanced", "hot", "cold"] as GameLogic[]).slice(0, count)
+          : [
+              "balanced",
+              "hot",
+              "cold",
+              ...Array.from({ length: count - 3 }, () => pickLogic(state.mix)),
+            ];
+  const analysis = analyzeDraws(rule, draws, {
+    gamesCount: count,
+    gameSize,
+    logics,
+    objective,
+    diversify: true,
+  });
   return analysis.suggestedGames;
 }
 

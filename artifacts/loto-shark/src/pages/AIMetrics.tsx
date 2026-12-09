@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import ObjectiveSelector from "@/components/ObjectiveSelector";
+import type { GameObjective } from "@workspace/lottery-engine";
 import { useLotteryTypes } from "@/hooks/useLotteryData";
 import { apiFetch } from "@/lib/queryClient";
 import { useMetaReasoningAnalysis, useOptimalCombination } from "@/hooks/useMetaReasoning";
@@ -19,7 +22,9 @@ import {
   Award,
   AlertCircle,
   CheckCircle2,
-  Scale
+  Scale,
+  History,
+  RefreshCw
 } from "lucide-react";
 import {
   LineChart,
@@ -68,8 +73,40 @@ interface LearningResponse {
   note?: string;
 }
 
-function formatPtBr(value: number | undefined, maxFractionDigits = 1): string {
-  if (value === undefined || !Number.isFinite(value)) return "—";
+// Backtest da estratégia: GET /api/analysis/:type/backtest (sob demanda).
+// Contrato fixo do servidor; expected* podem vir null (ex.: Super Sete).
+interface BacktestResponse {
+  lotteryId: string;
+  lotteryName: string;
+  objective: GameObjective;
+  gameSize: number;
+  gamesPerContest: number;
+  contestsTested: number;
+  totalGames: number;
+  drawsUsed: number;
+  latestContest: number | null;
+  stale: boolean;
+  source: string;
+  distribution: Array<{ hits: number; games: number; expectedGames: number | null }>;
+  belowTierGames: number;
+  tierGames: number;
+  tierRate: number;
+  expectedTierRate: number | null;
+  averageHits: number;
+  expectedAverageHits: number | null;
+  note: string | null;
+}
+
+function formatPercentPtBr(fraction: number | null | undefined): string {
+  if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return "—";
+  return `${new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(fraction * 100)}%`;
+}
+
+function formatPtBr(value: number | null | undefined, maxFractionDigits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: maxFractionDigits }).format(value);
 }
 
@@ -117,6 +154,59 @@ export default function AIMetrics() {
     staleTime: 60 * 1000,
     retry: 1,
   });
+
+  // Backtest sob demanda: só roda ao clicar em "Rodar backtest" (nunca
+  // automático). Sem modalidade selecionada, o card usa Lotofácil.
+  const [backtestObjective, setBacktestObjective] = useState<GameObjective>("faixas");
+  const [backtestParams, setBacktestParams] = useState<{
+    lotteryId: string;
+    objective: GameObjective;
+    runId: number;
+  } | null>(null);
+  const backtestLotteryId = selectedLottery || "lotofacil";
+
+  const {
+    data: backtestData,
+    isFetching: loadingBacktest,
+    isError: backtestError,
+    error: backtestErrorObj,
+    refetch: refetchBacktest,
+  } = useQuery<BacktestResponse>({
+    queryKey: [
+      "analysis/backtest",
+      backtestParams?.lotteryId,
+      backtestParams?.objective,
+      backtestParams?.runId,
+    ],
+    enabled: backtestParams !== null,
+    queryFn: async () => {
+      const params = backtestParams as NonNullable<typeof backtestParams>;
+      const res = await apiFetch(
+        `/api/analysis/${encodeURIComponent(params.lotteryId)}/backtest?contests=30&games=3&objective=${params.objective}`,
+      );
+      if (!res.ok) {
+        let detail = "";
+        try {
+          const body = await res.json();
+          if (typeof body?.message === "string") detail = body.message;
+          else if (typeof body?.error === "string") detail = body.error;
+        } catch {
+          // corpo não-JSON: fica só o status
+        }
+        throw new Error(
+          detail || `Backtest indisponível (${res.status}). Tente novamente mais tarde.`,
+        );
+      }
+      return (await res.json()) as BacktestResponse;
+    },
+    staleTime: 60 * 1000,
+    retry: 0,
+  });
+
+  const backtestParamsChanged =
+    backtestParams !== null &&
+    (backtestParams.lotteryId !== backtestLotteryId ||
+      backtestParams.objective !== backtestObjective);
 
   const lotteryName = (lotteryId: string) =>
     lotteryTypes?.find((lottery) => lottery.id === lotteryId)?.displayName ?? lotteryId;
@@ -360,6 +450,186 @@ export default function AIMetrics() {
               O aprendizado ajusta os pesos dos padrões históricos observados;
               ele não muda a probabilidade de sorteios futuros — cada
               combinação continua com a mesma chance.
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Backtest da estratégia — sob demanda, dados reais, sem mock */}
+        <Card className="sk-card mb-6 text-left">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-foreground flex items-center gap-2">
+              <History className="h-5 w-5 text-secondary" />
+              Backtest da estratégia
+            </CardTitle>
+            <CardDescription className="text-muted-foreground">
+              Rejoga a estratégia nos últimos 30 concursos de{" "}
+              {lotteryName(backtestLotteryId)}
+              {!selectedLottery && " (padrão do card — selecione uma modalidade acima para trocar)"},
+              com 3 jogos por concurso, e compara o observado com o esperado
+              pelo acaso.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-3">
+              <ObjectiveSelector
+                value={backtestObjective}
+                onChange={setBacktestObjective}
+                compact
+              />
+              <Button
+                type="button"
+                disabled={loadingBacktest}
+                onClick={() =>
+                  setBacktestParams({
+                    lotteryId: backtestLotteryId,
+                    objective: backtestObjective,
+                    runId: Date.now(),
+                  })
+                }
+                data-testid="run-backtest-button"
+              >
+                {loadingBacktest ? (
+                  <><RefreshCw className="h-4 w-4 animate-spin" /> Rodando backtest…</>
+                ) : (
+                  <><History className="h-4 w-4" /> Rodar backtest</>
+                )}
+              </Button>
+              {backtestParamsChanged && !loadingBacktest && (
+                <p className="text-xs text-muted-foreground">
+                  Modalidade/objetivo alterados desde a última rodada — clique
+                  em "Rodar backtest" para atualizar. O resultado abaixo é da
+                  rodada anterior.
+                </p>
+              )}
+            </div>
+
+            {backtestParams === null ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum backtest rodado ainda. Escolha o objetivo e clique em
+                "Rodar backtest".
+              </p>
+            ) : loadingBacktest ? (
+              <p className="text-sm text-muted-foreground">
+                Rodando o backtest nos concursos anteriores…
+              </p>
+            ) : backtestError ? (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  {backtestErrorObj instanceof Error
+                    ? backtestErrorObj.message
+                    : "Não foi possível rodar o backtest agora. Tente novamente mais tarde."}
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => refetchBacktest()}>
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : backtestData ? (
+              backtestData.contestsTested === 0 || backtestData.totalGames === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Sem concursos suficientes para testar{" "}
+                  {backtestData.lotteryName || lotteryName(backtestData.lotteryId)}{" "}
+                  agora — nenhum resultado foi inventado.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-semibold text-foreground">
+                      {backtestData.lotteryName || lotteryName(backtestData.lotteryId)}
+                    </span>
+                    <Badge variant="outline" className="text-foreground border-border">
+                      Objetivo: {backtestData.objective === "cravar" ? "Cravar" : "Faixas"}
+                    </Badge>
+                    <Badge variant="outline" className="text-foreground border-border">
+                      {formatPtBr(backtestData.gameSize, 0)} dezenas por jogo
+                    </Badge>
+                    {backtestData.stale && (
+                      <Badge variant="outline" className="text-amber-600 border-amber-500/50 dark:text-amber-300">
+                        Dados desatualizados
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      { label: "Concursos testados", value: formatPtBr(backtestData.contestsTested, 0) },
+                      { label: "Total de jogos", value: formatPtBr(backtestData.totalGames, 0) },
+                      { label: "Jogos por concurso", value: formatPtBr(backtestData.gamesPerContest, 0) },
+                      {
+                        label: "Último concurso",
+                        value: backtestData.latestContest != null
+                          ? `nº ${formatPtBr(backtestData.latestContest, 0)}`
+                          : "—",
+                      },
+                    ].map((stat) => (
+                      <div key={stat.label} className="rounded-lg bg-muted/40 p-3 text-center">
+                        <p className="text-lg font-bold text-foreground">{stat.value}</p>
+                        <p className="text-xs text-muted-foreground">{stat.label}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-muted/40 text-left">
+                          <th className="px-3 py-2 font-semibold text-foreground">Acertos</th>
+                          <th className="px-3 py-2 font-semibold text-foreground">Jogos observados</th>
+                          <th className="px-3 py-2 font-semibold text-foreground">Esperados pelo acaso</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[...(backtestData.distribution ?? [])]
+                          .sort((a, b) => a.hits - b.hits)
+                          .map((row) => (
+                            <tr key={row.hits} className="border-t border-border">
+                              <td className="px-3 py-2 text-foreground">{formatPtBr(row.hits, 0)}</td>
+                              <td className="px-3 py-2 text-foreground">{formatPtBr(row.games, 0)}</td>
+                              <td className="px-3 py-2 text-muted-foreground">
+                                {row.expectedGames != null ? formatPtBr(row.expectedGames, 1) : "—"}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {(backtestData.distribution ?? []).length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Distribuição de acertos não informada pelo servidor.
+                    </p>
+                  )}
+
+                  <div className="space-y-1 text-sm text-muted-foreground">
+                    <p>
+                      <span className="text-foreground font-medium">Taxa de faixa:</span>{" "}
+                      {formatPercentPtBr(backtestData.tierRate)} observada (
+                      {formatPtBr(backtestData.tierGames, 0)} de{" "}
+                      {formatPtBr(backtestData.totalGames, 0)} jogos) vs{" "}
+                      {formatPercentPtBr(backtestData.expectedTierRate)} esperada pelo acaso
+                      {backtestData.expectedTierRate == null && " (não calculável para esta modalidade)"}
+                      .
+                    </p>
+                    <p>
+                      <span className="text-foreground font-medium">Média de acertos:</span>{" "}
+                      {formatPtBr(backtestData.averageHits, 2)} por jogo vs{" "}
+                      {formatPtBr(backtestData.expectedAverageHits, 2)} esperados pelo acaso.
+                    </p>
+                    <p>
+                      Jogos abaixo da faixa: {formatPtBr(backtestData.belowTierGames, 0)}.
+                      {backtestData.source && <> Fonte: {backtestData.source}.</>}
+                    </p>
+                  </div>
+
+                  {backtestData.note && (
+                    <p className="text-xs text-muted-foreground">{backtestData.note}</p>
+                  )}
+                </div>
+              )
+            ) : null}
+
+            <p className="text-xs font-medium text-foreground">
+              Desempenho passado não prevê sorteio futuro; cada concurso é
+              independente e cada combinação tem a mesma probabilidade.
             </p>
           </CardContent>
         </Card>

@@ -16,6 +16,7 @@
 // ============================================================
 
 import type { MasterOutput } from './sharkEngine';
+import type { GameObjective } from '@workspace/lottery-engine';
 
 // ── Utilitário: shuffle Fisher-Yates ─────────────────────────────────────────
 function shuffle<T>(arr: T[]): T[] {
@@ -287,6 +288,7 @@ export function gerarJogosAvancado(
   totalNumbers: number = 60,
   minNumbers: number = 6,
   _lotteryId: string = 'megasena',
+  objective?: GameObjective,
 ): MasterOutput {
   // Fallback para dados insuficientes
   if (draws.length < 2) {
@@ -318,20 +320,31 @@ export function gerarJogosAvancado(
   const composite  = computeCompositeFrequency(presence, totalNumbers, drawCount);
 
   // ── Score ensemble por número ─────────────────────────────────────────────
+  // Objetivo (strategy.ts) ajusta a CONSTRUÇÃO — nunca a probabilidade:
+  // - faixas: os 4 sinais equilibrados (0,25 cada), sem um dominar.
+  // - cravar: centralidade (co-ocorrência/cluster) quase zerada e
+  //   temperatura de amostragem maior (softmax mais plano → cobertura
+  //   mais ampla do universo em vez de concentrar no cluster da moda).
+  const signalWeights =
+    objective === 'faixas'
+      ? { composite: 0.25, decay: 0.25, periodicity: 0.25, centrality: 0.25 }
+      : objective === 'cravar'
+        ? { composite: 0.35, decay: 0.30, periodicity: 0.30, centrality: 0.05 }
+        : { composite: 0.30, decay: 0.25, periodicity: 0.25, centrality: 0.20 };
   const ensemble: Record<number, number> = {};
   for (let n = 1; n <= totalNumbers; n++) {
     ensemble[n] =
-      (composite[n]   || 0) * 0.30 +
-      (decay[n]       || 0) * 0.25 +
-      (periodicity[n] || 0) * 0.25 +
-      (centrality[n]  || 0) * 0.20;
+      (composite[n]   || 0) * signalWeights.composite +
+      (decay[n]       || 0) * signalWeights.decay +
+      (periodicity[n] || 0) * signalWeights.periodicity +
+      (centrality[n]  || 0) * signalWeights.centrality;
   }
 
   // ── Geração de candidatos com variação de temperatura ────────────────────
   const candidatos: Array<{ jogo: number[]; score: number; origem: string }> = [];
   const seen = new Set<string>();
   const rounds = Math.max(qtd * 60, 600);
-  const baseTemp = 0.30;
+  const baseTemp = objective === 'cravar' ? 0.45 : 0.30;
 
   for (let r = 0; r < rounds; r++) {
     // Varia temperatura levemente para diversidade natural

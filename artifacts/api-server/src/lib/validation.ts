@@ -23,6 +23,13 @@ const lotteryIdSchema = z
 
 const strategySchema = z.enum(["hot", "cold", "mixed", "ai", "shark", "avancado", "manual", "random", "engine"]);
 
+/**
+ * Objetivo do jogo (strategy.ts do motor): "faixas" mira as faixas de
+ * premiação; "cravar" mira cobrir todas as sorteadas dentro do jogo.
+ * Orienta a construção dos jogos — não muda probabilidade.
+ */
+const objectiveSchema = z.enum(["faixas", "cravar"]);
+
 const pesosSchema = z
   .object({
     frequencia: z.number().min(0).max(1).optional(),
@@ -37,6 +44,7 @@ export const generateGamesSchema = z.object({
   gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional().default(1),
   strategy: strategySchema.optional().default("mixed"),
   pesos: pesosSchema.optional(),
+  objective: objectiveSchema.optional(),
 });
 
 /** Rota legada POST /api/lottery/generate — aceita os vários nomes históricos. */
@@ -48,6 +56,7 @@ export const legacyGenerateSchema = z.object({
   amountOfGames: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional(),
   gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional(),
   strategy: strategySchema.optional().default("mixed"),
+  objective: objectiveSchema.optional(),
 });
 
 export const saveGameSchema = z.object({
@@ -149,6 +158,7 @@ export const analysisGamesSchema = z.object({
   gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional().default(3),
   gameSize: z.number().int().min(1).max(100).optional(),
   logic: z.enum(["balanced", "hot", "cold"]).optional(),
+  objective: objectiveSchema.optional(),
 });
 
 /** POST /api/analysis/learning/run — roda o aprendizado de uma modalidade. */

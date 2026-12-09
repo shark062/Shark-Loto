@@ -50,7 +50,29 @@ import {
 import { gerarRelatorio, getEmojiEstrategia, type Relatorio } from "@/core/sharkAnalytics";
 import { salvarJogosGerados, toSavedGame } from "@/core/sharkSavedGames";
 import BettingPlatformIntegration from "@/components/BettingPlatformIntegration";
+import ObjectiveSelector from "@/components/ObjectiveSelector";
 import { LOTTERIES as LOTTERY_RULES } from "@/lib/caixaApi";
+import {
+  getLotteryRule,
+  objectiveProbability,
+  formatOneIn,
+  recommendedRange,
+  type GameObjective,
+} from "@workspace/lottery-engine";
+
+/** Percentual exato em pt-BR, com casas suficientes p/ chances muito pequenas. */
+function formatProbabilityPercent(probability: number): string {
+  const percent = probability * 100;
+  if (percent >= 0.01) {
+    return `${new Intl.NumberFormat("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(percent)}%`;
+  }
+  return `${new Intl.NumberFormat("pt-BR", {
+    maximumSignificantDigits: 2,
+  }).format(percent)}%`;
+}
 
 // Campo numérico vazio vira NaN com valueAsNumber — trata como "não preenchido"
 // para a mensagem de erro ser a nossa ("Informe a quantidade..."), não a do zod.
@@ -115,6 +137,9 @@ export default function Generator() {
   const [resultInput, setResultInput] = useState("");
   const [showRegistrar, setShowRegistrar] = useState(false);
   const [relatorio, setRelatorio] = useState<Relatorio>({});
+  // Objetivo do jogo: faixas (padrão) ou cravar. Trocar o objetivo nunca
+  // preenche nem altera os campos de dezenas/jogos (regra do Alex).
+  const [objective, setObjective] = useState<GameObjective>("faixas");
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
@@ -178,6 +203,37 @@ export default function Generator() {
 
   const selectedLottery = lotteryTypes?.find(l => l.id === selectedLotteryId);
 
+  // Objetivo × probabilidade exata (motor compartilhado). O campo de dezenas
+  // começa em branco e nunca é preenchido sozinho: sem valor digitado, a
+  // probabilidade exibida é só uma referência rotulada com o início da faixa
+  // recomendada — nunca fingimos que ela é do campo vazio.
+  const engineRule = selectedLotteryId ? getLotteryRule(selectedLotteryId) : undefined;
+  const watchedNumbersCount = form.watch('numbersCount');
+  const numbersCountFilled =
+    typeof watchedNumbersCount === 'number' && !Number.isNaN(watchedNumbersCount);
+  const numbersCountValid =
+    !!engineRule &&
+    numbersCountFilled &&
+    Number.isInteger(watchedNumbersCount) &&
+    watchedNumbersCount >= engineRule.minNumbers &&
+    watchedNumbersCount <= engineRule.totalNumbers;
+  const recommended = engineRule ? recommendedRange(engineRule, objective) : null;
+  const probabilityChosen = numbersCountValid
+    ? (watchedNumbersCount as number)
+    : !numbersCountFilled && recommended
+      ? recommended.min
+      : null;
+  const probabilityResult =
+    engineRule && probabilityChosen !== null
+      ? objectiveProbability(engineRule, objective, probabilityChosen)
+      : null;
+  const probabilityText =
+    engineRule && probabilityChosen !== null && probabilityResult?.probability != null
+      ? objective === 'cravar'
+        ? `Chance de as ${engineRule.drawCount} sorteadas estarem dentro das suas ${probabilityChosen}: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+        : `Chance de acertar pelo menos ${engineRule.minHits} dezenas: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+      : null;
+
   // Os campos de dezenas e jogos começam sempre em branco e continuam em
   // branco ao trocar de modalidade — nada é preenchido sozinho. Quem digita
   // a quantidade é o usuário; o placeholder mostra o mínimo da modalidade.
@@ -190,7 +246,7 @@ export default function Generator() {
   // Generate games mutation
   const generateGamesMutation = useMutation({
     mutationFn: async (data: GenerateGameForm) => {
-      const payload: any = { ...data };
+      const payload: any = { ...data, objective };
       if (data.strategy === 'shark') {
         payload.pesos = carregarPesos();
       }
@@ -441,6 +497,70 @@ export default function Generator() {
                     <p className="text-destructive text-sm mt-1">{form.formState.errors.lotteryId.message}</p>
                   )}
                 </div>
+
+                {/* Objetivo — hidden for manual mode */}
+                {form.watch('strategy') !== 'manual' && (
+                  <div>
+                    <Label className="flex items-center text-sm font-medium text-foreground mb-2">
+                      <Target className="h-4 w-4 mr-2 text-primary" />
+                      Objetivo
+                    </Label>
+                    <ObjectiveSelector value={objective} onChange={setObjective} />
+                    <p className="text-xs text-muted-foreground mt-2">
+                      O objetivo muda a construção do jogo, não a probabilidade
+                      de cada combinação — todas têm a mesma chance de serem
+                      sorteadas.
+                    </p>
+                    {engineRule && recommended ? (
+                      <div className="mt-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+                        <p className="text-foreground">
+                          Recomendado:{" "}
+                          {recommended.min === recommended.max
+                            ? `${recommended.min} dezenas`
+                            : `${recommended.min}–${recommended.max} dezenas`}{" "}
+                          <span className="text-muted-foreground">
+                            para {engineRule.displayName} no objetivo{" "}
+                            {objective === 'cravar' ? 'Cravar' : 'Faixas'}.
+                          </span>
+                        </p>
+                        {probabilityText ? (
+                          <p className="mt-1 text-foreground">
+                            {!numbersCountValid && (
+                              <span className="text-muted-foreground">
+                                Referência com {probabilityChosen} dezenas
+                                (preencha o campo abaixo para ver a do seu
+                                jogo):{" "}
+                              </span>
+                            )}
+                            <span className="font-semibold">{probabilityText}</span>
+                          </p>
+                        ) : probabilityResult?.note ? (
+                          <p className="mt-1 text-muted-foreground">
+                            {!numbersCountValid &&
+                              `Referência com ${probabilityChosen} dezenas: `}
+                            {probabilityResult.note}
+                          </p>
+                        ) : numbersCountFilled && !numbersCountValid ? (
+                          <p className="mt-1 text-muted-foreground">
+                            Informe entre {engineRule.minNumbers} e{" "}
+                            {engineRule.totalNumbers} dezenas para ver a
+                            probabilidade exata.
+                          </p>
+                        ) : null}
+                        {probabilityText && probabilityResult?.note && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {probabilityResult.note}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Selecione uma modalidade para ver a faixa recomendada
+                        e a probabilidade exata do objetivo.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Numbers Count — hidden for manual mode */}
                 {form.watch('strategy') !== 'manual' && (
