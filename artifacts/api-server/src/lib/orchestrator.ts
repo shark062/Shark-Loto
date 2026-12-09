@@ -30,6 +30,7 @@ import {
 import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "./lotteryData";
 import { callBestProvider } from "./aiProviders";
 import { logger } from "./logger";
+import { parsePrizeTiers } from "./prize";
 import {
   getLearningState,
   persistDraw,
@@ -161,7 +162,12 @@ export async function runAnalysisPipeline(
       // Concurso novo → confere jogos do sistema e re-pesa o aprendizado
       // (uma única vez por concurso — guarda no learningStore).
       if (isNewContest && latestContest && latestNumbers.length > 0) {
-        const scored = await scoreEngineGamesAndReweight(lotteryId, latestNumbers, latestContest);
+        const scored = await scoreEngineGamesAndReweight(
+          lotteryId,
+          latestNumbers,
+          latestContest,
+          latest ? parsePrizeTiers(latest) : undefined,
+        );
         learning = { state: scored.state, events: scored.events };
       } else {
         learning = { state: await getLearningState(lotteryId), events: [] };

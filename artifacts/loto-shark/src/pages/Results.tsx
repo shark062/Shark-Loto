@@ -719,7 +719,7 @@ export default function Results() {
           ))}
         </div>
 
-        {/* Transmissão ao vivo — aparece sozinha na janela de sorteio (19:30–21:30).
+        {/* Transmissão ao vivo — aparece sozinha na janela de sorteio (19:50–22:00).
             Com transmissão confirmada: player oficial da Caixa. Na janela mas sem
             confirmação: link do canal em vez de um player vazio. */}
         {liveStatus.isLive ? (

@@ -6,7 +6,8 @@
  * (catch-up), para cada modalidade:
  *
  *  1. Busca o último resultado (sem cache dentro da janela de sorteio
- *     19:30–21:30 America/Sao_Paulo). Resultado fresco é persistido.
+ *     19:50–22:00 America/Sao_Paulo; sorteio oficial às 20:50).
+ *     Resultado fresco é persistido.
  *  2. Catch-up: concursos pendentes em draw_history (instância dormiu e
  *     perdeu o sorteio) são aprendidos em ordem; concursos com sondas ou
  *     jogos aguardando cujo sorteio ainda não foi persistido são buscados
@@ -44,6 +45,7 @@ import {
   persistDraw,
 } from "./learningStore";
 import { logger } from "./logger";
+import { parsePrizeTiers } from "./prize";
 
 export interface LearningLoopDeps {
   fetchLatest: (lotteryId: string, opts?: { bypassCache?: boolean }) => Promise<LatestDraw | null>;
@@ -75,7 +77,7 @@ const PROBE_LOGICS: GameLogic[] = [
   "balanced", "balanced", "balanced",
 ];
 
-/** Janela de sorteio 19:30–21:30 em America/Sao_Paulo. */
+/** Janela de sorteio 19:50–22:00 em America/Sao_Paulo (sorteio às 20:50). */
 export function isInDrawWindow(now: Date): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
@@ -86,7 +88,7 @@ export function isInDrawWindow(now: Date): boolean {
   const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
   const minutes = hour * 60 + minute;
-  return minutes >= 19 * 60 + 30 && minutes <= 21 * 60 + 30;
+  return minutes >= 19 * 60 + 50 && minutes <= 22 * 60;
 }
 
 function drawNumbers(latest: LatestDraw): number[] {
@@ -180,8 +182,13 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
   // recente fresco (ver LearnOptions.includeUnassigned).
   const pending = await getPendingStoredContests(lotteryId);
   for (const contest of pending) {
+    const isFreshContest = freshContest != null && contest.contestNumber === freshContest;
     const learned = await learnFromContest(lotteryId, contest.numbers, contest.contestNumber, {
-      includeUnassigned: freshContest != null && contest.contestNumber === freshContest,
+      includeUnassigned: isFreshContest,
+      // Rateio só do concurso mais recente (é dele que a fonte traz as
+      // faixas); catch-up de concurso antigo aprende sem prêmio e o
+      // valor é preenchido depois pela conferência, se o rateio aparecer.
+      prizeTiers: isFreshContest && latest ? parsePrizeTiers(latest) : undefined,
     });
     if (!learned.alreadyLearned) {
       logger.info(
@@ -193,6 +200,25 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
           mix: learned.state.mix,
         },
         "learningLoop: concurso aprendido",
+      );
+    }
+  }
+
+  // Retroativo do prêmio: se o concurso mais recente já foi aprendido
+  // (ex.: antes da correção, ou quando a fonte ainda não trazia o
+  // rateio), esta chamada não re-pesa nada — só preenche prizeWon dos
+  // jogos won com prêmio zerado, agora que o rateio está disponível.
+  if (freshContest != null && latest) {
+    const backfill = await learnFromContest(
+      lotteryId,
+      drawNumbers(latest),
+      freshContest,
+      { includeUnassigned: true, prizeTiers: parsePrizeTiers(latest) },
+    );
+    if (backfill.prizesBackfilled && backfill.prizesBackfilled > 0) {
+      logger.info(
+        { lotteryId, contestNumber: freshContest, prizesBackfilled: backfill.prizesBackfilled },
+        "learningLoop: prêmio preenchido retroativamente pelo rateio",
       );
     }
   }

@@ -121,7 +121,7 @@ export default function LotteryCard({
           <div className="flex justify-between">
             <span className="text-muted-foreground">Horário:</span>
             <span className="font-mono text-foreground" data-testid={`draw-time-${lotteryName}`}>
-              20:00
+              {nextDraw?.drawTime ?? "20:50"}
             </span>
           </div>
 

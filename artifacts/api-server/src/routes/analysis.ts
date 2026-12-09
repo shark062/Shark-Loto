@@ -30,6 +30,7 @@ import {
   scoreEngineGamesAndReweight,
 } from "../lib/learningStore";
 import { logger } from "../lib/logger";
+import { parsePrizeTiers } from "../lib/prize";
 
 const router = Router();
 
@@ -97,7 +98,12 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
       latest.source,
       latest.stale ?? false,
     );
-    const scored = await scoreEngineGamesAndReweight(lotteryId, numbers, contestNumber);
+    const scored = await scoreEngineGamesAndReweight(
+      lotteryId,
+      numbers,
+      contestNumber,
+      parsePrizeTiers(latest),
+    );
     res.json({
       lotteryId,
       contestNumber,

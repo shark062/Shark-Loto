@@ -44,6 +44,7 @@ import {
   type ScoredResult,
 } from "@workspace/lottery-engine";
 import { logger } from "./logger";
+import { calculatePrize, isPrizeWonMissing, type PrizeTier } from "./prize";
 
 type Executor = Pick<typeof db, "select" | "insert" | "update">;
 
@@ -462,6 +463,8 @@ export interface LearnResult {
   alreadyLearned: boolean;
   userGamesScored: number;
   probesScored: number;
+  /** Jogos won com prizeWon zerado preenchidos retroativamente (rateio). */
+  prizesBackfilled?: number;
 }
 
 // Serializa o aprendizado por modalidade dentro do processo (loop ×
@@ -478,6 +481,15 @@ export interface LearnOptions {
    * concurso errado.
    */
   includeUnassigned?: boolean;
+  /**
+   * Faixas do rateio do concurso (lib/prize.ts), quando a fonte as traz.
+   * Com rateio, o prêmio é gravado junto com status/hits; sem rateio,
+   * prizeWon fica como está (0) — valor nunca é inventado. Se o concurso
+   * já foi aprendido sem rateio, uma chamada posterior COM rateio
+   * preenche retroativamente os jogos won com prêmio zerado, sem
+   * re-pesar o aprendizado.
+   */
+  prizeTiers?: PrizeTier[];
 }
 
 /**
@@ -541,6 +553,42 @@ async function learnFromContestLocked(
         )
         .limit(1);
       if (existingEvent) {
+        // Retroativo do prêmio: concurso aprendido antes da correção (ou
+        // quando a fonte ainda não trazia o rateio) — com rateio em mãos,
+        // preenche os jogos automáticos won com prizeWon zerado. Não
+        // re-pesa nada: resultados/estado ficam intactos.
+        let prizesBackfilled = 0;
+        if (opts.prizeTiers && opts.prizeTiers.length > 0) {
+          const games = await tx
+            .select()
+            .from(userGamesTable)
+            .where(
+              and(
+                eq(userGamesTable.lotteryId, lotteryId),
+                eq(userGamesTable.contestNumber, contestNumber),
+              ),
+            );
+          for (const game of games.filter(isAutomaticGame)) {
+            if (!isPrizeWonMissing(game.prizeWon)) continue;
+            const prize = calculatePrize(
+              lotteryId,
+              (game.selectedNumbers ?? []) as number[],
+              drawNumbers,
+              opts.prizeTiers,
+            );
+            if (prize.amount <= 0) continue;
+            await tx
+              .update(userGamesTable)
+              .set({
+                matches: prize.hits,
+                hits: prize.hits,
+                status: "won",
+                prizeWon: prize.prizeWon,
+              })
+              .where(eq(userGamesTable.id, game.id));
+            prizesBackfilled++;
+          }
+        }
         return {
           results: [],
           state,
@@ -550,6 +598,7 @@ async function learnFromContestLocked(
           alreadyLearned: true,
           userGamesScored: 0,
           probesScored: 0,
+          prizesBackfilled,
         };
       }
 
@@ -581,11 +630,22 @@ async function learnFromContestLocked(
 
       for (const game of automaticGames) {
         const nums = (game.selectedNumbers ?? []) as number[];
-        const hits = nums.filter((n) => drawSet.has(n)).length;
-        const won = hits >= rule.minHits;
+        // Prêmio pelo rateio (dezenas extras via soma combinatória em
+        // lib/prize.ts). Sem rateio, amount = 0 e prizeWon não é tocado —
+        // uma conferência anterior que já preencheu nunca é apagada.
+        const prize = calculatePrize(lotteryId, nums, drawNumbers, opts.prizeTiers ?? []);
+        const hits = prize.hits;
+        // amount > 0 cobre a faixa de 0 acertos da Lotomania.
+        const won = hits >= rule.minHits || prize.amount > 0;
         await tx
           .update(userGamesTable)
-          .set({ matches: hits, hits, status: won ? "won" : "lost", contestNumber })
+          .set({
+            matches: hits,
+            hits,
+            status: won ? "won" : "lost",
+            contestNumber,
+            ...(prize.amount > 0 ? { prizeWon: prize.prizeWon } : {}),
+          })
           .where(eq(userGamesTable.id, game.id));
         results.push({
           logic: logicFromGame(game),
@@ -652,8 +712,10 @@ export async function scoreEngineGamesAndReweight(
   lotteryId: string,
   drawNumbers: number[],
   contestNumber: number,
+  prizeTiers?: PrizeTier[],
 ): Promise<LearnResult> {
   return learnFromContest(lotteryId, drawNumbers, contestNumber, {
     includeUnassigned: true,
+    prizeTiers,
   });
 }

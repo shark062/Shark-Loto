@@ -1,7 +1,7 @@
 // Status de sorteio ao vivo — fonte única para todo o app (Results, auto-check).
 // Usa o endpoint /api/lotteries/live-status do servidor (relógio + calendário
 // + verificação contra os dados da Caixa). O polling é curto DURANTE a janela
-// de sorteio (19:30–21:30 no dia de sorteio) e normal fora dela, e a chave da
+// de sorteio (19:50–22:00 no dia de sorteio) e normal fora dela, e a chave da
 // query é a mesma em todos os lugares — o React Query deduplica as chamadas.
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/queryClient";

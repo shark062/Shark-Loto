@@ -473,7 +473,7 @@ export function computeFrequencies(totalNumbers: number, draws: number[][], star
     ?? {
         id: "custom", displayName: "Custom", emoji: "", minNumbers: 6, maxNumbers: 6,
         totalNumbers, startNumber, drawCount: Math.max(1, Math.round(totalNumbers / 10)),
-        drawDays: [], drawTime: "20:00", isActive: false, gridCols: 10, minHits: 1,
+        drawDays: [], drawTime: "20:50", isActive: false, gridCols: 10, minHits: 1,
       };
   const analysis = analyzeDraws(rule, draws);
   const totalDraws = Math.max(analysis.drawsAnalyzed, 1);

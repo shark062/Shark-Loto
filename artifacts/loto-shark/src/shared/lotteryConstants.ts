@@ -42,7 +42,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 60,
     startNumber: 1,
     drawDays: ['Terça', 'Quinta', 'Sábado'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'megasena',
     prizeCategories: [
@@ -62,7 +62,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 25,
     startNumber: 1,
     drawDays: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'lotofacil',
     prizeCategories: [
@@ -84,7 +84,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 80,
     startNumber: 1,
     drawDays: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'quina',
     prizeCategories: [
@@ -104,7 +104,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 100,
     startNumber: 0,
     drawDays: ['Seg', 'Qua', 'Sex'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'lotomania',
     prizeCategories: [
@@ -127,7 +127,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 50,
     startNumber: 1,
     drawDays: ['Ter', 'Qui', 'Sáb'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'duplasena',
     prizeCategories: [
@@ -148,7 +148,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 10,
     startNumber: 0,
     drawDays: ['Ter', 'Qui', 'Sáb'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'supersete',
     prizeCategories: [
@@ -170,7 +170,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 50,
     startNumber: 1,
     drawDays: ['Quarta', 'Sábado'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'maismilionaria',
     prizeCategories: [
@@ -191,7 +191,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 80,
     startNumber: 1,
     drawDays: ['Ter', 'Qui', 'Sáb'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'timemania',
     prizeCategories: [
@@ -213,7 +213,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 31,
     startNumber: 1,
     drawDays: ['Ter', 'Qui', 'Sáb'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'diadesorte',
     prizeCategories: [
@@ -237,7 +237,7 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     totalNumbers: 3,
     startNumber: 1,
     drawDays: ['Segunda'],
-    drawTime: '20:00',
+    drawTime: '20:50',
     isActive: true,
     apiEndpoint: 'loteca',
     prizeCategories: [

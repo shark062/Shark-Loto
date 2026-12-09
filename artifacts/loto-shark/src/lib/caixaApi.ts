@@ -12,14 +12,14 @@
  */
 
 export const LOTTERIES = [
-  { id: "megasena",   displayName: "Mega-Sena",    emoji: "💎", minNumbers: 6,  maxNumbers: 15, totalNumbers: 60,  drawDays: ["Terça","Quinta","Sábado"],           drawTime: "20:00", isActive: true },
-  { id: "lotofacil",  displayName: "Lotofácil",    emoji: "⭐", minNumbers: 15, maxNumbers: 20, totalNumbers: 25,  drawDays: ["Seg","Ter","Qua","Qui","Sex","Sáb"], drawTime: "20:00", isActive: true },
-  { id: "quina",      displayName: "Quina",        emoji: "🪙", minNumbers: 5,  maxNumbers: 15, totalNumbers: 80,  drawDays: ["Seg","Ter","Qua","Qui","Sex","Sáb"], drawTime: "20:00", isActive: true },
-  { id: "lotomania",  displayName: "Lotomania",    emoji: "♾️", minNumbers: 50, maxNumbers: 50, totalNumbers: 100, drawDays: ["Seg","Qua","Sex"],                   drawTime: "20:00", isActive: true },
-  { id: "duplasena",  displayName: "Dupla Sena",   emoji: "👑", minNumbers: 6,  maxNumbers: 15, totalNumbers: 50,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:00", isActive: true },
-  { id: "timemania",  displayName: "Timemania",    emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:00", isActive: true },
-  { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7,  maxNumbers: 15, totalNumbers: 31,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:00", isActive: true },
-  { id: "supersete",  displayName: "Super Sete",   emoji: "7️⃣", minNumbers: 7,  maxNumbers: 7,  totalNumbers: 10,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:00", isActive: true },
+  { id: "megasena",   displayName: "Mega-Sena",    emoji: "💎", minNumbers: 6,  maxNumbers: 15, totalNumbers: 60,  drawDays: ["Terça","Quinta","Sábado"],           drawTime: "20:50", isActive: true },
+  { id: "lotofacil",  displayName: "Lotofácil",    emoji: "⭐", minNumbers: 15, maxNumbers: 20, totalNumbers: 25,  drawDays: ["Seg","Ter","Qua","Qui","Sex","Sáb"], drawTime: "20:50", isActive: true },
+  { id: "quina",      displayName: "Quina",        emoji: "🪙", minNumbers: 5,  maxNumbers: 15, totalNumbers: 80,  drawDays: ["Seg","Ter","Qua","Qui","Sex","Sáb"], drawTime: "20:50", isActive: true },
+  { id: "lotomania",  displayName: "Lotomania",    emoji: "♾️", minNumbers: 50, maxNumbers: 50, totalNumbers: 100, drawDays: ["Seg","Qua","Sex"],                   drawTime: "20:50", isActive: true },
+  { id: "duplasena",  displayName: "Dupla Sena",   emoji: "👑", minNumbers: 6,  maxNumbers: 15, totalNumbers: 50,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
+  { id: "timemania",  displayName: "Timemania",    emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
+  { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7,  maxNumbers: 15, totalNumbers: 31,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
+  { id: "supersete",  displayName: "Super Sete",   emoji: "7️⃣", minNumbers: 7,  maxNumbers: 7,  totalNumbers: 10,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
 ];
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ const DAY_MAP: Record<string, number> = {
   "sábado": 6, "sabado": 6, "sáb": 6, "saturday": 6,
 };
 
-function getNextDrawDateLocal(drawDays: string[], drawTime = "20:00"): Date {
+function getNextDrawDateLocal(drawDays: string[], drawTime = "20:50"): Date {
   const BRT_OFFSET = 3 * 60 * 60 * 1000; // UTC-3
   const now = new Date();
   const brazilNow = new Date(now.getTime() - BRT_OFFSET);
@@ -67,10 +67,16 @@ function getNextDrawDateLocal(drawDays: string[], drawTime = "20:00"): Date {
   if (dayNums.length === 0) dayNums.push(3);
   const brazilMinutes = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
   const drawMinutes = h * 60 + m;
-  if (dayNums.includes(today) && brazilMinutes < drawMinutes - 5) {
-    const d = new Date(now);
-    d.setUTCHours(h + 3, m, 0, 0);
-    return d;
+  // Janela de sorteio 19:50–22:00 (sorteio oficial às 20:50): até o fim
+  // da janela, o sorteio "de hoje" continua sendo a referência — igual ao
+  // backend. A data é a de Brasília (brazilNow), não a UTC de `now`:
+  // depois das 21:00 BRT a data UTC já virou e o sorteio saía um dia
+  // adiantado.
+  if (dayNums.includes(today) && brazilMinutes <= drawMinutes + 70) {
+    return new Date(Date.UTC(
+      brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(),
+      h + 3, m, 0, 0,
+    ));
   }
   let daysUntilNext = 7;
   for (const dayNum of dayNums) {
@@ -117,7 +123,7 @@ export async function getNextDraw(lotteryId: string) {
     return {
       contestNumber:  data.contestNumber,
       drawDate:       data.drawDate,
-      drawTime:       data.drawTime ?? "20:00",
+      drawTime:       data.drawTime ?? "20:50",
       timeRemaining:  data.timeRemaining,
       estimatedPrize: data.estimatedPrize,
       isLive:         data.isLive ?? false,
@@ -133,7 +139,7 @@ export async function getNextDraw(lotteryId: string) {
   return {
     contestNumber:  0,
     drawDate:       fallbackDate.toISOString(),
-    drawTime:       lottery?.drawTime ?? "20:00",
+    drawTime:       lottery?.drawTime ?? "20:50",
     timeRemaining:  {
       days:    Math.floor(diff / 86400000),
       hours:   Math.floor((diff % 86400000) / 3600000),

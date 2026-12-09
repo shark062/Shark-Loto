@@ -8,7 +8,7 @@ import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import { db, userGamesTable, usersTable } from "@workspace/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   authUnavailable,
   hashPassword,
@@ -19,6 +19,7 @@ import {
   verifyPassword,
 } from "../lib/auth";
 import { logger } from "../lib/logger";
+import { calculatePrize, isPrizeWonMissing, parsePrizeTiers, type PrizeTier } from "../lib/prize";
 import {
   parseBody,
   generateGamesSchema,
@@ -348,24 +349,39 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/user/games/check — confere jogos pendentes DO USUÁRIO contra o último resultado real da Caixa
+// POST /api/user/games/check — confere jogos pendentes DO USUÁRIO contra o
+// último resultado real e grava o prêmio (prizeWon) a partir do rateio.
+// Também preenche retroativamente jogos já marcados won com prizeWon
+// zerado (conferidos antes desta correção ou quando a fonte ainda não
+// trazia o rateio): quando uma nova conferência roda e o rateio do
+// concurso está disponível, o valor real da faixa é gravado. Sem rateio
+// na fonte, prizeWon fica 0 — valor nunca é inventado (lib/prize.ts).
 router.post("/user/games/check", requireAuth, async (req: Request, res: Response) => {
   try {
-    // 1. Busca todos os jogos pendentes do usuário autenticado
+    // 1. Jogos pendentes + jogos já premiados com o prêmio ainda zerado
     const pendingGames = await db
       .select()
       .from(userGamesTable)
       .where(and(eq(userGamesTable.status, 'pending'), eq(userGamesTable.userId, req.user!.id)));
 
-    if (pendingGames.length === 0) {
+    const wonWithoutPrize = (await db
+      .select()
+      .from(userGamesTable)
+      .where(and(
+        eq(userGamesTable.status, 'won'),
+        eq(userGamesTable.userId, req.user!.id),
+        inArray(userGamesTable.prizeWon, ['0', '0.00', '0.0', '']),
+      ))).filter(g => isPrizeWonMissing(g.prizeWon));
+
+    if (pendingGames.length === 0 && wonWithoutPrize.length === 0) {
       res.json({ updatedCount: 0, checked: 0, skipped: 0 }); return;
     }
 
-    // 2. Loterias únicas presentes nos jogos pendentes
-    const lotteryIds = [...new Set(pendingGames.map(g => g.lotteryId))];
+    // 2. Loterias únicas presentes nos jogos a conferir/preencher
+    const lotteryIds = [...new Set([...pendingGames, ...wonWithoutPrize].map(g => g.lotteryId))];
 
-    // 3. Busca o último resultado de cada loteria na Caixa
-    const drawResults: Record<string, { numbers: number[]; contestNumber: number; drawDate: string }> = {};
+    // 3. Busca o último resultado (com rateio, quando a fonte traz) de cada loteria
+    const drawResults: Record<string, { numbers: number[]; contestNumber: number; drawDate: string; prizeTiers: PrizeTier[] }> = {};
 
     await Promise.allSettled(
       lotteryIds.map(async (lotteryId) => {
@@ -380,6 +396,7 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
             numbers,
             contestNumber: data.numero || data.contestNumber || 0,
             drawDate: data.dataApuracao || '',
+            prizeTiers: parsePrizeTiers(data),
           };
         }
       })
@@ -414,10 +431,14 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       }
 
       const gameNumbers  = game.selectedNumbers as number[];
-      const matchedNums  = gameNumbers.filter(n => draw.numbers.includes(n));
-      const hitsCount    = matchedNums.length;
+      // Prêmio pelo rateio (inclui dezenas extras via soma combinatória).
+      // Sem rateio, amount = 0 e prizeWon não é tocado.
+      const prize        = calculatePrize(game.lotteryId, gameNumbers, draw.numbers, draw.prizeTiers);
+      const hitsCount    = prize.hits;
       const minHits      = MIN_HITS[game.lotteryId] ?? Math.ceil(gameNumbers.length * 0.6);
-      const won          = hitsCount >= minHits;
+      // amount > 0 cobre a faixa de 0 acertos da Lotomania, que o
+      // mínimo de acertos sozinho marcaria como lost.
+      const won          = hitsCount >= minHits || prize.amount > 0;
 
       await db
         .update(userGamesTable)
@@ -426,9 +447,32 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
           hits:          hitsCount,
           status:        won ? 'won' : 'lost',
           contestNumber: game.contestNumber || draw.contestNumber,
+          ...(prize.amount > 0 ? { prizeWon: prize.prizeWon } : {}),
         })
         .where(eq(userGamesTable.id, game.id));
 
+      updatedCount++;
+    }
+
+    // 5. Retroativo: jogo já won com prêmio zerado recebe o valor da faixa
+    // quando o rateio do concurso dele está disponível. Só o concurso
+    // exato — rateio de outro concurso nunca é aplicado.
+    for (const game of wonWithoutPrize) {
+      const draw = drawResults[game.lotteryId];
+      if (!draw || game.contestNumber == null || game.contestNumber !== draw.contestNumber) {
+        continue;
+      }
+      const prize = calculatePrize(
+        game.lotteryId,
+        game.selectedNumbers as number[],
+        draw.numbers,
+        draw.prizeTiers,
+      );
+      if (prize.amount <= 0) continue; // sem rateio/faixa — continua 0
+      await db
+        .update(userGamesTable)
+        .set({ prizeWon: prize.prizeWon })
+        .where(eq(userGamesTable.id, game.id));
       updatedCount++;
     }
 

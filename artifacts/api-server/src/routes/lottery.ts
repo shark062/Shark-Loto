@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
+import { parsePrizeTiers } from "../lib/prize";
 
 const router = Router();
 
@@ -73,14 +74,14 @@ function getNextDrawDate(drawDays: string[], drawTime: string, caixaNextDate?: s
   const minutesFromMidnight = brazilH * 60 + brazilMin;
   const drawMinutes = h * 60 + m;
 
-  const LIVE_BEFORE_MIN = 30;
-  const LIVE_AFTER_MIN = 90;
+  const LIVE_BEFORE_MIN = 60;
+  const LIVE_AFTER_MIN = 70;
 
   if (drawDayNumbers.includes(today)) {
     // Ainda antes do sorteio de hoje
     if (minutesFromMidnight < drawMinutes - LIVE_BEFORE_MIN) {
       // A data é a de Brasília (brazilNow), não a UTC de `now`: entre
-      // 21:00–21:30 BRT a data UTC já virou e o sorteio saía um dia adiantado.
+      // 21:00–22:00 BRT a data UTC já virou e o sorteio saía um dia adiantado.
       const todayDraw = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(), h + 3, m, 0, 0));
       return todayDraw;
     }
@@ -124,7 +125,7 @@ function getIsLive(drawDays: string[], drawTime: string): boolean {
   if (!drawDayNumbers.includes(today)) return false;
   const minutesFromMidnight = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
   const drawMinutes = h * 60 + m;
-  return minutesFromMidnight >= drawMinutes - 30 && minutesFromMidnight <= drawMinutes + 90;
+  return minutesFromMidnight >= drawMinutes - 60 && minutesFromMidnight <= drawMinutes + 70;
 }
 
 function getIsLiveVerified(data: LatestDraw | null, drawTime: string): boolean {
@@ -143,10 +144,10 @@ function getIsLiveVerified(data: LatestDraw | null, drawTime: string): boolean {
   const minutesNow  = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
 
   if (data.dataProximoConcurso === todayStr) {
-    return minutesNow >= drawMinutes - 30 && minutesNow <= drawMinutes + 90;
+    return minutesNow >= drawMinutes - 60 && minutesNow <= drawMinutes + 70;
   }
   if (data.dataApuracao === todayStr) {
-    return minutesNow >= drawMinutes && minutesNow <= drawMinutes + 90;
+    return minutesNow >= drawMinutes && minutesNow <= drawMinutes + 70;
   }
   return false;
 }
@@ -158,7 +159,8 @@ router.get("/", (req, res) => {
 
 // GET /api/lotteries/live-status
 // isLive = verificado contra os dados da Caixa (há sorteio hoje na janela).
-// inWindow = só relógio + calendário (19:30–21:30 no dia de sorteio), mesmo
+// inWindow = só relógio + calendário (19:50–22:00 no dia de sorteio, com
+// sorteio oficial às 20:50), mesmo
 // que a API da Caixa esteja fora do ar — o frontend mostra o card ao vivo
 // na janela e, sem verificação, o link do canal em vez de um player vazio.
 router.get("/live-status", async (req, res) => {
@@ -343,23 +345,18 @@ router.get("/:id/prizes", async (req, res) => {
     const drawDate        = data.dataApuracao || data.data || null;
     const accumulated     = data.acumulado ?? false;
 
-    const rawPrizes: Array<Record<string, unknown>> = (data.premiacao ?? data.premiacoes ?? data.listaRateioPremio ?? []) as Array<Record<string, unknown>>;
-
-    const prizes = rawPrizes.map((p: Record<string, unknown>, i: number) => {
-      const valor   = p.valorPremio ?? p.valor ?? p.premio ?? p.valorLiquido ?? 0;
-      const winners = p.ganhadores ?? p.numeroPessoas ?? p.vencedores ?? 0;
-      const desc    = p.descricao ?? p.faixaDescricao ?? p.nome ?? `${i + 1}ª Faixa`;
-      return {
-        tier: i + 1,
-        name: desc,
-        winners: Number(winners),
-        prizeAmount: Number(valor),
-        prizeFormatted: Number(valor) > 0
-          ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(Number(valor))
-          : '—',
-        isAccumulated: Number(winners) === 0,
-      };
-    });
+    // Mesmo parsing do rateio usado na conferência (lib/prize.ts) — a
+    // resposta mantém o formato de sempre, incluindo faixas especiais.
+    const prizes = parsePrizeTiers(data).map((p, i) => ({
+      tier: i + 1,
+      name: p.name,
+      winners: p.winners,
+      prizeAmount: p.prizeAmount,
+      prizeFormatted: p.prizeAmount > 0
+        ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(p.prizeAmount)
+        : '—',
+      isAccumulated: p.winners === 0,
+    }));
 
     res.json({
       lotteryId: req.params.id,

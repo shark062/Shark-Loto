@@ -10,8 +10,8 @@ import { api } from "@shared/routes";
 
 export interface CheckSummary {
   ran: boolean;
-  checked: number; // jogos pendentes que existiam antes da conferência
-  updated: number; // jogos que mudaram de pending para won/lost
+  checked: number; // jogos a conferir antes da conferência (pendentes + won sem prêmio)
+  updated: number; // jogos conferidos agora ou com prêmio preenchido retroativamente
   won: number; // jogos premiados entre os conferidos
   bestHits: number; // maior nº de acertos entre os conferidos
   checkedIds: number[]; // ids dos jogos conferidos agora (para destacar na tela)
@@ -37,8 +37,16 @@ export async function runGamesCheck(
     if (!gamesRes.ok) return empty;
     const games: any[] = await gamesRes.json();
     const pending = games.filter((g: any) => g.status === "pending");
-    if (pending.length === 0) return empty;
-    const pendingIds = new Set(pending.map((g: any) => g.id));
+    // Retroativo: jogo já premiado com o prêmio zerado (conferido antes da
+    // correção ou sem rateio na fonte) também dispara a conferência — o
+    // servidor preenche prizeWon quando o rateio do concurso aparece.
+    const wonWithoutPrize = games.filter(
+      (g: any) => g.status === "won" && !(parseFloat(g.prizeWon || "0") > 0),
+    );
+    const candidates = [...pending, ...wonWithoutPrize];
+    if (candidates.length === 0) return empty;
+    const candidateIds = new Set(candidates.map((g: any) => g.id));
+    const beforeById = new Map(candidates.map((g: any) => [g.id, g]));
 
     // 2. Conferência no servidor (contra o último resultado real da Caixa)
     const checkRes = await apiFetch(api.userGames.check.path, {
@@ -66,8 +74,14 @@ export async function runGamesCheck(
       if (afterRes.ok) {
         const after: any[] = await afterRes.json();
         for (const g of after) {
-          if (!pendingIds.has(g.id)) continue;
-          if (g.status === 'pending') continue;
+          if (!candidateIds.has(g.id)) continue;
+          const before = beforeById.get(g.id);
+          const prizeFilled =
+            before?.status === 'won' &&
+            !(parseFloat(before.prizeWon || "0") > 0) &&
+            parseFloat(g.prizeWon || "0") > 0;
+          if (before?.status === 'pending' && g.status === 'pending') continue;
+          if (before?.status === 'won' && !prizeFilled) continue;
           checkedIds.push(g.id);
           const hits = Number(g.matches ?? g.hits ?? 0);
           if (g.status === 'won') won++;
@@ -81,7 +95,7 @@ export async function runGamesCheck(
 
     return {
       ran: true,
-      checked: pending.length,
+      checked: candidates.length,
       updated: checkedIds.length > 0 ? checkedIds.length : updatedCount,
       won,
       bestHits,

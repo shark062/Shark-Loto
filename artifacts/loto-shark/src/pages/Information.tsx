@@ -477,7 +477,7 @@ export default function Information() {
     maxNumbers: lottery.maxNumbers,
     totalNumbers: lottery.totalNumbers,
     drawDays: getDrawDaysInPortuguese(lottery.drawDays || []),
-    drawTime: lottery.drawTime || '20:00',
+    drawTime: lottery.drawTime || '20:50',
     categories: getCategoriesForLottery(lottery.id),
     description: getDescriptionForLottery(lottery.id),
     tips: getTipsForLottery(lottery.id),
