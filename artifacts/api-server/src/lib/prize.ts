@@ -9,7 +9,7 @@
  * learningStore.ts) usam ESTE parsing — nada de duplicar a interpretação
  * do rateio em cada lugar.
  *
- * Regras (etapa 1):
+ * Regras:
  * - Acertos → faixa do rateio → valor real da faixa. Sem rateio na fonte
  *   (ex.: fallback Heroku, que não traz rateio), o prêmio fica 0 — valor
  *   NUNCA é inventado.
@@ -19,11 +19,24 @@
  *   C(h, t) × C(n − h, k − t) × valorDaFaixa(t).
  *   Ex.: Lotofácil com 16 dezenas e 15 acertos = 1 aposta de 15 acertos +
  *   15 apostas de 14 acertos.
- * - Fora do escopo (etapa 2): segundo sorteio da Dupla Sena, time do
- *   coração da Timemania e mês da sorte do Dia de Sorte. Faixas sem número
- *   de acertos (time/mês) e faixas do 2º sorteio são ignoradas no cálculo,
- *   sem quebrar o restante. A faixa de 0 acertos da Lotomania entra
- *   naturalmente, porque o rateio a traz como "0 acertos".
+ * - Dupla Sena (etapa 2): o jogo concorre nos DOIS sorteios. Cada sorteio
+ *   é calculado com as faixas dele (drawIndex 1 e 2) e a soma combinatória
+ *   de dezenas extras vale em cada um; o prêmio total é a soma dos dois.
+ *   Faixas sem drawIndex informado contam só no 1º sorteio (nunca dobradas
+ *   por ambiguidade da fonte). Sem as dezenas do 2º sorteio na fonte, só o
+ *   1º entra — nada é inventado. `hits` gravado é o MAIOR acerto entre os
+ *   dois sorteios (hitsFirstDraw/hitsSecondDraw guardam cada um); o status
+ *   won sai de hits >= mínimo OU prêmio > 0, como nas demais modalidades.
+ * - Timemania/Dia de Sorte (etapa 2): a faixa especial (time do coração /
+ *   mês da sorte, hits null no rateio) soma quando a escolha guardada no
+ *   jogo (special_choice) bate com o sorteado — comparação robusta a
+ *   caixa/acentos/UF. Jogo antigo sem escolha guardada NÃO ganha essa
+ *   faixa (não se inventa a escolha). Com dezenas extras, a faixa especial
+ *   é multiplicada pelo nº de apostas padrão contidas no jogo, C(n, k) —
+ *   cada aposta padrão carrega a mesma escolha (na Timemania n = k = 10
+ *   sempre, então o fator é 1).
+ * - A faixa de 0 acertos da Lotomania entra naturalmente, porque o rateio
+ *   a traz como "0 acertos".
  */
 import { getLotteryRule } from "@workspace/lottery-engine";
 
@@ -39,6 +52,8 @@ export interface PrizeTier {
   prizeAmount: number;
   /** Sorteio da faixa (Dupla Sena: 1 ou 2); null quando não informado. */
   drawIndex: number | null;
+  /** Faixa especial sem acertos: time do coração ou mês da sorte. */
+  special: "team" | "month" | null;
 }
 
 function parseNumber(value: unknown): number {
@@ -52,6 +67,98 @@ function parseNumber(value: unknown): number {
     : cleaned;
   const n = Number(normalized);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Minúsculas, sem acentos, espaços colapsados — base das comparações. */
+export function normalizeSpecialText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const MONTH_NAMES = [
+  "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
+
+/** Mês como nome normalizado; aceita "Novembro", "novembro" ou 1–12. */
+export function normalizeMonth(value: string | number | null | undefined): string | null {
+  if (value == null) return null;
+  const text = normalizeSpecialText(String(value));
+  if (!text) return null;
+  const asNumber = Number(text);
+  if (Number.isInteger(asNumber) && asNumber >= 1 && asNumber <= 12) {
+    return MONTH_NAMES[asNumber - 1];
+  }
+  return MONTH_NAMES.includes(text) ? text : null;
+}
+
+/**
+ * Nome de time normalizado para comparação: sem acento/caixa, sem sufixos
+ * societários ("SAF") e com apelidos conhecidos da fonte equalizados
+ * (ex.: "Sport Recife" × "SPORT/PE", "Athletico" × "Atlético").
+ * Devolve { base, uf } — uf pode ser null quando a fonte omite.
+ */
+export function normalizeTeam(
+  value: string | null | undefined,
+): { base: string; uf: string | null } | null {
+  if (!value) return null;
+  let text = normalizeSpecialText(value)
+    .replace(/[()]/g, " ")
+    .replace(/^\d+\s*-\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // UF no fim: "MANAUS/AM", "Manaus (AM)", "MANAUS - AM".
+  let uf: string | null = null;
+  const ufMatch = /[/\-]\s*([a-z]{2})$/.exec(text) ?? /\s([a-z]{2})$/.exec(text);
+  if (ufMatch && text.length > ufMatch[0].length) {
+    uf = ufMatch[1];
+    text = text.slice(0, text.length - ufMatch[0].length).trim();
+  }
+  text = text.replace(/\s+/g, " ").replace(/\bsaf\b/g, "").trim();
+  const aliases: Record<string, string> = {
+    "sport recife": "sport",
+    athletico: "atletico",
+    "red bull bragantino": "bragantino",
+    "vasco": "vasco da gama",
+  };
+  return { base: aliases[text] ?? text, uf };
+}
+
+/**
+ * A escolha do usuário bate com o time sorteado? Com UF dos dois lados, a
+ * UF precisa bater (América/MG ≠ América/RN); se um lado omite a UF, vale
+ * o nome. Sem escolha ou sem sorteado: false (nunca inventa).
+ */
+export function teamMatches(
+  chosen: string | null | undefined,
+  drawn: string | null | undefined,
+): boolean {
+  const a = normalizeTeam(chosen);
+  const b = normalizeTeam(drawn);
+  if (!a || !b || !a.base || !b.base) return false;
+  if (a.base !== b.base) return false;
+  if (a.uf && b.uf) return a.uf === b.uf;
+  return true;
+}
+
+export function monthMatches(
+  chosen: string | null | undefined,
+  drawn: string | null | undefined,
+): boolean {
+  const a = normalizeMonth(chosen);
+  const b = normalizeMonth(drawn);
+  return a != null && b != null && a === b;
+}
+
+function parseSpecialTier(description: string): "team" | "month" | null {
+  const desc = normalizeSpecialText(description);
+  if (desc.includes("time do coracao")) return "team";
+  if (desc.includes("mes da sorte")) return "month";
+  return null;
 }
 
 // Nomes de faixa sem número explícito (Caixa usa "Sena", "Quina", "Quadra"
@@ -95,7 +202,7 @@ function parseDrawIndex(raw: Record<string, unknown>, description: string): numb
 /**
  * Interpreta o rateio de um sorteio (objeto bruto da Caixa/mirror ou o
  * array do rateio direto). Devolve TODAS as faixas, na ordem da fonte —
- * quem calcula prêmio filtra as especiais/2º sorteio em calculatePrize.
+ * quem calcula prêmio filtra por sorteio/especial em calculatePrize.
  */
 export function parsePrizeTiers(data: unknown): PrizeTier[] {
   let rawList: unknown = null;
@@ -121,6 +228,7 @@ export function parsePrizeTiers(data: unknown): PrizeTier[] {
         winners: parseNumber(p.ganhadores ?? p.numeroDeGanhadores ?? p.numeroPessoas ?? p.vencedores),
         prizeAmount: parseNumber(p.valorPremio ?? p.premio ?? p.valor ?? p.valorLiquido),
         drawIndex: parseDrawIndex(p, description),
+        special: parseSpecialTier(description),
       };
     });
 }
@@ -136,9 +244,74 @@ export function combination(n: number, k: number): number {
   return Math.round(result);
 }
 
+/** Extras do sorteio/jogo para as faixas da etapa 2 (todos opcionais). */
+export interface PrizeExtras {
+  /** Dezenas do 2º sorteio (Dupla Sena), quando a fonte as traz. */
+  secondDrawNumbers?: number[] | null;
+  /** Time do coração sorteado (Timemania), como veio da fonte. */
+  drawnTeam?: string | null;
+  /** Mês da sorte sorteado (Dia de Sorte), como veio da fonte. */
+  drawnMonth?: string | null;
+  /** Escolha guardada no jogo: time (Timemania) ou mês (Dia de Sorte). */
+  specialChoice?: string | null;
+}
+
+function toNumberArray(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const nums = value.map(Number).filter((n) => Number.isFinite(n));
+  return nums.length > 0 ? nums : null;
+}
+
+function toTextOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/**
+ * Extrai os extras da etapa 2 de um sorteio já adaptado (LatestDraw de
+ * lotteryData.ts) ou bruto de qualquer fonte conhecida:
+ * - superfacil: segundo_sorteio.dezenas, time_do_coracao, mes_da_sorte;
+ * - Caixa: listaDezenasSegundoSorteio e nomeTimeCoracaoMesSorte (o mesmo
+ *   campo serve para time na Timemania e mês no Dia de Sorte — a
+ *   modalidade desambigua);
+ * - adaptado: dezenasSegundoSorteio, timeDoCoracao, mesDaSorte.
+ * Campo ausente na fonte → null (nunca inventado).
+ */
+export function prizeExtrasFromDraw(
+  lotteryId: string,
+  data: unknown,
+  specialChoice?: string | null,
+): PrizeExtras {
+  const extras: PrizeExtras = { specialChoice: specialChoice ?? null };
+  if (!data || typeof data !== "object") return extras;
+  const obj = data as Record<string, unknown>;
+  const segundo = obj.segundo_sorteio as Record<string, unknown> | null | undefined;
+  extras.secondDrawNumbers =
+    toNumberArray(obj.dezenasSegundoSorteio) ??
+    toNumberArray(obj.listaDezenasSegundoSorteio) ??
+    toNumberArray(segundo?.dezenas);
+  extras.drawnTeam =
+    toTextOrNull(obj.timeDoCoracao) ??
+    toTextOrNull(obj.time_do_coracao) ??
+    (lotteryId === "timemania" ? toTextOrNull(obj.nomeTimeCoracaoMesSorte) : null);
+  extras.drawnMonth =
+    toTextOrNull(obj.mesDaSorte) ??
+    toTextOrNull(obj.mes_da_sorte) ??
+    (lotteryId === "diadesorte" ? toTextOrNull(obj.nomeTimeCoracaoMesSorte) : null);
+  return extras;
+}
+
 export interface PrizeCalculation {
-  /** Acertos do jogo contra o sorteio (dezenas únicas). */
+  /**
+   * Acertos gravados no jogo: maior acerto entre os sorteios conferidos
+   * (Dupla Sena: max(1º, 2º); demais: acertos do sorteio único).
+   */
   hits: number;
+  /** Acertos no 1º sorteio (base do aprendizado, comparável ao esperado). */
+  hitsFirstDraw: number;
+  /** Acertos no 2º sorteio; null quando a fonte não o trouxe. */
+  hitsSecondDraw: number | null;
+  /** true quando a escolha (time/mês) bateu com o sorteado. */
+  specialMatched: boolean;
   /** Prêmio total em reais (0 sem rateio ou sem faixa premiada). */
   amount: number;
   /** amount formatado para a coluna prize_won ("0" quando não premiou). */
@@ -154,41 +327,82 @@ export function calculatePrize(
   selectedNumbers: number[],
   drawNumbers: number[],
   tiers: PrizeTier[],
+  extras: PrizeExtras = {},
 ): PrizeCalculation {
   const uniqueSelected = [...new Set(selectedNumbers.map(Number))];
-  const drawSet = new Set(drawNumbers.map(Number));
-  const hits = uniqueSelected.filter((n) => drawSet.has(n)).length;
+  const countHits = (draw: number[]) => {
+    const drawSet = new Set(draw.map(Number));
+    return uniqueSelected.filter((n) => drawSet.has(n)).length;
+  };
+  const hitsFirstDraw = countHits(drawNumbers);
+  const secondDraw = extras.secondDrawNumbers?.length ? extras.secondDrawNumbers : null;
+  const hitsSecondDraw = secondDraw ? countHits(secondDraw) : null;
+  const hits = Math.max(hitsFirstDraw, hitsSecondDraw ?? 0);
+  const specialMatched =
+    lotteryId === "timemania"
+      ? teamMatches(extras.specialChoice, extras.drawnTeam)
+      : lotteryId === "diadesorte"
+        ? monthMatches(extras.specialChoice, extras.drawnMonth)
+        : false;
+  const empty: PrizeCalculation = {
+    hits,
+    hitsFirstDraw,
+    hitsSecondDraw,
+    specialMatched,
+    amount: 0,
+    prizeWon: "0",
+  };
+
   const rule = getLotteryRule(lotteryId);
-  if (!rule || tiers.length === 0) {
-    return { hits, amount: 0, prizeWon: "0" };
-  }
+  if (!rule || tiers.length === 0) return empty;
 
   const n = uniqueSelected.length;
   const k = rule.minNumbers; // tamanho da aposta padrão da modalidade
-  if (n < k) return { hits, amount: 0, prizeWon: "0" };
+  if (n < k) return empty;
 
-  // Uma faixa por número de acertos (1º sorteio apenas; faixas especiais
-  // sem acertos — time/mês — ficam para a etapa 2).
-  const amountByHits = new Map<number, number>();
-  for (const tier of tiers) {
-    if (tier.hits == null) continue;
-    if (tier.drawIndex != null && tier.drawIndex > 1) continue;
-    if (!(tier.prizeAmount > 0)) continue;
-    const current = amountByHits.get(tier.hits);
-    if (current == null || tier.prizeAmount > current) {
-      amountByHits.set(tier.hits, tier.prizeAmount);
+  let amount = 0;
+
+  // Faixas de acertos, por sorteio. Faixa sem drawIndex conta só no 1º
+  // sorteio; o 2º só entra com as dezenas dele em mãos (Dupla Sena).
+  const draws: Array<{ index: number; hits: number }> = [
+    { index: 1, hits: hitsFirstDraw },
+  ];
+  if (hitsSecondDraw != null) draws.push({ index: 2, hits: hitsSecondDraw });
+
+  for (const draw of draws) {
+    // Uma faixa por número de acertos neste sorteio.
+    const amountByHits = new Map<number, number>();
+    for (const tier of tiers) {
+      if (tier.hits == null || tier.special != null) continue;
+      const tierDraw = tier.drawIndex ?? 1;
+      if (tierDraw !== draw.index) continue;
+      if (!(tier.prizeAmount > 0)) continue;
+      const current = amountByHits.get(tier.hits);
+      if (current == null || tier.prizeAmount > current) {
+        amountByHits.set(tier.hits, tier.prizeAmount);
+      }
+    }
+    for (const [t, tierAmount] of amountByHits) {
+      // Nº de apostas padrão contidas no jogo com exatamente t acertos.
+      const subBets = combination(draw.hits, t) * combination(n - draw.hits, k - t);
+      if (subBets > 0) amount += subBets * tierAmount;
     }
   }
 
-  let amount = 0;
-  for (const [t, tierAmount] of amountByHits) {
-    // Nº de apostas padrão contidas no jogo com exatamente t acertos.
-    const subBets = combination(hits, t) * combination(n - hits, k - t);
-    if (subBets > 0) amount += subBets * tierAmount;
+  // Faixa especial (time/mês): só com escolha guardada batendo com o
+  // sorteado, multiplicada pelas apostas padrão contidas no jogo.
+  if (specialMatched) {
+    const kind = lotteryId === "timemania" ? "team" : "month";
+    let specialAmount = 0;
+    for (const tier of tiers) {
+      if (tier.special !== kind) continue;
+      if (tier.prizeAmount > specialAmount) specialAmount = tier.prizeAmount;
+    }
+    if (specialAmount > 0) amount += combination(n, k) * specialAmount;
   }
 
   amount = Math.round(amount * 100) / 100;
-  return { hits, amount, prizeWon: amount > 0 ? amount.toFixed(2) : "0" };
+  return { ...empty, amount, prizeWon: amount > 0 ? amount.toFixed(2) : "0" };
 }
 
 /** true quando prize_won ainda não foi preenchido ("0", vazio, inválido). */
@@ -196,4 +410,11 @@ export function isPrizeWonMissing(prizeWon: string | null | undefined): boolean 
   if (prizeWon == null) return true;
   const n = Number(String(prizeWon).replace(",", "."));
   return !Number.isFinite(n) || n <= 0;
+}
+
+/** Valor numérico de prize_won (0 quando vazio/inválido). */
+export function prizeWonValue(prizeWon: string | null | undefined): number {
+  if (prizeWon == null) return 0;
+  const n = Number(String(prizeWon).replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }

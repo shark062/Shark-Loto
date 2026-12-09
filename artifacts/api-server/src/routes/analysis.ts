@@ -32,7 +32,7 @@ import {
   scoreEngineGamesAndReweight,
 } from "../lib/learningStore";
 import { logger } from "../lib/logger";
-import { parsePrizeTiers } from "../lib/prize";
+import { parsePrizeTiers, prizeExtrasFromDraw } from "../lib/prize";
 
 const router = Router();
 
@@ -99,12 +99,14 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
       latest.dataApuracao ?? null,
       latest.source,
       latest.stale ?? false,
+      prizeExtrasFromDraw(lotteryId, latest),
     );
     const scored = await scoreEngineGamesAndReweight(
       lotteryId,
       numbers,
       contestNumber,
       parsePrizeTiers(latest),
+      prizeExtrasFromDraw(lotteryId, latest),
     );
     res.json({
       lotteryId,
@@ -321,6 +323,11 @@ router.post("/:type/games", requireAuth, async (req: Request, res: Response) => 
           sharkContexto: { logic: g.logic, fitScore: g.fitScore, drawsAnalyzed: draws.length, objective: body.objective ?? null },
           matches: 0,
           prizeWon: "0",
+          // Etapa 2: time/mês escolhido (só Timemania/Dia de Sorte).
+          specialChoice:
+            (type === "timemania" || type === "diadesorte") && body.specialChoice
+              ? body.specialChoice
+              : null,
           contestNumber: nextContestNumber,
           status: "pending",
           hits: 0,

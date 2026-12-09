@@ -7,6 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useLotteryTypes, useNumberFrequencies, useLotteryDraws } from "@/hooks/useLotteryData";
 import { apiRequest } from "@/lib/queryClient";
+import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
+import { hasSpecialChoice } from "@/lib/specialChoice";
 import { 
   Target, 
   Flame, 
@@ -24,6 +26,8 @@ import {
 export default function ManualPicker() {
   const [selectedLottery, setSelectedLottery] = useState<string>('');
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
+  // Escolha especial (etapa 2): time do coração / mês da sorte.
+  const [specialChoice, setSpecialChoice] = useState<string>('');
   const { toast } = useToast();
 
   const { data: lotteryTypes, isLoading: lotteriesLoading } = useLotteryTypes();
@@ -35,6 +39,7 @@ export default function ManualPicker() {
   // Limpar seleção ao trocar de modalidade
   useEffect(() => {
     setSelectedNumbers([]);
+    setSpecialChoice('');
   }, [selectedLottery]);
 
   const getNumberFrequency = (number: number) => {
@@ -111,7 +116,10 @@ export default function ManualPicker() {
       await apiRequest('POST', '/api/user/games', {
         lotteryId: selectedLottery,
         selectedNumbers,
-        strategy: 'manual'
+        strategy: 'manual',
+        ...(hasSpecialChoice(selectedLottery) && specialChoice
+          ? { specialChoice }
+          : {}),
       });
 
       toast({
@@ -206,6 +214,12 @@ export default function ManualPicker() {
               ))}
             </SelectContent>
           </Select>
+
+          <SpecialChoiceSelector
+            lotteryId={selectedLottery}
+            value={specialChoice}
+            onChange={setSpecialChoice}
+          />
 
           {selectedLotteryData && (
             <div className="flex items-center gap-4">

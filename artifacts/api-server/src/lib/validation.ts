@@ -30,6 +30,14 @@ const strategySchema = z.enum(["hot", "cold", "mixed", "ai", "shark", "avancado"
  */
 const objectiveSchema = z.enum(["faixas", "cravar"]);
 
+/**
+ * Escolha especial do jogo (etapa 2 do prêmio): time do coração na
+ * Timemania ("Manaus/AM") ou mês da sorte no Dia de Sorte ("Novembro").
+ * Opcional — sem escolha, a faixa de time/mês simplesmente não entra na
+ * conferência. A rota só persiste para essas duas modalidades.
+ */
+const specialChoiceSchema = z.string().trim().min(1).max(80).optional();
+
 const pesosSchema = z
   .object({
     frequencia: z.number().min(0).max(1).optional(),
@@ -45,6 +53,7 @@ export const generateGamesSchema = z.object({
   strategy: strategySchema.optional().default("mixed"),
   pesos: pesosSchema.optional(),
   objective: objectiveSchema.optional(),
+  specialChoice: specialChoiceSchema,
 });
 
 /** Rota legada POST /api/lottery/generate — aceita os vários nomes históricos. */
@@ -73,6 +82,7 @@ export const saveGameSchema = z.object({
   sharkContexto: z.record(z.string(), z.unknown()).optional(),
   matches: z.number().int().min(0).optional(),
   prizeWon: z.string().max(50).optional(),
+  specialChoice: specialChoiceSchema,
   contestNumber: z.number().int().positive().optional(),
 });
 
@@ -159,6 +169,7 @@ export const analysisGamesSchema = z.object({
   gameSize: z.number().int().min(1).max(100).optional(),
   logic: z.enum(["balanced", "hot", "cold"]).optional(),
   objective: objectiveSchema.optional(),
+  specialChoice: specialChoiceSchema,
 });
 
 /** POST /api/analysis/learning/run — roda o aprendizado de uma modalidade. */

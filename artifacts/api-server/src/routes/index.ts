@@ -24,7 +24,15 @@ import {
   verifyPassword,
 } from "../lib/auth";
 import { logger } from "../lib/logger";
-import { calculatePrize, isPrizeWonMissing, parsePrizeTiers, type PrizeTier } from "../lib/prize";
+import {
+  calculatePrize,
+  normalizeMonth,
+  parsePrizeTiers,
+  prizeExtrasFromDraw,
+  prizeWonValue,
+  type PrizeExtras,
+  type PrizeTier,
+} from "../lib/prize";
 import {
   parseBody,
   generateGamesSchema,
@@ -37,6 +45,27 @@ import {
 } from "../lib/validation";
 
 const router: IRouter = Router();
+
+/**
+ * Escolha especial (etapa 2): só Timemania (time do coração) e Dia de
+ * Sorte (mês da sorte) guardam; nas demais modalidades é descartada.
+ * Mês inválido devolve undefined (a rota responde 400); ausência devolve
+ * null — jogo sem escolha não ganha a faixa de time/mês.
+ */
+function sanitizeSpecialChoice(
+  lotteryId: string,
+  choice: string | undefined,
+): string | null | undefined {
+  if (!choice) return null;
+  if (lotteryId === "timemania") return choice.trim();
+  if (lotteryId === "diadesorte") {
+    if (!normalizeMonth(choice)) return undefined;
+    // Guarda com a grafia canônica ("Novembro") para exibição.
+    const canonical = normalizeMonth(choice)!;
+    return canonical.charAt(0).toUpperCase() + canonical.slice(1);
+  }
+  return null;
+}
 
 router.use(healthRouter);
 
@@ -345,6 +374,7 @@ router.get("/user/games", requireAuth, async (req: Request, res: Response) => {
       sharkContexto: g.sharkContexto,
       matches: g.matches,
       prizeWon: g.prizeWon,
+      specialChoice: g.specialChoice,
       contestNumber: g.contestNumber,
       status: g.status,
       hits: g.hits,
@@ -367,13 +397,18 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       lotteryId, gameType, selectedNumbers, numbers,
       strategy, confidence, reasoning, dataSource,
       sharkScore, sharkOrigem, sharkContexto,
-      matches, prizeWon, contestNumber,
+      matches, prizeWon, contestNumber, specialChoice,
     } = body;
 
     const finalLotteryId = lotteryId || gameType || 'megasena';
     const finalNumbers   = selectedNumbers || numbers || [];
     if (finalNumbers.length === 0) {
       res.status(400).json({ message: "Informe os números do jogo" });
+      return;
+    }
+    const finalSpecialChoice = sanitizeSpecialChoice(finalLotteryId, specialChoice);
+    if (finalSpecialChoice === undefined) {
+      res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
       return;
     }
 
@@ -392,6 +427,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
         sharkContexto: sharkContexto || null,
         matches: matches ?? 0,
         prizeWon: prizeWon ?? '0',
+        specialChoice: finalSpecialChoice,
         contestNumber: contestNumber || null,
         status: 'pending',
         hits: 0,
@@ -413,6 +449,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       sharkContexto: inserted.sharkContexto,
       matches: inserted.matches,
       prizeWon: inserted.prizeWon,
+      specialChoice: inserted.specialChoice,
       contestNumber: inserted.contestNumber,
       status: inserted.status,
       hits: inserted.hits,
@@ -425,38 +462,51 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
 });
 
 // POST /api/user/games/check — confere jogos pendentes DO USUÁRIO contra o
-// último resultado real e grava o prêmio (prizeWon) a partir do rateio.
-// Também preenche retroativamente jogos já marcados won com prizeWon
-// zerado (conferidos antes desta correção ou quando a fonte ainda não
-// trazia o rateio): quando uma nova conferência roda e o rateio do
-// concurso está disponível, o valor real da faixa é gravado. Sem rateio
-// na fonte, prizeWon fica 0 — valor nunca é inventado (lib/prize.ts).
+// último resultado real e grava o prêmio (prizeWon) a partir do rateio,
+// incluindo as faixas da etapa 2: 2º sorteio da Dupla Sena (hits gravado =
+// maior acerto entre os dois sorteios) e time do coração/mês da sorte
+// quando a escolha guardada no jogo bate com o sorteado.
+// Retroativo: jogos já conferidos do concurso mais recente são
+// recalculados e o prêmio só SOBE — cobre prizeWon zerado (conferido
+// antes da correção ou sem rateio na fonte), prêmio parcial (só 1º
+// sorteio) e jogo marcado lost que premiava no 2º sorteio/time/mês.
+// Sem rateio na fonte, prizeWon fica como está — valor nunca é inventado
+// (lib/prize.ts).
 router.post("/user/games/check", requireAuth, async (req: Request, res: Response) => {
   try {
-    // 1. Jogos pendentes + jogos já premiados com o prêmio ainda zerado
+    // 1. Jogos pendentes + jogos já conferidos recentes (candidatos ao
+    // retroativo; o filtro do concurso exato acontece depois da busca).
     const pendingGames = await db
       .select()
       .from(userGamesTable)
       .where(and(eq(userGamesTable.status, 'pending'), eq(userGamesTable.userId, req.user!.id)));
 
-    const wonWithoutPrize = (await db
+    const checkedGames = await db
       .select()
       .from(userGamesTable)
       .where(and(
-        eq(userGamesTable.status, 'won'),
+        inArray(userGamesTable.status, ['won', 'lost']),
         eq(userGamesTable.userId, req.user!.id),
-        inArray(userGamesTable.prizeWon, ['0', '0.00', '0.0', '']),
-      ))).filter(g => isPrizeWonMissing(g.prizeWon));
+      ))
+      .orderBy(desc(userGamesTable.createdAt))
+      .limit(500);
 
-    if (pendingGames.length === 0 && wonWithoutPrize.length === 0) {
+    if (pendingGames.length === 0 && checkedGames.length === 0) {
       res.json({ updatedCount: 0, checked: 0, skipped: 0 }); return;
     }
 
     // 2. Loterias únicas presentes nos jogos a conferir/preencher
-    const lotteryIds = [...new Set([...pendingGames, ...wonWithoutPrize].map(g => g.lotteryId))];
+    const lotteryIds = [...new Set([...pendingGames, ...checkedGames].map(g => g.lotteryId))];
 
-    // 3. Busca o último resultado (com rateio, quando a fonte traz) de cada loteria
-    const drawResults: Record<string, { numbers: number[]; contestNumber: number; drawDate: string; prizeTiers: PrizeTier[] }> = {};
+    // 3. Busca o último resultado (com rateio e extras da etapa 2, quando
+    // a fonte traz) de cada loteria
+    const drawResults: Record<string, {
+      numbers: number[];
+      contestNumber: number;
+      drawDate: string;
+      prizeTiers: PrizeTier[];
+      prizeExtras: Omit<PrizeExtras, 'specialChoice'>;
+    }> = {};
 
     await Promise.allSettled(
       lotteryIds.map(async (lotteryId) => {
@@ -472,6 +522,7 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
             contestNumber: data.numero || data.contestNumber || 0,
             drawDate: data.dataApuracao || '',
             prizeTiers: parsePrizeTiers(data),
+            prizeExtras: prizeExtrasFromDraw(lotteryId, data),
           };
         }
       })
@@ -506,13 +557,17 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       }
 
       const gameNumbers  = game.selectedNumbers as number[];
-      // Prêmio pelo rateio (inclui dezenas extras via soma combinatória).
+      // Prêmio pelo rateio (dezenas extras via soma combinatória em cada
+      // sorteio; faixa de time/mês só com escolha guardada batendo).
       // Sem rateio, amount = 0 e prizeWon não é tocado.
-      const prize        = calculatePrize(game.lotteryId, gameNumbers, draw.numbers, draw.prizeTiers);
+      const prize        = calculatePrize(game.lotteryId, gameNumbers, draw.numbers, draw.prizeTiers, {
+        ...draw.prizeExtras,
+        specialChoice: game.specialChoice,
+      });
       const hitsCount    = prize.hits;
       const minHits      = MIN_HITS[game.lotteryId] ?? Math.ceil(gameNumbers.length * 0.6);
-      // amount > 0 cobre a faixa de 0 acertos da Lotomania, que o
-      // mínimo de acertos sozinho marcaria como lost.
+      // amount > 0 cobre a faixa de 0 acertos da Lotomania e as faixas de
+      // time/mês, que o mínimo de acertos sozinho marcaria como lost.
       const won          = hitsCount >= minHits || prize.amount > 0;
 
       await db
@@ -529,10 +584,11 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       updatedCount++;
     }
 
-    // 5. Retroativo: jogo já won com prêmio zerado recebe o valor da faixa
-    // quando o rateio do concurso dele está disponível. Só o concurso
-    // exato — rateio de outro concurso nunca é aplicado.
-    for (const game of wonWithoutPrize) {
+    // 5. Retroativo: jogo já conferido do concurso mais recente é
+    // recalculado com o rateio/extras atuais e o prêmio só sobe (nunca
+    // rebaixa). Só o concurso exato — rateio de outro concurso nunca é
+    // aplicado. Jogo sem escolha guardada não ganha faixa de time/mês.
+    for (const game of checkedGames) {
       const draw = drawResults[game.lotteryId];
       if (!draw || game.contestNumber == null || game.contestNumber !== draw.contestNumber) {
         continue;
@@ -542,11 +598,12 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
         game.selectedNumbers as number[],
         draw.numbers,
         draw.prizeTiers,
+        { ...draw.prizeExtras, specialChoice: game.specialChoice },
       );
-      if (prize.amount <= 0) continue; // sem rateio/faixa — continua 0
+      if (prize.amount <= prizeWonValue(game.prizeWon)) continue;
       await db
         .update(userGamesTable)
-        .set({ prizeWon: prize.prizeWon })
+        .set({ prizeWon: prize.prizeWon, status: 'won', matches: prize.hits, hits: prize.hits })
         .where(eq(userGamesTable.id, game.id));
       updatedCount++;
     }
@@ -581,6 +638,7 @@ router.get("/games", requireAuth, async (req: Request, res: Response) => {
       sharkContexto: g.sharkContexto,
       matches: g.matches,
       prizeWon: g.prizeWon,
+      specialChoice: g.specialChoice,
       contestNumber: g.contestNumber,
       status: g.status,
       hits: g.hits,
@@ -661,7 +719,14 @@ const STRATEGY_REASONING: Record<string, string> = {
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
   const body = parseBody(generateGamesSchema, req, res);
   if (!body) return;
-  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed', objective } = body;
+  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed', objective, specialChoice } = body;
+  // Etapa 2: time do coração (Timemania) / mês da sorte (Dia de Sorte)
+  // escolhido pelo usuário vale para todos os jogos gerados nesta chamada.
+  const finalSpecialChoice = sanitizeSpecialChoice(lotteryId, specialChoice);
+  if (finalSpecialChoice === undefined) {
+    res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
+    return;
+  }
 
   const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
   // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
@@ -758,6 +823,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       },
       matches: 0,
       prizeWon: '0',
+      specialChoice: finalSpecialChoice,
       contestNumber: nextContestNumber,
       status: 'pending',
       hits: 0,
@@ -778,6 +844,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       sharkContexto: g.sharkContexto,
       matches: g.matches,
       prizeWon: g.prizeWon,
+      specialChoice: g.specialChoice,
       contestNumber: g.contestNumber,
       createdAt: g.createdAt.toISOString(),
     }));

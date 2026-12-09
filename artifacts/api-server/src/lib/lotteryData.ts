@@ -132,6 +132,12 @@ export interface LatestDraw {
   dezenas?: string[];
   listaDezenas?: string[];
   dezenasOrdemSorteio?: string[];
+  /** Dezenas do 2º sorteio (Dupla Sena), quando a fonte as traz. */
+  dezenasSegundoSorteio?: string[];
+  /** Time do coração sorteado (Timemania), ex.: "MANAUS/AM". */
+  timeDoCoracao?: string;
+  /** Mês da sorte sorteado (Dia de Sorte), ex.: "Novembro". */
+  mesDaSorte?: string;
   dataApuracao?: string;
   valorEstimadoProximoConcurso?: number;
   numeroConcursoProximo?: number;
@@ -238,7 +244,41 @@ function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null
   return null;
 }
 
-function adaptSuperfacil(raw: Record<string, unknown>): Record<string, unknown> | null {
+// Extras da etapa 2 do prêmio, nos nomes de cada fonte (conferidos no JSON
+// bruto do superfacil em 2026-12-09: segundo_sorteio.dezenas, time_do_coracao,
+// mes_da_sorte; na Caixa: listaDezenasSegundoSorteio e
+// nomeTimeCoracaoMesSorte — mesmo campo para time/mês, a modalidade
+// desambigua). Campo ausente/nulo na fonte → undefined, nunca inventado.
+function drawExtras(
+  lotteryId: string | undefined,
+  raw: Record<string, unknown>,
+): { dezenasSegundoSorteio?: string[]; timeDoCoracao?: string; mesDaSorte?: string } {
+  const segundo = raw.segundo_sorteio as { dezenas?: unknown } | null | undefined;
+  const segundoDezenas =
+    (Array.isArray(raw.dezenasSegundoSorteio) ? raw.dezenasSegundoSorteio : undefined) ??
+    (Array.isArray(raw.listaDezenasSegundoSorteio) ? raw.listaDezenasSegundoSorteio : undefined) ??
+    (Array.isArray(segundo?.dezenas) ? segundo.dezenas : undefined);
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  return {
+    dezenasSegundoSorteio:
+      segundoDezenas && segundoDezenas.length > 0
+        ? segundoDezenas.map(n => String(n).padStart(2, '0'))
+        : undefined,
+    timeDoCoracao:
+      text(raw.timeDoCoracao) ??
+      text(raw.time_do_coracao) ??
+      (lotteryId === 'timemania' ? text(raw.nomeTimeCoracaoMesSorte) : undefined),
+    mesDaSorte:
+      text(raw.mesDaSorte) ??
+      text(raw.mes_da_sorte) ??
+      (lotteryId === 'diadesorte' ? text(raw.nomeTimeCoracaoMesSorte) : undefined),
+  };
+}
+
+export function adaptSuperfacil(
+  raw: Record<string, unknown>,
+  lotteryId?: string,
+): Record<string, unknown> | null {
   const concurso = Number(raw.concurso);
   const dezenas = raw.dezenas as number[] | undefined;
   const data = typeof raw.data === 'string' ? raw.data : '';
@@ -250,6 +290,7 @@ function adaptSuperfacil(raw: Record<string, unknown>): Record<string, unknown> 
     dezenasOrdemSorteio: Array.isArray(raw.ordem_sorteio)
       ? (raw.ordem_sorteio as number[]).map(n => String(n).padStart(2, '0'))
       : undefined,
+    ...drawExtras(lotteryId, raw),
     dataApuracao: toBRDate(data) ?? data,
     acumulado: raw.acumulou ?? false,
     valorArrecadado: raw.arrecadacao ?? 0,
@@ -260,7 +301,7 @@ function adaptSuperfacil(raw: Record<string, unknown>): Record<string, unknown> 
   };
 }
 
-function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<string, unknown> | null {
+export function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<string, unknown> | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
   // O Heroku nem sempre devolve o histórico ordenado: o elemento [0] já foi
   // visto desatualizado (concurso anterior ao mais recente). Ordena por
@@ -280,6 +321,9 @@ function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<string, 
     numero: concurso,
     dezenas,
     dezenasOrdemSorteio: el.dezenasOrdemSorteio,
+    // Extras da etapa 2 quando este mirror os traz (hoje o Heroku não traz
+    // rateio nem 2º sorteio/time/mês — ficam undefined, sem inventar).
+    ...drawExtras(rule?.id, el),
     dataApuracao: data,
     numeroConcursoProximo: concurso + 1,
     dataProximoConcurso: rule && drawDate ? nextDrawDateStr(rule, drawDate) ?? undefined : undefined,
@@ -311,11 +355,15 @@ export async function fetchLatestDraw(
       continue;
     }
     if (fb.format === 'superfacil') {
-      data = adaptSuperfacil(raw as Record<string, unknown>);
+      data = adaptSuperfacil(raw as Record<string, unknown>, lotteryId);
     } else if (fb.format === 'array') {
       data = adaptArrayDraw(raw, rule);
     } else if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      data = raw as Record<string, unknown>;
+      // Caixa/mirrors no formato Caixa: normaliza os extras da etapa 2
+      // (listaDezenasSegundoSorteio, nomeTimeCoracaoMesSorte) para os
+      // campos únicos dezenasSegundoSorteio/timeDoCoracao/mesDaSorte.
+      const rawObj = raw as Record<string, unknown>;
+      data = { ...rawObj, ...drawExtras(lotteryId, rawObj) };
     } else {
       data = null;
     }

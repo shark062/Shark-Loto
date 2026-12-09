@@ -44,7 +44,12 @@ import {
   type ScoredResult,
 } from "@workspace/lottery-engine";
 import { logger } from "./logger";
-import { calculatePrize, isPrizeWonMissing, type PrizeTier } from "./prize";
+import {
+  calculatePrize,
+  prizeWonValue,
+  type PrizeExtras,
+  type PrizeTier,
+} from "./prize";
 
 type Executor = Pick<typeof db, "select" | "insert" | "update">;
 
@@ -179,6 +184,12 @@ export async function getLastLearningEvent(lotteryId: string): Promise<LastLearn
  * promovida (números/fonte/stale atualizados) — sem isso, um concurso
  * gravado como desatualizado nunca entraria no catch-up do aprendizado.
  */
+export interface DrawExtras {
+  secondDrawNumbers?: number[] | null;
+  drawnTeam?: string | null;
+  drawnMonth?: string | null;
+}
+
 export async function persistDraw(
   lotteryId: string,
   contestNumber: number,
@@ -186,10 +197,22 @@ export async function persistDraw(
   drawDate: string | null,
   source: string,
   stale: boolean,
+  extras: DrawExtras = {},
 ): Promise<boolean> {
+  const extraValues = {
+    secondDrawNumbers: extras.secondDrawNumbers?.length ? extras.secondDrawNumbers : null,
+    drawnTeam: extras.drawnTeam ?? null,
+    drawnMonth: extras.drawnMonth ?? null,
+  };
   try {
     const [existing] = await db
-      .select({ id: drawHistoryTable.id, stale: drawHistoryTable.stale })
+      .select({
+        id: drawHistoryTable.id,
+        stale: drawHistoryTable.stale,
+        secondDrawNumbers: drawHistoryTable.secondDrawNumbers,
+        drawnTeam: drawHistoryTable.drawnTeam,
+        drawnMonth: drawHistoryTable.drawnMonth,
+      })
       .from(drawHistoryTable)
       .where(
         and(
@@ -202,14 +225,29 @@ export async function persistDraw(
       if (existing.stale && !stale) {
         await db
           .update(drawHistoryTable)
-          .set({ numbers, drawDate, source, stale: false })
+          .set({ numbers, drawDate, source, stale: false, ...extraValues })
+          .where(eq(drawHistoryTable.id, existing.id));
+      } else if (
+        // Completa extras que faltavam (ex.: gravado por fonte sem 2º
+        // sorteio/time/mês e agora a fonte trouxe) — sem apagar os que já há.
+        (existing.secondDrawNumbers == null && extraValues.secondDrawNumbers != null) ||
+        (existing.drawnTeam == null && extraValues.drawnTeam != null) ||
+        (existing.drawnMonth == null && extraValues.drawnMonth != null)
+      ) {
+        await db
+          .update(drawHistoryTable)
+          .set({
+            secondDrawNumbers: existing.secondDrawNumbers ?? extraValues.secondDrawNumbers,
+            drawnTeam: existing.drawnTeam ?? extraValues.drawnTeam,
+            drawnMonth: existing.drawnMonth ?? extraValues.drawnMonth,
+          })
           .where(eq(drawHistoryTable.id, existing.id));
       }
       return false;
     }
     const inserted = await db
       .insert(drawHistoryTable)
-      .values({ lotteryId, contestNumber, numbers, drawDate, source, stale })
+      .values({ lotteryId, contestNumber, numbers, drawDate, source, stale, ...extraValues })
       .onConflictDoNothing()
       .returning({ id: drawHistoryTable.id });
     return inserted.length > 0;
@@ -237,6 +275,9 @@ export async function getStoredDraws(lotteryId: string, count: number): Promise<
 export interface PendingStoredContest {
   contestNumber: number;
   numbers: number[];
+  secondDrawNumbers: number[] | null;
+  drawnTeam: string | null;
+  drawnMonth: string | null;
 }
 
 /**
@@ -253,6 +294,9 @@ export async function getPendingStoredContests(
       .select({
         contestNumber: drawHistoryTable.contestNumber,
         numbers: drawHistoryTable.numbers,
+        secondDrawNumbers: drawHistoryTable.secondDrawNumbers,
+        drawnTeam: drawHistoryTable.drawnTeam,
+        drawnMonth: drawHistoryTable.drawnMonth,
       })
       .from(drawHistoryTable)
       .leftJoin(
@@ -274,6 +318,9 @@ export async function getPendingStoredContests(
     return rows.map((r) => ({
       contestNumber: r.contestNumber,
       numbers: r.numbers as number[],
+      secondDrawNumbers: (r.secondDrawNumbers as number[] | null) ?? null,
+      drawnTeam: r.drawnTeam ?? null,
+      drawnMonth: r.drawnMonth ?? null,
     }));
   } catch (err) {
     logger.warn({ err, lotteryId }, "learningStore: sem banco — sem catch-up");
@@ -490,6 +537,12 @@ export interface LearnOptions {
    * re-pesar o aprendizado.
    */
   prizeTiers?: PrizeTier[];
+  /**
+   * Extras da etapa 2 do sorteio (2º sorteio da Dupla Sena, time/mês
+   * sorteados), quando a fonte os traz. A escolha de cada jogo vem da
+   * coluna special_choice; sem extras/escolha, essas faixas ficam de fora.
+   */
+  prizeExtras?: Omit<PrizeExtras, "specialChoice">;
 }
 
 /**
@@ -569,14 +622,17 @@ async function learnFromContestLocked(
               ),
             );
           for (const game of games.filter(isAutomaticGame)) {
-            if (!isPrizeWonMissing(game.prizeWon)) continue;
             const prize = calculatePrize(
               lotteryId,
               (game.selectedNumbers ?? []) as number[],
               drawNumbers,
               opts.prizeTiers,
+              { ...opts.prizeExtras, specialChoice: game.specialChoice },
             );
-            if (prize.amount <= 0) continue;
+            // Só completa/corrige para cima: prêmio zerado ou parcial
+            // (ex.: conferido só com o 1º sorteio da Dupla Sena) recebe o
+            // valor completo; nunca rebaixa um prêmio já gravado.
+            if (prize.amount <= prizeWonValue(game.prizeWon)) continue;
             await tx
               .update(userGamesTable)
               .set({
@@ -633,7 +689,11 @@ async function learnFromContestLocked(
         // Prêmio pelo rateio (dezenas extras via soma combinatória em
         // lib/prize.ts). Sem rateio, amount = 0 e prizeWon não é tocado —
         // uma conferência anterior que já preencheu nunca é apagada.
-        const prize = calculatePrize(lotteryId, nums, drawNumbers, opts.prizeTiers ?? []);
+        const prize = calculatePrize(lotteryId, nums, drawNumbers, opts.prizeTiers ?? [], {
+          ...opts.prizeExtras,
+          specialChoice: game.specialChoice,
+        });
+        // hits gravado = maior acerto entre os sorteios (Dupla Sena).
         const hits = prize.hits;
         // amount > 0 cobre a faixa de 0 acertos da Lotomania.
         const won = hits >= rule.minHits || prize.amount > 0;
@@ -649,7 +709,9 @@ async function learnFromContestLocked(
           .where(eq(userGamesTable.id, game.id));
         results.push({
           logic: logicFromGame(game),
-          hits,
+          // Aprendizado pontua pelo 1º sorteio: é o acerto comparável ao
+          // esperado de um sorteio (o 2º da Dupla Sena dobraria a média).
+          hits: prize.hitsFirstDraw,
           expectedHits: expectedHitsForGame(rule, nums.length),
         });
       }
@@ -713,9 +775,11 @@ export async function scoreEngineGamesAndReweight(
   drawNumbers: number[],
   contestNumber: number,
   prizeTiers?: PrizeTier[],
+  prizeExtras?: Omit<PrizeExtras, "specialChoice">,
 ): Promise<LearnResult> {
   return learnFromContest(lotteryId, drawNumbers, contestNumber, {
     includeUnassigned: true,
     prizeTiers,
+    prizeExtras,
   });
 }

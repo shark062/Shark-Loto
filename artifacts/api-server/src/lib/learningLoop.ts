@@ -45,7 +45,7 @@ import {
   persistDraw,
 } from "./learningStore";
 import { logger } from "./logger";
-import { parsePrizeTiers } from "./prize";
+import { parsePrizeTiers, prizeExtrasFromDraw } from "./prize";
 
 export interface LearningLoopDeps {
   fetchLatest: (lotteryId: string, opts?: { bypassCache?: boolean }) => Promise<LatestDraw | null>;
@@ -144,6 +144,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
         latest.dataApuracao ?? null,
         latest.source,
         false,
+        prizeExtrasFromDraw(lotteryId, latest),
       );
       if (isNew) {
         logger.info(
@@ -189,6 +190,16 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       // faixas); catch-up de concurso antigo aprende sem prêmio e o
       // valor é preenchido depois pela conferência, se o rateio aparecer.
       prizeTiers: isFreshContest && latest ? parsePrizeTiers(latest) : undefined,
+      // Extras da etapa 2: do sorteio fresco ou dos persistidos no
+      // histórico (catch-up confere 2º sorteio/time/mês também).
+      prizeExtras:
+        isFreshContest && latest
+          ? prizeExtrasFromDraw(lotteryId, latest)
+          : {
+              secondDrawNumbers: contest.secondDrawNumbers,
+              drawnTeam: contest.drawnTeam,
+              drawnMonth: contest.drawnMonth,
+            },
     });
     if (!learned.alreadyLearned) {
       logger.info(
@@ -213,7 +224,11 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       lotteryId,
       drawNumbers(latest),
       freshContest,
-      { includeUnassigned: true, prizeTiers: parsePrizeTiers(latest) },
+      {
+        includeUnassigned: true,
+        prizeTiers: parsePrizeTiers(latest),
+        prizeExtras: prizeExtrasFromDraw(lotteryId, latest),
+      },
     );
     if (backfill.prizesBackfilled && backfill.prizesBackfilled > 0) {
       logger.info(

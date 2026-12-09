@@ -31,7 +31,7 @@ import {
 import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "./lotteryData";
 import { callBestProvider } from "./aiProviders";
 import { logger } from "./logger";
-import { parsePrizeTiers } from "./prize";
+import { parsePrizeTiers, prizeExtrasFromDraw } from "./prize";
 import {
   getLearningState,
   persistDraw,
@@ -160,6 +160,7 @@ export async function runAnalysisPipeline(
           latest.dataApuracao ?? null,
           source,
           latest.stale ?? false,
+          prizeExtrasFromDraw(lotteryId, latest),
         );
       }
       // Só o concurso mais recente é persistido aqui: o número dele é
@@ -177,6 +178,7 @@ export async function runAnalysisPipeline(
           latestNumbers,
           latestContest,
           latest ? parsePrizeTiers(latest) : undefined,
+          latest ? prizeExtrasFromDraw(lotteryId, latest) : undefined,
         );
         learning = { state: scored.state, events: scored.events };
       } else {

@@ -100,6 +100,12 @@ export async function runMigrations(): Promise<void> {
       ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "user_id" integer REFERENCES "users" ("id");
       CREATE INDEX IF NOT EXISTS "user_games_user_id_idx" ON "user_games" ("user_id");
 
+      -- Etapa 2 do prêmio: escolha especial do jogo (time do coração na
+      -- Timemania / mês da sorte no Dia de Sorte). NULL = sem escolha
+      -- guardada (jogos antigos e demais modalidades) — a faixa de
+      -- time/mês não é inventada para esses jogos.
+      ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "special_choice" text;
+
       -- Histórico de sorteios (7.2 — Fase 4): um sorteio por concurso.
       CREATE TABLE IF NOT EXISTS "draw_history" (
         "id" serial PRIMARY KEY,
@@ -113,6 +119,13 @@ export async function runMigrations(): Promise<void> {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS "draw_history_lottery_contest_unique_idx" ON "draw_history" ("lottery_id", "contest_number");
       CREATE INDEX IF NOT EXISTS "draw_history_lottery_id_idx" ON "draw_history" ("lottery_id");
+
+      -- Etapa 2 do prêmio no histórico: 2º sorteio (Dupla Sena) e
+      -- time/mês sorteados, quando a fonte os traz — o catch-up do
+      -- aprendizado confere o prêmio completo com esses extras.
+      ALTER TABLE "draw_history" ADD COLUMN IF NOT EXISTS "second_draw_numbers" jsonb;
+      ALTER TABLE "draw_history" ADD COLUMN IF NOT EXISTS "drawn_team" text;
+      ALTER TABLE "draw_history" ADD COLUMN IF NOT EXISTS "drawn_month" text;
 
       -- Estado do aprendizado contínuo (Fase 4): mistura das lógicas do motor
       -- por modalidade + acertos conferidos vs esperados.

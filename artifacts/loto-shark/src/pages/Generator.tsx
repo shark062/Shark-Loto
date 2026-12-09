@@ -51,6 +51,8 @@ import { gerarRelatorio, getEmojiEstrategia, type Relatorio } from "@/core/shark
 import { salvarJogosGerados, toSavedGame } from "@/core/sharkSavedGames";
 import BettingPlatformIntegration from "@/components/BettingPlatformIntegration";
 import ObjectiveSelector from "@/components/ObjectiveSelector";
+import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
+import { hasSpecialChoice } from "@/lib/specialChoice";
 import { LOTTERIES as LOTTERY_RULES } from "@/lib/caixaApi";
 import {
   getLotteryRule,
@@ -140,6 +142,10 @@ export default function Generator() {
   // Objetivo do jogo: faixas (padrão) ou cravar. Trocar o objetivo nunca
   // preenche nem altera os campos de dezenas/jogos (regra do Alex).
   const [objective, setObjective] = useState<GameObjective>("faixas");
+  // Escolha especial (etapa 2): time do coração (Timemania) / mês da
+  // sorte (Dia de Sorte). Vale para todos os jogos gerados na chamada e
+  // fica guardada neles para a conferência somar a faixa de time/mês.
+  const [specialChoice, setSpecialChoice] = useState("");
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
@@ -247,6 +253,9 @@ export default function Generator() {
   const generateGamesMutation = useMutation({
     mutationFn: async (data: GenerateGameForm) => {
       const payload: any = { ...data, objective };
+      if (hasSpecialChoice(data.lotteryId) && specialChoice) {
+        payload.specialChoice = specialChoice;
+      }
       if (data.strategy === 'shark') {
         payload.pesos = carregarPesos();
       }
@@ -360,6 +369,7 @@ export default function Generator() {
   // Limpar seleção ao trocar de modalidade
   useEffect(() => {
     setSelectedNumbers([]);
+    setSpecialChoice("");
   }, [selectedLotteryId]);
 
   const getStrategyInfo = (strategy: string) => {
@@ -497,6 +507,13 @@ export default function Generator() {
                     <p className="text-destructive text-sm mt-1">{form.formState.errors.lotteryId.message}</p>
                   )}
                 </div>
+
+                {/* Time do coração / mês da sorte (Timemania/Dia de Sorte) */}
+                <SpecialChoiceSelector
+                  lotteryId={selectedLotteryId}
+                  value={specialChoice}
+                  onChange={setSpecialChoice}
+                />
 
                 {/* Objetivo — hidden for manual mode */}
                 {form.watch('strategy') !== 'manual' && (

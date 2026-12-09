@@ -24,6 +24,11 @@ export const userGamesTable = pgTable("user_games", {
   userId: integer("user_id").references(() => usersTable.id),
   lotteryId: text("lottery_id").notNull(),
   selectedNumbers: jsonb("selected_numbers").notNull().$type<number[]>(),
+  // Escolha especial do jogo (etapa 2 do prêmio): time do coração na
+  // Timemania ("Manaus/AM") ou mês da sorte no Dia de Sorte ("Novembro").
+  // NULL nas demais modalidades e em jogos antigos — sem escolha guardada,
+  // a faixa de time/mês nunca é inventada na conferência.
+  specialChoice: text("special_choice"),
   strategy: text("strategy").notNull().default("mixed"),
   confidence: numeric("confidence"),
   reasoning: text("reasoning"),
@@ -94,6 +99,12 @@ export const drawHistoryTable = pgTable("draw_history", {
   lotteryId: text("lottery_id").notNull(),
   contestNumber: integer("contest_number").notNull(),
   numbers: jsonb("numbers").notNull().$type<number[]>(),
+  // Extras da etapa 2 do prêmio (quando a fonte os traz): dezenas do 2º
+  // sorteio da Dupla Sena e time/mês sorteados — para o catch-up do
+  // aprendizado conferir o prêmio completo mesmo fora do concurso atual.
+  secondDrawNumbers: jsonb("second_draw_numbers").$type<number[]>(),
+  drawnTeam: text("drawn_team"),
+  drawnMonth: text("drawn_month"),
   drawDate: text("draw_date"),
   source: text("source"),
   stale: boolean("stale").notNull().default(false),

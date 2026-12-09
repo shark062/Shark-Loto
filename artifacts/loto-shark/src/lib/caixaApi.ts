@@ -11,15 +11,20 @@
  * ✅ Prêmio correto (valorEstimadoProximoConcurso oficial)
  */
 
+// drawDays espelha lib/lottery-engine/src/rules.ts (fonte única) — manter
+// os valores idênticos nas cópias. Calendário conferido em 09/12/2026 contra
+// a fonte superfacil: sem sorteio aos sábados; o de sábado virou domingo.
+// drawTime 20:50 em todos os dias por definição do Alex (fontes citam o
+// sorteio de domingo às 11h — incerteza sinalizada, horário NÃO alterado).
 export const LOTTERIES = [
-  { id: "megasena",   displayName: "Mega-Sena",    emoji: "💎", minNumbers: 6,  maxNumbers: 15, totalNumbers: 60,  drawDays: ["Terça","Quinta","Sábado"],           drawTime: "20:50", isActive: true },
-  { id: "lotofacil",  displayName: "Lotofácil",    emoji: "⭐", minNumbers: 15, maxNumbers: 20, totalNumbers: 25,  drawDays: ["Seg","Ter","Qua","Qui","Sex","Sáb"], drawTime: "20:50", isActive: true },
-  { id: "quina",      displayName: "Quina",        emoji: "🪙", minNumbers: 5,  maxNumbers: 15, totalNumbers: 80,  drawDays: ["Seg","Ter","Qua","Qui","Sex","Sáb"], drawTime: "20:50", isActive: true },
-  { id: "lotomania",  displayName: "Lotomania",    emoji: "♾️", minNumbers: 50, maxNumbers: 50, totalNumbers: 100, drawDays: ["Seg","Qua","Sex"],                   drawTime: "20:50", isActive: true },
-  { id: "duplasena",  displayName: "Dupla Sena",   emoji: "👑", minNumbers: 6,  maxNumbers: 15, totalNumbers: 50,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
-  { id: "timemania",  displayName: "Timemania",    emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
-  { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7,  maxNumbers: 15, totalNumbers: 31,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
-  { id: "supersete",  displayName: "Super Sete",   emoji: "7️⃣", minNumbers: 7,  maxNumbers: 7,  totalNumbers: 10,  drawDays: ["Ter","Qui","Sáb"],                   drawTime: "20:50", isActive: true },
+  { id: "megasena",   displayName: "Mega-Sena",    emoji: "💎", minNumbers: 6,  maxNumbers: 15, totalNumbers: 60,  drawDays: ["Ter", "Qui", "Dom"],           drawTime: "20:50", isActive: true },
+  { id: "lotofacil",  displayName: "Lotofácil",    emoji: "⭐", minNumbers: 15, maxNumbers: 20, totalNumbers: 25,  drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "20:50", isActive: true },
+  { id: "quina",      displayName: "Quina",        emoji: "🪙", minNumbers: 5,  maxNumbers: 15, totalNumbers: 80,  drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "20:50", isActive: true },
+  { id: "lotomania",  displayName: "Lotomania",    emoji: "♾️", minNumbers: 50, maxNumbers: 50, totalNumbers: 100, drawDays: ["Seg", "Qua", "Sex"],                   drawTime: "20:50", isActive: true },
+  { id: "duplasena",  displayName: "Dupla Sena",   emoji: "👑", minNumbers: 6,  maxNumbers: 15, totalNumbers: 50,  drawDays: ["Seg", "Qua", "Sex"],                   drawTime: "20:50", isActive: true },
+  { id: "timemania",  displayName: "Timemania",    emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80,  drawDays: ["Ter", "Qui", "Dom"],                   drawTime: "20:50", isActive: true },
+  { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7,  maxNumbers: 15, totalNumbers: 31,  drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"],                   drawTime: "20:50", isActive: true },
+  { id: "supersete",  displayName: "Super Sete",   emoji: "7️⃣", minNumbers: 7,  maxNumbers: 7,  totalNumbers: 10,  drawDays: ["Seg", "Qua", "Sex"],                   drawTime: "20:50", isActive: true },
 ];
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -48,7 +53,7 @@ async function apiFetch<T>(path: string): Promise<T | null> {
 // ─── Fallback local para o countdown quando a API não responde ─────────────────
 
 const DAY_MAP: Record<string, number> = {
-  "domingo": 0, "sunday": 0,
+  "domingo": 0, "dom": 0, "sunday": 0,
   "segunda": 1, "segunda-feira": 1, "seg": 1, "monday": 1,
   "terça": 2, "terca": 2, "ter": 2, "tuesday": 2,
   "quarta": 3, "qua": 3, "wednesday": 3,
