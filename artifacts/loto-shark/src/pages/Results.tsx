@@ -32,8 +32,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-const CANAL_CAIXA_URL = "https://www.youtube.com/@caixaloterias/live";
-const CANAL_CAIXA_CHANNEL_ID = "UC5LIlb-ytIe9cxoGGKg3f8Q";
+const CANAL_CAIXA_URL = "https://www.youtube.com/@caixa/live";
+const CANAL_CAIXA_CHANNEL_ID = "UCPbhr02AfVb2nd5pm12BxTw";
 
 const PT_WORD_MAP: Record<string, number> = {
   'um':1,'uma':1,'dois':2,'duas':2,'três':3,'quatro':4,'cinco':5,'seis':6,'sete':7,
