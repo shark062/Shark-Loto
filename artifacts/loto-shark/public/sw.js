@@ -12,7 +12,7 @@
 //   usa a cópia guardada.
 // - Assets com hash (/assets/*): cache-first — o nome muda a cada build.
 // - /api/ e origens externas: nunca cacheia.
-const CACHE_NAME = 'shark-loterias-v3';
+const CACHE_NAME = 'shark-loterias-v4';
 const ASSETS_TO_CACHE = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {
