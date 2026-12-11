@@ -97,6 +97,37 @@ interface BacktestResponse {
   note: string | null;
 }
 
+// Comparação de estratégias: GET /api/analysis/:type/backtest/compare.
+interface StrategyCompareRow {
+  id: string;
+  label: string;
+  gameSize: number;
+  totalGames: number;
+  averageHits: number;
+  expectedAverageHits: number;
+  tierGames: number;
+  tierRate: number;
+  expectedTierRate: number | null;
+  distribution: Array<{ hits: number; games: number; expectedGames: number | null }>;
+  simulatedCost: number;
+  simulatedReturnAlternative: number | null;
+  simulatedReturnOfficial: number | null;
+  note: string | null;
+}
+
+interface StrategyCompareResponse {
+  lotteryId: string;
+  lotteryName: string;
+  gamesPerContest: number;
+  contestsTested: number;
+  drawsUsed: number;
+  latestContest: number | null;
+  stale: boolean;
+  source: string;
+  strategies: StrategyCompareRow[];
+  note: string | null;
+}
+
 function formatPercentPtBr(fraction: number | null | undefined): string {
   if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return "—";
   return `${new Intl.NumberFormat("pt-BR", {
@@ -198,6 +229,39 @@ export default function AIMetrics() {
         );
       }
       return (await res.json()) as BacktestResponse;
+    },
+    staleTime: 60 * 1000,
+    retry: 0,
+  });
+
+  const [compareParams, setCompareParams] = useState<{
+    lotteryId: string;
+    runId: number;
+  } | null>(null);
+  const {
+    data: compareData,
+    isFetching: loadingCompare,
+    isError: compareError,
+    error: compareErrorObj,
+  } = useQuery<StrategyCompareResponse>({
+    queryKey: ["analysis/backtest-compare", compareParams?.lotteryId, compareParams?.runId],
+    enabled: compareParams !== null,
+    queryFn: async () => {
+      const params = compareParams as NonNullable<typeof compareParams>;
+      const res = await apiFetch(
+        `/api/analysis/${encodeURIComponent(params.lotteryId)}/backtest/compare?contests=20&games=3`,
+      );
+      if (!res.ok) {
+        let detail = "";
+        try {
+          const body = await res.json();
+          if (typeof body?.message === "string") detail = body.message;
+        } catch {
+          // corpo não-JSON: fica só o status
+        }
+        throw new Error(detail || `Comparação indisponível (${res.status}).`);
+      }
+      return (await res.json()) as StrategyCompareResponse;
     },
     staleTime: 60 * 1000,
     retry: 0,
@@ -631,6 +695,146 @@ export default function AIMetrics() {
               Desempenho passado não prevê sorteio futuro; cada concurso é
               independente e cada combinação tem a mesma probabilidade.
             </p>
+          </CardContent>
+        </Card>
+
+
+        {/* Comparação de estratégias — mesmos concursos, sem lookahead */}
+        <Card className="sk-card mb-6 text-left">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-foreground flex items-center gap-2">
+              <History className="h-5 w-5 text-secondary" />
+              Comparação de estratégias
+            </CardTitle>
+            <CardDescription className="text-muted-foreground">
+              Faixas, Cravar, Fechamento e aleatório puro rejogados nos
+              mesmos 20 concursos de {lotteryName(backtestLotteryId)}, gerados
+              só com os sorteios anteriores a cada um. Custo e retorno
+              simulados com bilhete de R$ 1,00 (retorno pela tabela
+              alternativa quando a modalidade tem tabela).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Button
+              type="button"
+              disabled={loadingCompare}
+              onClick={() =>
+                setCompareParams({ lotteryId: backtestLotteryId, runId: Date.now() })
+              }
+              data-testid="run-compare-button"
+            >
+              {loadingCompare ? (
+                <><RefreshCw className="h-4 w-4 animate-spin" /> Comparando…</>
+              ) : (
+                <><History className="h-4 w-4" /> Comparar estratégias</>
+              )}
+            </Button>
+
+            {compareParams === null ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma comparação rodada ainda. Clique em "Comparar
+                estratégias".
+              </p>
+            ) : loadingCompare ? (
+              <p className="text-sm text-muted-foreground">
+                Rejogando as estratégias nos concursos anteriores…
+              </p>
+            ) : compareError ? (
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {compareErrorObj instanceof Error
+                  ? compareErrorObj.message
+                  : "Não foi possível rodar a comparação agora."}
+              </p>
+            ) : compareData ? (
+              <div className="space-y-3" data-testid="strategy-compare-result">
+                <p className="text-sm text-muted-foreground">
+                  {compareData.lotteryName} · {formatPtBr(compareData.contestsTested, 0)}{" "}
+                  concursos testados
+                  {compareData.stale && " · dados desatualizados"}
+                </p>
+                {compareData.strategies.map((row) => {
+                  const net =
+                    row.simulatedReturnAlternative != null
+                      ? row.simulatedReturnAlternative - row.simulatedCost
+                      : null;
+                  return (
+                    <div
+                      key={row.id}
+                      className="rounded-lg border border-border bg-muted/30 p-3 space-y-1"
+                    >
+                      <p className="font-semibold text-foreground">{row.label}</p>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-3">
+                        <p className="text-muted-foreground">
+                          Jogos:{" "}
+                          <span className="text-foreground font-medium">
+                            {formatPtBr(row.totalGames, 0)}
+                          </span>
+                        </p>
+                        <p className="text-muted-foreground">
+                          Média de acertos:{" "}
+                          <span className="text-foreground font-medium">
+                            {formatPtBr(row.averageHits, 2)}
+                          </span>{" "}
+                          (acaso {formatPtBr(row.expectedAverageHits, 2)})
+                        </p>
+                        <p className="text-muted-foreground">
+                          Faixas:{" "}
+                          <span className="text-foreground font-medium">
+                            {formatPtBr(row.tierGames, 0)}
+                          </span>{" "}
+                          ({formatPercentPtBr(row.tierRate)} vs{" "}
+                          {formatPercentPtBr(row.expectedTierRate)} do acaso)
+                        </p>
+                        <p className="text-muted-foreground">
+                          Custo simulado:{" "}
+                          <span className="text-foreground font-medium">
+                            R$ {formatPtBr(row.simulatedCost, 2)}
+                          </span>
+                        </p>
+                        <p className="text-muted-foreground">
+                          Retorno alternativa:{" "}
+                          <span className="text-foreground font-medium">
+                            {row.simulatedReturnAlternative != null
+                              ? `R$ ${formatPtBr(row.simulatedReturnAlternative, 2)}`
+                              : "sem tabela"}
+                          </span>
+                        </p>
+                        <p className="text-muted-foreground">
+                          Saldo simulado:{" "}
+                          <span className="text-foreground font-medium">
+                            {net != null ? `R$ ${formatPtBr(net, 2)}` : "—"}
+                          </span>
+                        </p>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Faixas atingidas:{" "}
+                        {row.distribution
+                          .map(
+                            (d) =>
+                              `${d.hits} acertos × ${formatPtBr(d.games, 0)}` +
+                              (d.expectedGames != null
+                                ? ` (acaso ${formatPtBr(d.expectedGames, 1)})`
+                                : ""),
+                          )
+                          .join(" · ")}
+                      </p>
+                      {row.note && (
+                        <p className="text-xs text-muted-foreground">{row.note}</p>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="text-sm font-medium text-foreground">
+                  Veredito honesto: resultado passado próximo do acaso é o
+                  esperado. Estratégia nenhuma prevê sorteio — a diferença
+                  entre elas é cobertura e custo, não probabilidade por jogo.
+                </p>
+                {compareData.note && (
+                  <p className="text-xs text-muted-foreground">{compareData.note}</p>
+                )}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 

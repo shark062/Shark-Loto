@@ -29,6 +29,13 @@ export const userGamesTable = pgTable("user_games", {
   // NULL nas demais modalidades e em jogos antigos — sem escolha guardada,
   // a faixa de time/mês nunca é inventada na conferência.
   specialChoice: text("special_choice"),
+  // Modo de conferência: "official" (rateio da Caixa, padrão e jogos
+  // antigos) ou "alternative" (tabela fixa da loteria alternativa —
+  // ver lib/lottery-engine/src/alternative.ts). ticketValue é o valor
+  // do bilhete na alternativa (padrão R$ 1); prêmio escala proporcional
+  // a ele, limitado à premiação máxima da linha (suposição a confirmar).
+  checkMode: text("check_mode").notNull().default("official"),
+  ticketValue: numeric("ticket_value").notNull().default("1"),
   strategy: text("strategy").notNull().default("mixed"),
   confidence: numeric("confidence"),
   reasoning: text("reasoning"),
@@ -39,6 +46,15 @@ export const userGamesTable = pgTable("user_games", {
   matches: integer("matches").notNull().default(0),
   prizeWon: text("prize_won").notNull().default("0"),
   contestNumber: integer("contest_number"),
+  // Comemoração de premiação vista uma única vez: celebrationSeenAt é
+  // quando o usuário visualizou a comemoração deste jogo e
+  // celebrationSeenPrize é o valor do prêmio que foi comemorado. Se o
+  // prêmio mudar depois (preenchimento retroativo do rateio), o valor
+  // difere e a comemoração volta a ficar pendente — uma vez para o
+  // novo valor. Prêmios anteriores a esta coluna nascem marcados como
+  // vistos na migration (sem comemoração em massa retroativa).
+  celebrationSeenAt: timestamp("celebration_seen_at"),
+  celebrationSeenPrize: text("celebration_seen_prize"),
   status: text("status").notNull().default("pending"),
   hits: integer("hits").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),

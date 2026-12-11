@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/queryClient";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import AllLotteriesCard from "@/components/AllLotteriesCard";
 import HeatMapGrid from "@/components/HeatMapGrid";
@@ -144,20 +144,53 @@ export default function Home() {
     enabled: !!recentGames,
   });
 
-  // Check for recent wins to trigger celebration
-  useEffect(() => {
-    if (recentGames && recentGames.length > 0) {
-      const latestWin = (recentGames as any[]).find(game => 
-        parseFloat(game.prizeWon || "0") > 0 && 
-        new Date(game.createdAt).getTime() > Date.now() - 24 * 60 * 60 * 1000 // Last 24 hours
-      );
+  // Comemoração de premiação: uma única vez por prêmio. O servidor diz
+  // quais prêmios ainda não foram comemorados (registro por usuário/jogo,
+  // vale em qualquer aparelho); ao exibir, marcamos como vistos na hora —
+  // fechar e reabrir o app não mostra de novo. Vários prêmios novos são
+  // comemorados agrupados numa exibição só.
+  const { data: pendingCelebrations } = useQuery<{
+    id: number;
+    lotteryId: string;
+    prizeWon: string;
+    contestNumber?: number;
+    hits?: number;
+  }[]>({
+    queryKey: ["/api/games/celebrations/pending"],
+    queryFn: async () => {
+      const res = await apiFetch('/api/games/celebrations/pending');
+      if (!res.ok) throw new Error('Falha ao buscar comemorações pendentes');
+      return res.json();
+    },
+    enabled: !!user,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const celebratedIdsRef = useRef<Set<number>>(new Set());
 
-      if (latestWin && !showCelebration) {
-        setCelebrationPrize(`R$ ${latestWin.prizeWon}`);
-        setShowCelebration(true);
-      }
-    }
-  }, [recentGames, showCelebration]);
+  useEffect(() => {
+    if (!pendingCelebrations || pendingCelebrations.length === 0 || showCelebration) return;
+    const fresh = pendingCelebrations.filter(g => !celebratedIdsRef.current.has(g.id));
+    if (fresh.length === 0) return;
+    fresh.forEach(g => celebratedIdsRef.current.add(g.id));
+
+    const total = fresh.reduce((sum, g) => sum + (parseFloat(g.prizeWon || "0") || 0), 0);
+    setCelebrationPrize(
+      `R$ ${total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    );
+    setShowCelebration(true);
+
+    // Marca como vista no servidor imediatamente ao visualizar. Se a
+    // chamada falhar, a comemoração volta no próximo acesso (nunca se
+    // perde um prêmio sem comemorar).
+    void apiFetch('/api/games/celebrations/seen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gameIds: fresh.map(g => g.id) }),
+    }).catch(() => {
+      fresh.forEach(g => celebratedIdsRef.current.delete(g.id));
+    });
+  }, [pendingCelebrations, showCelebration]);
 
   // IA Shark analisando dados ao carregar
   useEffect(() => {

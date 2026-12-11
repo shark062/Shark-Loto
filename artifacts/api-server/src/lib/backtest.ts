@@ -21,6 +21,9 @@
  */
 import {
   analyzeDraws,
+  buildWheel,
+  calculateAlternativePrize,
+  getAlternativeTable,
   probabilityAtLeastHits,
   probabilityExactlyHits,
   sanitizeDraws,
@@ -206,5 +209,235 @@ export function runWalkForwardBacktest(
         ? expectedHitsSuperSete(allGames)
         : (opts.gameSize * rule.drawCount) / rule.totalNumbers,
     perContest,
+  };
+}
+
+// ── Comparação de estratégias (mesmos concursos, sem lookahead) ────────────
+// Faixas, Cravar (2 tamanhos), Fechamento e aleatório puro lado a lado,
+// gerados só com os sorteios anteriores a cada alvo, RNG semeado por
+// concurso+estratégia (reprodutível). TODOS os jogos contam.
+//
+// Custo/retorno SIMULADOS com bilhete de R$ 1,00: o retorno alternativo
+// usa a tabela fixa (Lotofácil); o retorno oficial exigiria o rateio de
+// cada concurso passado, que a fonte histórica não traz — fica null com
+// nota honesta, nunca inventado.
+export interface StrategyComparisonRow {
+  id: string;
+  label: string;
+  gameSize: number;
+  totalGames: number;
+  averageHits: number;
+  expectedAverageHits: number;
+  tierGames: number;
+  tierRate: number;
+  expectedTierRate: number | null;
+  distribution: Array<{ hits: number; games: number; expectedGames: number | null }>;
+  /** Custo simulado: totalGames × bilhete de R$ 1,00. */
+  simulatedCost: number;
+  /** Retorno simulado na tabela alternativa (null sem tabela). */
+  simulatedReturnAlternative: number | null;
+  /** Retorno oficial: null — sem rateio histórico na fonte. */
+  simulatedReturnOfficial: number | null;
+  note: string | null;
+}
+
+export interface StrategyComparisonResult {
+  contestsTested: number;
+  strategies: StrategyComparisonRow[];
+}
+
+function summarizeStrategy(
+  rule: LotteryRule,
+  id: string,
+  label: string,
+  gameSize: number,
+  games: number[][],
+  hitsList: number[],
+  note: string | null,
+): StrategyComparisonRow {
+  const totalGames = games.length;
+  const totalHits = hitsList.reduce((a, b) => a + b, 0);
+  const tierGames = hitsList.filter(
+    (h) => h >= rule.minHits || (rule.id === "lotomania" && h === 0),
+  ).length;
+  const hitsCount = new Map<number, number>();
+  for (const h of hitsList) hitsCount.set(h, (hitsCount.get(h) ?? 0) + 1);
+  const tierHits: number[] = [];
+  if (rule.id === "lotomania") tierHits.push(0);
+  for (let h = rule.minHits; h <= rule.drawCount; h++) tierHits.push(h);
+  const distribution = tierHits.map((h) => {
+    const pmf = probabilityExactlyHits(rule, gameSize, h);
+    return {
+      hits: h,
+      games: hitsCount.get(h) ?? 0,
+      expectedGames: pmf === null ? null : pmf * totalGames,
+    };
+  });
+  return {
+    id,
+    label,
+    gameSize,
+    totalGames,
+    averageHits: totalGames > 0 ? totalHits / totalGames : 0,
+    expectedAverageHits:
+      rule.id === "supersete"
+        ? expectedHitsSuperSete(games)
+        : (gameSize * rule.drawCount) / rule.totalNumbers,
+    tierGames,
+    tierRate: totalGames > 0 ? tierGames / totalGames : 0,
+    expectedTierRate: probabilityAtLeastHits(rule, gameSize),
+    distribution,
+    simulatedCost: totalGames,
+    simulatedReturnAlternative: null, // preenchido pelo chamador quando há tabela
+    simulatedReturnOfficial: null,
+    note,
+  };
+}
+
+export function runStrategyComparison(
+  rule: LotteryRule,
+  drawsNewestFirst: number[][],
+  opts: { contests: number; gamesPerContest: number; trainWindow: number; seed: number },
+): StrategyComparisonResult {
+  const draws = sanitizeDraws(rule, drawsNewestFirst);
+  const trainWindow = Math.max(2, Math.floor(opts.trainWindow));
+  const contestsTested = Math.max(
+    0,
+    Math.min(Math.floor(opts.contests), draws.length - trainWindow),
+  );
+  const gamesPerContest = Math.max(1, Math.floor(opts.gamesPerContest));
+  const hasAlternative = !!getAlternativeTable(rule.id);
+
+  interface Acc {
+    id: string;
+    label: string;
+    gameSize: number;
+    games: number[][];
+    hits: number[];
+    returnAlternative: number;
+    note: string | null;
+  }
+  const accs: Acc[] = [];
+  const addAcc = (id: string, label: string, gameSize: number, note: string | null = null) => {
+    const acc: Acc = { id, label, gameSize, games: [], hits: [], returnAlternative: 0, note };
+    accs.push(acc);
+    return acc;
+  };
+
+  const faixas = addAcc("faixas", `Faixas (${rule.minNumbers} dezenas)`, rule.minNumbers);
+  const cravarSizes = [rule.minNumbers + 2, rule.minNumbers + 4].filter(
+    (size) => size <= rule.totalNumbers && size > rule.minNumbers,
+  );
+  const cravars = cravarSizes.map((size) =>
+    addAcc(`cravar-${size}`, `Cravar (${size} dezenas)`, size),
+  );
+  const wheelPoolSize = Math.min(rule.totalNumbers, rule.minNumbers + 3);
+  const wheelCondition = rule.drawCount - 1;
+  const wheelGuarantee = Math.max(1, rule.minNumbers - 2);
+  const fechamento =
+    rule.id !== "supersete" && rule.id !== "lotomania"
+      ? addAcc(
+          "fechamento",
+          `Fechamento (grupo ${wheelPoolSize}, garante ${wheelGuarantee}+ se ${wheelCondition} no grupo)`,
+          rule.minNumbers,
+          "Grupo = dezenas mais frequentes dos sorteios anteriores a cada concurso; jogos por concurso variam com a cobertura.",
+        )
+      : null;
+  const aleatorio = addAcc("aleatorio", `Aleatório puro (${rule.minNumbers} dezenas)`, rule.minNumbers);
+
+  const record = (acc: Acc, games: number[][], target: number[]) => {
+    for (const game of games) {
+      acc.games.push(game);
+      acc.hits.push(countHits(rule, game, target));
+      if (hasAlternative) {
+        acc.returnAlternative += calculateAlternativePrize(
+          rule.id,
+          game,
+          target,
+          1,
+        ).amount;
+      }
+    }
+  };
+
+  for (let i = 0; i < contestsTested; i++) {
+    const target = draws[i];
+    const train = draws.slice(i + 1, i + 1 + trainWindow);
+    const seedFor = (salt: number) =>
+      mulberry32((opts.seed ^ Math.imul(i + 1, 0x9e3779b9) ^ Math.imul(salt, 0x85ebca6b)) >>> 0);
+
+    const generate = (objective: GameObjective, gameSize: number, salt: number) =>
+      analyzeDraws(rule, train, {
+        gamesCount: gamesPerContest,
+        gameSize,
+        objective,
+        diversify: true,
+        random: seedFor(salt),
+      }).suggestedGames.map((g) => g.numbers);
+
+    record(faixas, generate("faixas", rule.minNumbers, 1), target);
+    cravars.forEach((acc, idx) =>
+      record(acc, generate("cravar", cravarSizes[idx], 2 + idx), target),
+    );
+
+    if (fechamento) {
+      // Grupo pelas frequências do TREINO (anterior ao alvo) — sem lookahead.
+      const freq = new Map<number, number>();
+      for (const draw of train) {
+        for (const n of draw) freq.set(n, (freq.get(n) ?? 0) + 1);
+      }
+      const pool = Array.from(
+        { length: rule.totalNumbers },
+        (_, idx) => rule.startNumber + idx,
+      )
+        .sort((a, b) => (freq.get(b) ?? 0) - (freq.get(a) ?? 0) || a - b)
+        .slice(0, wheelPoolSize)
+        .sort((a, b) => a - b);
+      const wheel = buildWheel({
+        pool,
+        gameSize: rule.minNumbers,
+        guaranteeHits: wheelGuarantee,
+        conditionHits: wheelCondition,
+        maxGames: 30,
+      });
+      if (!("error" in wheel)) record(fechamento, wheel.games, target);
+    }
+
+    // Aleatório puro: referência do acaso, mesma seed-base por concurso.
+    const random = seedFor(99);
+    const randomGames: number[][] = [];
+    for (let g = 0; g < gamesPerContest; g++) {
+      const universe = Array.from(
+        { length: rule.totalNumbers },
+        (_, idx) => rule.startNumber + idx,
+      );
+      for (let s = universe.length - 1; s > 0; s--) {
+        const j = Math.floor(random() * (s + 1));
+        [universe[s], universe[j]] = [universe[j], universe[s]];
+      }
+      randomGames.push(
+        universe.slice(0, rule.minNumbers).sort((a, b) => a - b),
+      );
+    }
+    record(aleatorio, randomGames, target);
+  }
+
+  return {
+    contestsTested,
+    strategies: accs.map((acc) => {
+      const row = summarizeStrategy(
+        rule,
+        acc.id,
+        acc.label,
+        acc.gameSize,
+        acc.games,
+        acc.hits,
+        acc.note,
+      );
+      row.simulatedReturnAlternative = hasAlternative
+        ? Math.round(acc.returnAlternative * 100) / 100
+        : null;
+      return row;
+    }),
   };
 }

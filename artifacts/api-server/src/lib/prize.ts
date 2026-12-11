@@ -38,7 +38,11 @@
  * - A faixa de 0 acertos da Lotomania entra naturalmente, porque o rateio
  *   a traz como "0 acertos".
  */
-import { getLotteryRule } from "@workspace/lottery-engine";
+import {
+  calculateAlternativePrize,
+  getLotteryRule,
+  type CheckMode,
+} from "@workspace/lottery-engine";
 
 export interface PrizeTier {
   /** Posição da faixa no rateio (1 = maior prêmio), quando informada. */
@@ -417,4 +421,61 @@ export function prizeWonValue(prizeWon: string | null | undefined): number {
   if (prizeWon == null) return 0;
   const n = Number(String(prizeWon).replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+export interface GamePrizeCalculation extends PrizeCalculation {
+  /** Modo usado na conferência ("official" = rateio Caixa). */
+  mode: CheckMode;
+  /** Faixa atingida na alternativa (acertos); null no oficial/sem prêmio. */
+  alternativeTierHits: number | null;
+  /** Explicação honesta para a tela (alternativa fora da tabela etc.). */
+  explanation: string | null;
+}
+
+/**
+ * Conferência respeitando o modo do jogo:
+ * - "official" (padrão, jogos antigos sem modo): rateio da Caixa, como
+ *   sempre — calculatePrize intacto.
+ * - "alternative": tabela fixa da loteria alternativa
+ *   (lib/lottery-engine/src/alternative.ts), prêmio proporcional ao
+ *   valor do bilhete com teto da linha; faixa fora da tabela = R$ 0
+ *   com explicação — ex.: 19 dezenas com 12 acertos não paga nada.
+ */
+export function calculateGamePrize(input: {
+  lotteryId: string;
+  selectedNumbers: number[];
+  drawNumbers: number[];
+  tiers: PrizeTier[];
+  extras?: PrizeExtras;
+  checkMode?: string | null;
+  ticketValue?: number | string | null;
+}): GamePrizeCalculation {
+  if (input.checkMode === "alternative") {
+    const ticket = Number(String(input.ticketValue ?? "1").replace(",", "."));
+    const alt = calculateAlternativePrize(
+      input.lotteryId,
+      input.selectedNumbers,
+      input.drawNumbers,
+      Number.isFinite(ticket) && ticket > 0 ? ticket : 1,
+    );
+    return {
+      hits: alt.hits,
+      hitsFirstDraw: alt.hits,
+      hitsSecondDraw: null,
+      specialMatched: false,
+      amount: alt.amount,
+      prizeWon: alt.amount > 0 ? alt.amount.toFixed(2) : "0",
+      mode: "alternative",
+      alternativeTierHits: alt.tierHits,
+      explanation: alt.explanation,
+    };
+  }
+  const official = calculatePrize(
+    input.lotteryId,
+    input.selectedNumbers,
+    input.drawNumbers,
+    input.tiers,
+    input.extras ?? {},
+  );
+  return { ...official, mode: "official", alternativeTierHits: null, explanation: null };
 }

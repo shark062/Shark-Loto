@@ -106,6 +106,34 @@ export async function runMigrations(): Promise<void> {
       -- time/mês não é inventada para esses jogos.
       ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "special_choice" text;
 
+      -- Conferência alternativa: modo do jogo ("official" = rateio da
+      -- Caixa, padrão/jogos antigos; "alternative" = tabela fixa) e valor
+      -- do bilhete na alternativa (padrão R$ 1).
+      ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "check_mode" text NOT NULL DEFAULT 'official';
+      ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "ticket_value" numeric NOT NULL DEFAULT 1;
+
+      -- Comemoração de premiação uma única vez (por usuário/jogo/prêmio):
+      -- celebration_seen_at/celebration_seen_prize registram que o usuário
+      -- já visualizou a comemoração daquele prêmio, em qualquer aparelho.
+      -- Na PRIMEIRA vez que a coluna é criada, prêmios já existentes são
+      -- marcados como vistos (backfill só nesse momento) para não disparar
+      -- comemoração em massa retroativa no primeiro acesso após o deploy.
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'user_games' AND column_name = 'celebration_seen_at'
+        ) THEN
+          ALTER TABLE "user_games" ADD COLUMN "celebration_seen_at" timestamp;
+          ALTER TABLE "user_games" ADD COLUMN "celebration_seen_prize" text;
+          UPDATE "user_games"
+             SET "celebration_seen_at" = now(),
+                 "celebration_seen_prize" = "prize_won"
+           WHERE "prize_won" ~ '^[0-9]+([.,][0-9]+)?$'
+             AND replace("prize_won", ',', '.')::numeric > 0;
+        END IF;
+      END $$;
+
       -- Histórico de sorteios (7.2 — Fase 4): um sorteio por concurso.
       CREATE TABLE IF NOT EXISTS "draw_history" (
         "id" serial PRIMARY KEY,

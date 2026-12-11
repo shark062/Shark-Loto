@@ -8,12 +8,15 @@ import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
+  getAlternativeRow,
+  getAlternativeTable,
   overlapCap,
   selectDiversified,
+  type CheckMode,
   type GameObjective,
 } from "@workspace/lottery-engine";
 import { db, userGamesTable, usersTable } from "@workspace/db";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   authUnavailable,
   hashPassword,
@@ -25,7 +28,7 @@ import {
 } from "../lib/auth";
 import { logger } from "../lib/logger";
 import {
-  calculatePrize,
+  calculateGamePrize,
   normalizeMonth,
   parsePrizeTiers,
   prizeExtrasFromDraw,
@@ -33,6 +36,7 @@ import {
   type PrizeExtras,
   type PrizeTier,
 } from "../lib/prize";
+import { pendingCelebrations } from "../lib/celebration";
 import {
   parseBody,
   generateGamesSchema,
@@ -65,6 +69,32 @@ function sanitizeSpecialChoice(
     return canonical.charAt(0).toUpperCase() + canonical.slice(1);
   }
   return null;
+}
+
+/**
+ * Modo de conferência + bilhete: oficial é o padrão. Alternativa só onde
+ * há tabela (hoje Lotofácil); bilhete acima da aposta máxima da linha é
+ * recusado com mensagem honesta. Combinação fora da tabela pode salvar
+ * (prêmio zero com aviso na tela), mas o bilhete continua limitado a
+ * R$ 100 (maior aposta máxima da tabela conhecida).
+ */
+function sanitizeCheckMode(
+  lotteryId: string,
+  numbersCount: number,
+  checkMode: CheckMode | undefined,
+  ticketValue: number | undefined,
+): { checkMode: CheckMode; ticketValue: number } | { error: string } {
+  if (checkMode !== "alternative") return { checkMode: "official", ticketValue: 1 };
+  if (!getAlternativeTable(lotteryId)) {
+    return { error: "A loteria alternativa ainda não tem cotação para esta modalidade — só Lotofácil por enquanto." };
+  }
+  const ticket = ticketValue ?? 1;
+  const row = getAlternativeRow(lotteryId, numbersCount);
+  const maxBet = row?.maxBet ?? 100;
+  if (ticket > maxBet) {
+    return { error: `Na alternativa, a aposta máxima para ${numbersCount} dezenas é R$ ${maxBet.toFixed(2).replace(".", ",")}.` };
+  }
+  return { checkMode: "alternative", ticketValue: ticket };
 }
 
 router.use(healthRouter);
@@ -375,6 +405,8 @@ router.get("/user/games", requireAuth, async (req: Request, res: Response) => {
       matches: g.matches,
       prizeWon: g.prizeWon,
       specialChoice: g.specialChoice,
+      checkMode: g.checkMode,
+      ticketValue: Number(g.ticketValue),
       contestNumber: g.contestNumber,
       status: g.status,
       hits: g.hits,
@@ -397,7 +429,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       lotteryId, gameType, selectedNumbers, numbers,
       strategy, confidence, reasoning, dataSource,
       sharkScore, sharkOrigem, sharkContexto,
-      matches, prizeWon, contestNumber, specialChoice,
+      matches, prizeWon, contestNumber, specialChoice, checkMode, ticketValue,
     } = body;
 
     const finalLotteryId = lotteryId || gameType || 'megasena';
@@ -409,6 +441,11 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
     const finalSpecialChoice = sanitizeSpecialChoice(finalLotteryId, specialChoice);
     if (finalSpecialChoice === undefined) {
       res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
+      return;
+    }
+    const modeCheck = sanitizeCheckMode(finalLotteryId, finalNumbers.length, checkMode, ticketValue);
+    if ("error" in modeCheck) {
+      res.status(400).json({ message: modeCheck.error });
       return;
     }
 
@@ -428,6 +465,8 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
         matches: matches ?? 0,
         prizeWon: prizeWon ?? '0',
         specialChoice: finalSpecialChoice,
+        checkMode: modeCheck.checkMode,
+        ticketValue: String(modeCheck.ticketValue),
         contestNumber: contestNumber || null,
         status: 'pending',
         hits: 0,
@@ -450,6 +489,8 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       matches: inserted.matches,
       prizeWon: inserted.prizeWon,
       specialChoice: inserted.specialChoice,
+      checkMode: inserted.checkMode,
+      ticketValue: Number(inserted.ticketValue),
       contestNumber: inserted.contestNumber,
       status: inserted.status,
       hits: inserted.hits,
@@ -560,15 +601,24 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       // Prêmio pelo rateio (dezenas extras via soma combinatória em cada
       // sorteio; faixa de time/mês só com escolha guardada batendo).
       // Sem rateio, amount = 0 e prizeWon não é tocado.
-      const prize        = calculatePrize(game.lotteryId, gameNumbers, draw.numbers, draw.prizeTiers, {
-        ...draw.prizeExtras,
-        specialChoice: game.specialChoice,
+      const prize        = calculateGamePrize({
+        lotteryId: game.lotteryId,
+        selectedNumbers: gameNumbers,
+        drawNumbers: draw.numbers,
+        tiers: draw.prizeTiers,
+        extras: { ...draw.prizeExtras, specialChoice: game.specialChoice },
+        checkMode: game.checkMode,
+        ticketValue: game.ticketValue,
       });
       const hitsCount    = prize.hits;
       const minHits      = MIN_HITS[game.lotteryId] ?? Math.ceil(gameNumbers.length * 0.6);
       // amount > 0 cobre a faixa de 0 acertos da Lotomania e as faixas de
       // time/mês, que o mínimo de acertos sozinho marcaria como lost.
-      const won          = hitsCount >= minHits || prize.amount > 0;
+      // Na alternativa quem manda é a tabela: 12 acertos em 19 dezenas é
+      // lost (foi o caso do Alex), mesmo acima do mínimo oficial.
+      const won          = prize.mode === "alternative"
+        ? prize.amount > 0
+        : hitsCount >= minHits || prize.amount > 0;
 
       await db
         .update(userGamesTable)
@@ -593,13 +643,15 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       if (!draw || game.contestNumber == null || game.contestNumber !== draw.contestNumber) {
         continue;
       }
-      const prize = calculatePrize(
-        game.lotteryId,
-        game.selectedNumbers as number[],
-        draw.numbers,
-        draw.prizeTiers,
-        { ...draw.prizeExtras, specialChoice: game.specialChoice },
-      );
+      const prize = calculateGamePrize({
+        lotteryId: game.lotteryId,
+        selectedNumbers: game.selectedNumbers as number[],
+        drawNumbers: draw.numbers,
+        tiers: draw.prizeTiers,
+        extras: { ...draw.prizeExtras, specialChoice: game.specialChoice },
+        checkMode: game.checkMode,
+        ticketValue: game.ticketValue,
+      });
       if (prize.amount <= prizeWonValue(game.prizeWon)) continue;
       await db
         .update(userGamesTable)
@@ -639,6 +691,8 @@ router.get("/games", requireAuth, async (req: Request, res: Response) => {
       matches: g.matches,
       prizeWon: g.prizeWon,
       specialChoice: g.specialChoice,
+      checkMode: g.checkMode,
+      ticketValue: Number(g.ticketValue),
       contestNumber: g.contestNumber,
       status: g.status,
       hits: g.hits,
@@ -648,6 +702,62 @@ router.get("/games", requireAuth, async (req: Request, res: Response) => {
     res.json(formatted);
   } catch {
     res.json([]);
+  }
+});
+
+// GET /api/games/celebrations/pending — prêmios do usuário cuja
+// comemoração ainda não foi visualizada (uma vez por jogo/prêmio, em
+// qualquer aparelho — o registro é no servidor, não no navegador).
+router.get("/games/celebrations/pending", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const games = await db
+      .select()
+      .from(userGamesTable)
+      .where(eq(userGamesTable.userId, req.user!.id))
+      .orderBy(desc(userGamesTable.createdAt));
+    const pending = pendingCelebrations(games).map(g => ({
+      id: g.id,
+      lotteryId: g.lotteryId,
+      prizeWon: g.prizeWon,
+      contestNumber: g.contestNumber,
+      hits: g.hits,
+    }));
+    res.json(pending);
+  } catch (err) {
+    logger.error({ err }, "games/celebrations: falha ao buscar pendentes");
+    res.status(500).json({ message: 'Erro ao buscar comemorações pendentes' });
+  }
+});
+
+// POST /api/games/celebrations/seen — marca comemorações como vistas
+// (somente jogos do próprio usuário). Idempotente: marcar de novo não
+// muda nada. Grava o valor comemorado; se o prêmio mudar depois
+// (rateio retroativo), volta a ficar pendente uma única vez.
+router.post("/games/celebrations/seen", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const rawIds = (req.body as { gameIds?: unknown })?.gameIds;
+    const gameIds = Array.isArray(rawIds)
+      ? [...new Set(rawIds.filter((id): id is number => Number.isInteger(id) && (id as number) > 0))].slice(0, 200)
+      : [];
+    if (gameIds.length === 0) {
+      res.status(400).json({ message: 'Informe gameIds com os jogos comemorados' });
+      return;
+    }
+    const updated = await db
+      .update(userGamesTable)
+      .set({
+        celebrationSeenAt: new Date(),
+        celebrationSeenPrize: sql`${userGamesTable.prizeWon}`,
+      })
+      .where(and(
+        eq(userGamesTable.userId, req.user!.id),
+        inArray(userGamesTable.id, gameIds),
+      ))
+      .returning({ id: userGamesTable.id });
+    res.json({ success: true, marked: updated.map(g => g.id) });
+  } catch (err) {
+    logger.error({ err }, "games/celebrations: falha ao marcar como vista");
+    res.status(500).json({ message: 'Erro ao marcar comemoração como vista' });
   }
 });
 
@@ -719,7 +829,7 @@ const STRATEGY_REASONING: Record<string, string> = {
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
   const body = parseBody(generateGamesSchema, req, res);
   if (!body) return;
-  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed', objective, specialChoice } = body;
+  const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed', objective, specialChoice, checkMode, ticketValue } = body;
   // Etapa 2: time do coração (Timemania) / mês da sorte (Dia de Sorte)
   // escolhido pelo usuário vale para todos os jogos gerados nesta chamada.
   const finalSpecialChoice = sanitizeSpecialChoice(lotteryId, specialChoice);
@@ -732,6 +842,11 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
   // qualquer quantidade acima do padrão, inclusive todas as dezenas).
   const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
+  const modeCheck = sanitizeCheckMode(lotteryId, qty, checkMode, ticketValue);
+  if ("error" in modeCheck) {
+    res.status(400).json({ message: modeCheck.error });
+    return;
+  }
   // (2.6) teto de jogos por requisição: 20 (antes 100).
   const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
 
@@ -824,6 +939,8 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       matches: 0,
       prizeWon: '0',
       specialChoice: finalSpecialChoice,
+      checkMode: modeCheck.checkMode,
+      ticketValue: String(modeCheck.ticketValue),
       contestNumber: nextContestNumber,
       status: 'pending',
       hits: 0,
@@ -845,6 +962,8 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       matches: g.matches,
       prizeWon: g.prizeWon,
       specialChoice: g.specialChoice,
+      checkMode: g.checkMode,
+      ticketValue: Number(g.ticketValue),
       contestNumber: g.contestNumber,
       createdAt: g.createdAt.toISOString(),
     }));

@@ -20,7 +20,7 @@ import {
   type GameLogic,
   type GameObjective,
 } from "@workspace/lottery-engine";
-import { runWalkForwardBacktest } from "../lib/backtest";
+import { runStrategyComparison, runWalkForwardBacktest } from "../lib/backtest";
 import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "../lib/lotteryData";
 import { getOptionalUserId, requireAuth } from "../lib/auth";
 import { parseBody, analysisGamesSchema, learningRunSchema, MAX_GAMES_PER_REQUEST } from "../lib/validation";
@@ -137,6 +137,84 @@ const BACKTEST_TRAIN_WINDOW = 30;
 const BACKTEST_SEED = 42;
 const BACKTEST_CACHE_TTL = 10 * 60 * 1000;
 const backtestCache = new Map<string, { at: number; payload: unknown }>();
+
+
+// ── GET /api/analysis/:type/backtest/compare — estratégias lado a lado ─────
+// Faixas, Cravar, Fechamento e aleatório puro nos MESMOS concursos
+// passados, gerados só com sorteios anteriores a cada alvo (sem
+// lookahead, seed fixa, todos os jogos contam). Custo/retorno simulados
+// com bilhete de R$ 1: retorno alternativo pela tabela fixa (Lotofácil);
+// retorno oficial fica null porque a fonte histórica não traz o rateio
+// de cada concurso — nunca inventado.
+router.get("/:type/backtest/compare", async (req: Request, res: Response) => {
+  const type = req.params.type as string;
+  const rule = getLotteryRule(type);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  const clampInt = (raw: unknown, fallback: number, min: number, max: number) => {
+    const n = typeof raw === "string" ? parseInt(raw, 10) : NaN;
+    return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : fallback;
+  };
+  const contests = clampInt(req.query.contests, 20, 5, 30);
+  const gamesPerContest = clampInt(req.query.games, 3, 1, 5);
+
+  try {
+    const latest = await fetchLatestDraw(type);
+    const latestContest = latest?.numero ?? latest?.contestNumber ?? null;
+    const stale = latest?.stale ?? true;
+    const source = latest?.source ?? "indisponível";
+
+    const cacheKey = ["compare", type, contests, gamesPerContest, latestContest ?? "?"].join("|");
+    const cached = backtestCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < BACKTEST_CACHE_TTL) {
+      res.json(cached.payload);
+      return;
+    }
+
+    const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
+    const availableTargets = draws.length - BACKTEST_TRAIN_WINDOW;
+    if (availableTargets < 5) {
+      res.status(503).json({
+        message: `Histórico insuficiente para o backtest da ${rule.displayName}: ${draws.length} sorteios disponíveis (precisa de pelo menos ${BACKTEST_TRAIN_WINDOW + 5}).`,
+        lotteryId: type,
+        drawsUsed: draws.length,
+        latestContest,
+        stale,
+        source,
+      });
+      return;
+    }
+
+    const result = runStrategyComparison(rule, draws, {
+      contests,
+      gamesPerContest,
+      trainWindow: BACKTEST_TRAIN_WINDOW,
+      seed: BACKTEST_SEED,
+    });
+
+    const payload = {
+      lotteryId: type,
+      lotteryName: rule.displayName,
+      gamesPerContest,
+      contestsTested: result.contestsTested,
+      drawsUsed: draws.length,
+      latestContest,
+      stale,
+      source,
+      strategies: result.strategies,
+      note:
+        "Comparação walk-forward honesta: todas as estratégias geradas só com os sorteios anteriores a cada concurso, sem olhar o resultado, e todos os jogos contam. Resultado passado próximo do acaso é o esperado — estratégia nenhuma prevê sorteio, cada concurso é independente. Custo e retorno simulados com bilhete de R$ 1,00; retorno alternativo pela tabela fixa quando a modalidade tem tabela; retorno oficial não é calculado porque a fonte histórica não traz o rateio de cada concurso." +
+        (stale ? " Atenção: a fonte está desatualizada (stale)." : ""),
+    };
+    backtestCache.set(cacheKey, { at: Date.now(), payload });
+    res.json(payload);
+  } catch (err) {
+    logger.error({ err, type }, "analysis/:type/backtest/compare: falha");
+    res.status(500).json({ message: "Erro interno ao rodar a comparação de estratégias" });
+  }
+});
 
 router.get("/:type/backtest", async (req: Request, res: Response) => {
   const type = req.params.type as string;

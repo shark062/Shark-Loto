@@ -38,6 +38,15 @@ const objectiveSchema = z.enum(["faixas", "cravar"]);
  */
 const specialChoiceSchema = z.string().trim().min(1).max(80).optional();
 
+/**
+ * Modo de conferência do jogo: "official" (rateio da Caixa, padrão) ou
+ * "alternative" (tabela fixa da loteria alternativa). ticketValue é o
+ * valor do bilhete na alternativa (mínimo R$ 1 — aposta mínima dos
+ * prints; o teto por linha é validado na rota contra a tabela).
+ */
+const checkModeSchema = z.enum(["official", "alternative"]).optional();
+const ticketValueSchema = z.number().min(1).max(1000).optional();
+
 const pesosSchema = z
   .object({
     frequencia: z.number().min(0).max(1).optional(),
@@ -54,6 +63,8 @@ export const generateGamesSchema = z.object({
   pesos: pesosSchema.optional(),
   objective: objectiveSchema.optional(),
   specialChoice: specialChoiceSchema,
+  checkMode: checkModeSchema,
+  ticketValue: ticketValueSchema,
 });
 
 /** Rota legada POST /api/lottery/generate — aceita os vários nomes históricos. */
@@ -83,6 +94,8 @@ export const saveGameSchema = z.object({
   matches: z.number().int().min(0).optional(),
   prizeWon: z.string().max(50).optional(),
   specialChoice: specialChoiceSchema,
+  checkMode: checkModeSchema,
+  ticketValue: ticketValueSchema,
   contestNumber: z.number().int().positive().optional(),
 });
 

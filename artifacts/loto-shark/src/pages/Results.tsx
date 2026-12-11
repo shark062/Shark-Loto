@@ -11,6 +11,7 @@ import { useLotteryTypes } from "@/hooks/useLotteryData";
 import { useLiveStatus } from "@/hooks/useLiveStatus";
 import { runGamesCheck } from "@/lib/autoCheck";
 import { useToast } from "@/hooks/use-toast";
+import { explainAlternativeResult } from "@workspace/lottery-engine";
 import { detectNewContests, formatUpdatedAt, type LatestAllResponse } from "@/lib/liveResults";
 import { jsPDF } from "jspdf";
 import {
@@ -842,11 +843,28 @@ export default function Results() {
                           {game.status && game.status !== 'pending' && game.matches != null && (
                             <span className="text-xs font-semibold text-neon-green">✓ {game.matches} acerto{game.matches !== 1 ? 's' : ''}</span>
                           )}
+                          {game.checkMode === 'alternative' ? (
+                            <Badge variant="outline" className="text-xs border-amber-400/50 text-amber-300">
+                              Alternativa · bilhete R$ {Number(game.ticketValue ?? 1).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-xs">Oficial (Caixa)</Badge>
+                          )}
                         </div>
                         <div className={`text-sm font-bold ${getMatchesColor(game.matches, game.prizeWon)}`}>
                           R$ {parseFloat(game.prizeWon || "0").toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </div>
                       </div>
+                      {game.checkMode === 'alternative' && game.status && game.status !== 'pending' && game.matches != null && (
+                        <p className="text-xs text-muted-foreground mb-2">
+                          {explainAlternativeResult(
+                            game.lotteryId,
+                            game.selectedNumbers.length,
+                            game.matches,
+                            Number(game.ticketValue ?? 1),
+                          ).explanation}
+                        </p>
+                      )}
                       <div className="flex flex-wrap gap-1">
                         {game.selectedNumbers.map((num: number) => (
                           <img key={num} src={`/dezenas/dezena_${num.toString().padStart(2, '0')}.svg`} alt={num.toString().padStart(2,'0')} draggable={false} className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />

@@ -8,6 +8,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useLotteryTypes, useNumberFrequencies, useLotteryDraws } from "@/hooks/useLotteryData";
 import { apiRequest } from "@/lib/queryClient";
 import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
+import CheckModeSelector from "@/components/CheckModeSelector";
+import { getAlternativeTable, type CheckMode } from "@workspace/lottery-engine";
 import { hasSpecialChoice } from "@/lib/specialChoice";
 import { 
   Target, 
@@ -28,6 +30,9 @@ export default function ManualPicker() {
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   // Escolha especial (etapa 2): time do coração / mês da sorte.
   const [specialChoice, setSpecialChoice] = useState<string>('');
+  // Conferência oficial × alternativa + bilhete (alternativa: Lotofácil).
+  const [checkMode, setCheckMode] = useState<CheckMode>('official');
+  const [ticketValue, setTicketValue] = useState(1);
   const { toast } = useToast();
 
   const { data: lotteryTypes, isLoading: lotteriesLoading } = useLotteryTypes();
@@ -35,6 +40,14 @@ export default function ManualPicker() {
   const { data: latestDraws, isLoading: drawsLoading } = useLotteryDraws(selectedLottery, 10);
 
   const selectedLotteryData = lotteryTypes?.find(l => l.id === selectedLottery);
+  const alternativeTable = getAlternativeTable(selectedLottery);
+  const isAlternative = checkMode === 'alternative' && !!alternativeTable;
+  const minNumbers = isAlternative
+    ? Math.min(...alternativeTable!.rows.map(r => r.numbers))
+    : selectedLotteryData?.minNumbers ?? 0;
+  const maxNumbers = isAlternative
+    ? Math.max(...alternativeTable!.rows.map(r => r.numbers))
+    : selectedLotteryData?.maxNumbers ?? 0;
 
   // Limpar seleção ao trocar de modalidade
   useEffect(() => {
@@ -79,10 +92,10 @@ export default function ManualPicker() {
     if (selectedNumbers.includes(number)) {
       setSelectedNumbers(selectedNumbers.filter(n => n !== number));
     } else {
-      if (selectedNumbers.length >= selectedLotteryData.maxNumbers) {
+      if (selectedNumbers.length >= maxNumbers) {
         toast({
           title: "Limite atingido",
-          description: `Você pode selecionar no máximo ${selectedLotteryData.maxNumbers} números.`,
+          description: `Você pode selecionar no máximo ${maxNumbers} números.`,
           variant: "destructive"
         });
         return;
@@ -102,10 +115,10 @@ export default function ManualPicker() {
   const saveGame = async () => {
     if (!selectedLotteryData) return;
 
-    if (selectedNumbers.length < selectedLotteryData.minNumbers) {
+    if (selectedNumbers.length < minNumbers) {
       toast({
         title: "Números insuficientes",
-        description: `Selecione pelo menos ${selectedLotteryData.minNumbers} números.`,
+        description: `Selecione pelo menos ${minNumbers} números.`,
         variant: "destructive"
       });
       return;
@@ -119,6 +132,13 @@ export default function ManualPicker() {
         strategy: 'manual',
         ...(hasSpecialChoice(selectedLottery) && specialChoice
           ? { specialChoice }
+          : {}),
+        ...(isAlternative
+          ? {
+              checkMode: 'alternative',
+              ticketValue:
+                Number.isFinite(ticketValue) && ticketValue >= 1 ? ticketValue : 1,
+            }
           : {}),
       });
 
@@ -224,14 +244,28 @@ export default function ManualPicker() {
           {selectedLotteryData && (
             <div className="flex items-center gap-4">
               <Badge variant="outline" className="text-sm">
-                {selectedNumbers.length} / {selectedLotteryData.minNumbers}-{selectedLotteryData.maxNumbers} números
+                {selectedNumbers.length} / {minNumbers}-{maxNumbers} números
               </Badge>
-              {selectedNumbers.length >= selectedLotteryData.minNumbers && (
+              {selectedNumbers.length >= minNumbers && (
                 <CheckCircle2 className="h-5 w-5 text-green-500" />
               )}
             </div>
           )}
         </div>
+
+        {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
+        {alternativeTable && (
+          <div className="mb-8">
+            <CheckModeSelector
+              lotteryId={selectedLottery}
+              numbersCount={selectedNumbers.length > 0 ? selectedNumbers.length : null}
+              value={checkMode}
+              onChange={setCheckMode}
+              ticketValue={ticketValue}
+              onTicketValueChange={setTicketValue}
+            />
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-6">
           {/* Number Grid */}
@@ -354,7 +388,7 @@ export default function ManualPicker() {
                     <div className="space-y-2 pt-4 border-t border-border/20">
                       <Button
                         onClick={saveGame}
-                        disabled={!selectedLotteryData || selectedNumbers.length < (selectedLotteryData?.minNumbers || 0)}
+                        disabled={!selectedLotteryData || selectedNumbers.length < minNumbers}
                         className="w-full bg-green-600 hover:bg-green-700"
                       >
                         <Save className="h-4 w-4 mr-2" />

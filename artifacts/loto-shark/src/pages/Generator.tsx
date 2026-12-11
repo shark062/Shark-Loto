@@ -52,13 +52,17 @@ import { salvarJogosGerados, toSavedGame } from "@/core/sharkSavedGames";
 import BettingPlatformIntegration from "@/components/BettingPlatformIntegration";
 import ObjectiveSelector from "@/components/ObjectiveSelector";
 import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
+import CheckModeSelector from "@/components/CheckModeSelector";
+import WheelPanel from "@/components/WheelPanel";
 import { hasSpecialChoice } from "@/lib/specialChoice";
 import { LOTTERIES as LOTTERY_RULES } from "@/lib/caixaApi";
 import {
+  getAlternativeTable,
   getLotteryRule,
   objectiveProbability,
   formatOneIn,
   recommendedRange,
+  type CheckMode,
   type GameObjective,
 } from "@workspace/lottery-engine";
 
@@ -146,6 +150,12 @@ export default function Generator() {
   // sorte (Dia de Sorte). Vale para todos os jogos gerados na chamada e
   // fica guardada neles para a conferência somar a faixa de time/mês.
   const [specialChoice, setSpecialChoice] = useState("");
+  // Modo de conferência: oficial (Caixa, padrão) ou alternativa (tabela
+  // fixa, hoje só Lotofácil) + valor do bilhete na alternativa.
+  const [checkMode, setCheckMode] = useState<CheckMode>("official");
+  // Modo do gerador: jogos gerados pela IA ou fechamento (cobertura).
+  const [generatorMode, setGeneratorMode] = useState<"gerador" | "fechamento">("gerador");
+  const [ticketValue, setTicketValue] = useState(1);
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
@@ -255,6 +265,11 @@ export default function Generator() {
       const payload: any = { ...data, objective };
       if (hasSpecialChoice(data.lotteryId) && specialChoice) {
         payload.specialChoice = specialChoice;
+      }
+      if (checkMode === "alternative" && getAlternativeTable(data.lotteryId)) {
+        payload.checkMode = "alternative";
+        payload.ticketValue =
+          Number.isFinite(ticketValue) && ticketValue >= 1 ? ticketValue : 1;
       }
       if (data.strategy === 'shark') {
         payload.pesos = carregarPesos();
@@ -515,6 +530,68 @@ export default function Generator() {
                   onChange={setSpecialChoice}
                 />
 
+                {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
+                <CheckModeSelector
+                  lotteryId={selectedLotteryId}
+                  numbersCount={numbersCountFilled ? watchedNumbersCount : null}
+                  value={checkMode}
+                  onChange={setCheckMode}
+                  ticketValue={ticketValue}
+                  onTicketValueChange={setTicketValue}
+                />
+
+
+                {/* Modo: gerador de jogos ou fechamento (cobertura) */}
+                <div>
+                  <Label className="flex items-center text-sm font-medium text-foreground mb-2">
+                    <Target className="h-4 w-4 mr-2 text-primary" />
+                    Modo
+                  </Label>
+                  <div role="group" aria-label="Modo do gerador" className="grid grid-cols-2 gap-2">
+                    {([
+                      { value: "gerador", title: "Gerador", description: "Jogos montados pela análise" },
+                      { value: "fechamento", title: "Fechamento", description: "Cobertura garantida de um grupo" },
+                    ] as const).map((option) => {
+                      const selected = generatorMode === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={selected}
+                          data-testid={`generator-mode-${option.value}`}
+                          onClick={() => setGeneratorMode(option.value)}
+                          className={`rounded-xl border p-3 text-left transition-colors ${
+                            selected
+                              ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary"
+                              : "border-border bg-transparent text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                          }`}
+                        >
+                          <span className="font-semibold text-foreground">
+                            {option.title}
+                            {selected && <span className="ml-2 text-xs font-normal text-primary">selecionado</span>}
+                          </span>
+                          <span className="mt-0.5 block text-sm text-muted-foreground">{option.description}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {generatorMode === "fechamento" && (
+                  <WheelPanel
+                    lotteryId={selectedLotteryId}
+                    checkMode={checkMode}
+                    ticketValue={ticketValue}
+                    isAuthenticated={isAuthenticated}
+                    onSaved={() => {
+                      queryClient.invalidateQueries({ queryKey: ["/api/games"] });
+                      queryClient.invalidateQueries({ queryKey: ["/api/user/games"] });
+                    }}
+                  />
+                )}
+
+                {generatorMode === "gerador" && (
+                <>
                 {/* Objetivo — hidden for manual mode */}
                 {form.watch('strategy') !== 'manual' && (
                   <div>
@@ -886,6 +963,8 @@ export default function Generator() {
                     <><Brain className="h-5 w-5 mr-2" />GERAR JOGOS COM IA</>
                   )}
                 </Button>
+                </>
+                )}
               </form>
             </CardContent>
           </Card>

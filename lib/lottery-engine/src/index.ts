@@ -10,3 +10,5 @@ export * from "./types";
 export * from "./engine";
 export * from "./learning";
 export * from "./strategy";
+export * from "./alternative";
+export * from "./wheeling";

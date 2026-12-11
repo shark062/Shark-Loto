@@ -45,7 +45,7 @@ import {
 } from "@workspace/lottery-engine";
 import { logger } from "./logger";
 import {
-  calculatePrize,
+  calculateGamePrize,
   prizeWonValue,
   type PrizeExtras,
   type PrizeTier,
@@ -611,7 +611,8 @@ async function learnFromContestLocked(
         // preenche os jogos automáticos won com prizeWon zerado. Não
         // re-pesa nada: resultados/estado ficam intactos.
         let prizesBackfilled = 0;
-        if (opts.prizeTiers && opts.prizeTiers.length > 0) {
+        // Alternativa não depende de rateio: roda mesmo sem faixas.
+        if (opts.prizeTiers) {
           const games = await tx
             .select()
             .from(userGamesTable)
@@ -622,13 +623,15 @@ async function learnFromContestLocked(
               ),
             );
           for (const game of games.filter(isAutomaticGame)) {
-            const prize = calculatePrize(
+            const prize = calculateGamePrize({
               lotteryId,
-              (game.selectedNumbers ?? []) as number[],
+              selectedNumbers: (game.selectedNumbers ?? []) as number[],
               drawNumbers,
-              opts.prizeTiers,
-              { ...opts.prizeExtras, specialChoice: game.specialChoice },
-            );
+              tiers: opts.prizeTiers,
+              extras: { ...opts.prizeExtras, specialChoice: game.specialChoice },
+              checkMode: game.checkMode,
+              ticketValue: game.ticketValue,
+            });
             // Só completa/corrige para cima: prêmio zerado ou parcial
             // (ex.: conferido só com o 1º sorteio da Dupla Sena) recebe o
             // valor completo; nunca rebaixa um prêmio já gravado.
@@ -689,14 +692,22 @@ async function learnFromContestLocked(
         // Prêmio pelo rateio (dezenas extras via soma combinatória em
         // lib/prize.ts). Sem rateio, amount = 0 e prizeWon não é tocado —
         // uma conferência anterior que já preencheu nunca é apagada.
-        const prize = calculatePrize(lotteryId, nums, drawNumbers, opts.prizeTiers ?? [], {
-          ...opts.prizeExtras,
-          specialChoice: game.specialChoice,
+        const prize = calculateGamePrize({
+          lotteryId,
+          selectedNumbers: nums,
+          drawNumbers,
+          tiers: opts.prizeTiers ?? [],
+          extras: { ...opts.prizeExtras, specialChoice: game.specialChoice },
+          checkMode: game.checkMode,
+          ticketValue: game.ticketValue,
         });
         // hits gravado = maior acerto entre os sorteios (Dupla Sena).
         const hits = prize.hits;
-        // amount > 0 cobre a faixa de 0 acertos da Lotomania.
-        const won = hits >= rule.minHits || prize.amount > 0;
+        // amount > 0 cobre a faixa de 0 acertos da Lotomania. Na
+        // alternativa quem manda é a tabela (12 em 19 dezenas = lost).
+        const won = prize.mode === "alternative"
+          ? prize.amount > 0
+          : hits >= rule.minHits || prize.amount > 0;
         await tx
           .update(userGamesTable)
           .set({
