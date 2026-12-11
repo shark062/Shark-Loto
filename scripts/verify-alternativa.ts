@@ -309,9 +309,9 @@ check(
   JSON.stringify(compare1) === JSON.stringify(compare2),
 );
 check(
-  "comparação tem Faixas, Cravar x2, Fechamento e Aleatório",
+  "comparação tem Faixas, Cravar x2, Fechamento, Unificado e Aleatório",
   compare1.strategies.map((s) => s.id).join(",") ===
-    "faixas,cravar-17,cravar-19,fechamento,aleatorio",
+    "faixas,cravar-17,cravar-19,fechamento,unificado,aleatorio",
   compare1.strategies.map((s) => s.id).join(","),
 );
 check(

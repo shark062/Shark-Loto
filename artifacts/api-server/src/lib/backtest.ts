@@ -27,8 +27,11 @@ import {
   probabilityAtLeastHits,
   probabilityExactlyHits,
   sanitizeDraws,
+  suggestAnalysisPool,
+  SIGNAL_PROFILES,
   type GameObjective,
   type LotteryRule,
+  type SignalProfile,
 } from "@workspace/lottery-engine";
 
 export interface WalkForwardOptions {
@@ -343,6 +346,15 @@ export function runStrategyComparison(
           "Grupo = dezenas mais frequentes dos sorteios anteriores a cada concurso; jogos por concurso variam com a cobertura.",
         )
       : null;
+  const unificado =
+    rule.id !== "supersete" && rule.id !== "lotomania"
+      ? addAcc(
+          "unificado",
+          `Motor unificado reforçado (análise + fechamento, grupo ${wheelPoolSize})`,
+          rule.minNumbers,
+          "Grupo montado por todos os sinais da análise (frequência, atraso, pares/trios, geometria, janela recente, esqueleto posicional) com perfil de ponderação calibrado por walk-forward interno só com sorteios anteriores a cada alvo; cobertura com garantia verificada. Jogos por concurso variam — compare também o custo.",
+        )
+      : null;
   const aleatorio = addAcc("aleatorio", `Aleatório puro (${rule.minNumbers} dezenas)`, rule.minNumbers);
 
   const record = (acc: Acc, games: number[][], target: number[]) => {
@@ -401,6 +413,69 @@ export function runStrategyComparison(
         maxGames: 30,
       });
       if (!("error" in wheel)) record(fechamento, wheel.games, target);
+    }
+
+    if (unificado) {
+      // Calibração do perfil de sinais: walk-forward INTERNO usando só
+      // o treino (anterior ao alvo) — para cada perfil, monta o grupo
+      // com os sorteios anteriores a cada concurso de calibração e
+      // conta quantas sorteadas caíram no grupo. Sem lookahead.
+      const calibTargets = Math.min(8, Math.max(0, train.length - 12));
+      let bestProfile: SignalProfile = "equilibrado";
+      let bestScore = -Infinity;
+      for (const profile of SIGNAL_PROFILES) {
+        let score = 0;
+        for (let c = 0; c < calibTargets; c++) {
+          const calibTrain = train.slice(c + 1, c + 1 + 20);
+          if (calibTrain.length < 10) continue;
+          const calibAnalysis = analyzeDraws(rule, calibTrain, { gamesCount: 0 });
+          const calibPool = suggestAnalysisPool({
+            rule,
+            frequencies: calibAnalysis.frequencies,
+            poolSize: wheelPoolSize,
+            objective: "faixas",
+            grid: calibAnalysis.grid,
+            pairs: calibAnalysis.pairs,
+            triples: calibAnalysis.triples,
+            recentShifts: [
+              ...calibAnalysis.recentWindow.heated,
+              ...calibAnalysis.recentWindow.cooled,
+            ],
+            positional: calibAnalysis.positional,
+            signalProfile: profile,
+          }).pool;
+          const poolSet = new Set(calibPool);
+          score += train[c].filter((n) => poolSet.has(n)).length;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestProfile = profile;
+        }
+      }
+      const analysis = analyzeDraws(rule, train, { gamesCount: 0 });
+      const pool = suggestAnalysisPool({
+        rule,
+        frequencies: analysis.frequencies,
+        poolSize: wheelPoolSize,
+        objective: "faixas",
+        grid: analysis.grid,
+        pairs: analysis.pairs,
+        triples: analysis.triples,
+        recentShifts: [
+          ...analysis.recentWindow.heated,
+          ...analysis.recentWindow.cooled,
+        ],
+        positional: analysis.positional,
+        signalProfile: bestProfile,
+      }).pool;
+      const wheel = buildWheel({
+        pool,
+        gameSize: rule.minNumbers,
+        guaranteeHits: wheelGuarantee,
+        conditionHits: wheelCondition,
+        maxGames: 30,
+      });
+      if (!("error" in wheel)) record(unificado, wheel.games, target);
     }
 
     // Aleatório puro: referência do acaso, mesma seed-base por concurso.
