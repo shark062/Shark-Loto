@@ -27,6 +27,7 @@ import {
   type HeatmapCell,
   type LotteryAnalysis,
   type RecentWindowShift,
+  type SequenceStudy,
   type SuggestedGame,
   type Temperature,
 } from "./types";
@@ -79,6 +80,192 @@ export function sanitizeDraws(rule: LotteryRule, draws: Draw[]): Draw[] {
     if (cleaned.length === rule.drawCount) out.push(cleaned);
   }
   return out;
+}
+
+// ── Estudo de sequências (dentro do motor existente) ─────────────────────────
+//
+// Sequências = blocos de dezenas coladas (ex.: 10-11-12 é um trio, com 2
+// pares colados). O estudo descreve o HISTÓRICO e compara com o acaso
+// puro (combinatória exata) — na Lotofácil, por exemplo, sequência é o
+// normal, não exceção: sorteando 15 de 25, o acaso já espera vários
+// pares colados por concurso. O sinal de consecutivos do motor passa a
+// ser calibrado por essa faixa normal real da modalidade. HONESTIDADE:
+// padrão de construção, não previsão — cada sorteio é independente.
+
+/** Tamanhos dos blocos colados (≥2) de um conjunto ordenado de dezenas. */
+export function runLengths(numbers: number[]): number[] {
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b);
+  const runs: number[] = [];
+  let run = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === sorted[i - 1] + 1) run++;
+    else {
+      if (run >= 2) runs.push(run);
+      run = 1;
+    }
+  }
+  if (run >= 2) runs.push(run);
+  return runs;
+}
+
+/** Pares colados (n, n+1) de um conjunto de dezenas. */
+export function countAdjacentPairs(numbers: number[]): number {
+  const set = new Set(numbers);
+  let pairs = 0;
+  for (const n of set) if (set.has(n + 1)) pairs++;
+  return pairs;
+}
+
+/**
+ * Probabilidade de `a` dezenas específicas estarem no sorteio e `b`
+ * específicas fora dele (hipergeométrica, produto exato).
+ */
+function probInOut(N: number, k: number, a: number, b: number): number {
+  if (a > k || b > N - k || a + b > N) return 0;
+  let p = 1;
+  for (let i = 0; i < a; i++) p *= (k - i) / (N - i);
+  for (let j = 0; j < b; j++) p *= (N - k - j) / (N - a - j);
+  return p;
+}
+
+/**
+ * Blocos colados de tamanho EXATO `size` esperados por concurso pelo
+ * acaso: soma, sobre cada posição inicial possível, da probabilidade de
+ * o bloco estar inteiro no sorteio com os vizinhos fora (bloco maximal).
+ */
+export function expectedRunsOfSize(N: number, k: number, size: number): number {
+  let total = 0;
+  for (let s = 0; s + size <= N; s++) {
+    const neighborsOut = (s > 0 ? 1 : 0) + (s + size < N ? 1 : 0);
+    total += probInOut(N, k, size, neighborsOut);
+  }
+  return total;
+}
+
+const SEQUENCE_SIZES = [2, 3, 4, 5] as const;
+const SEQUENCE_LABELS: Record<number, string> = {
+  2: "Pares colados (2)",
+  3: "Trios (3)",
+  4: "Quadras (4)",
+  5: "Quintos ou mais (5+)",
+};
+
+/**
+ * Estudo de sequências a partir dos sorteios (já limpos por
+ * sanitizeDraws). Super Sete não se aplica: cada coluna é um dígito
+ * independente, "colado" não significa nada ali.
+ */
+export function computeSequenceStudy(rule: LotteryRule, draws: Draw[]): SequenceStudy {
+  const N = rule.totalNumbers;
+  const k = rule.drawCount;
+  const expectedPairs = Math.round(((k * (k - 1)) / N) * 100) / 100;
+  if (rule.id === "supersete") {
+    return {
+      applicable: false,
+      note: "No Super Sete cada coluna é um dígito independente (0–9) — sequência de números colados não se aplica a esta modalidade.",
+      drawsAnalyzed: draws.length,
+      meanPairs: 0,
+      expectedPairs: 0,
+      pairsRange: { p10: 0, p90: 0, min: 0, max: 0 },
+      meanRuns: 0,
+      bySize: [],
+      longest: { mean: 0, p90: 0, max: 0 },
+      regions: [],
+    };
+  }
+  const n = Math.max(draws.length, 1);
+  const { min } = getUniverse(rule);
+  const pairsPerDraw = draws.map(countAdjacentPairs);
+  const runsPerDraw = draws.map(runLengths);
+  const longestPerDraw = runsPerDraw.map((runs) => (runs.length ? Math.max(...runs) : 1));
+
+  const bySize = SEQUENCE_SIZES.map((size) => {
+    const matches = (len: number) => (size === 5 ? len >= 5 : len === size);
+    const totalBlocks = runsPerDraw.reduce(
+      (s, runs) => s + runs.filter(matches).length,
+      0,
+    );
+    const drawsWith = runsPerDraw.filter((runs) => runs.some(matches)).length;
+    const expected =
+      size === 5
+        ? Array.from({ length: Math.max(k - 4, 0) }, (_, i) =>
+            expectedRunsOfSize(N, k, 5 + i),
+          ).reduce((a, b) => a + b, 0)
+        : expectedRunsOfSize(N, k, size);
+    return {
+      size,
+      label: SEQUENCE_LABELS[size],
+      meanPerDraw: Math.round((totalBlocks / n) * 100) / 100,
+      expectedPerDraw: Math.round(expected * 100) / 100,
+      pctDraws: Math.round((drawsWith / n) * 1000) / 10,
+    };
+  });
+
+  // Regiões: terços do volante, pelo início de cada par colado.
+  const regionLabels = ["Início do volante", "Meio do volante", "Fim do volante"];
+  const regionPairs = [0, 0, 0];
+  for (const draw of draws) {
+    const set = new Set(draw);
+    for (const num of draw) {
+      if (!set.has(num + 1)) continue;
+      const idx = num - min;
+      const region = Math.min(2, Math.floor(idx / (N / 3)));
+      regionPairs[region]++;
+    }
+  }
+  const totalRegionPairs = Math.max(regionPairs.reduce((a, b) => a + b, 0), 1);
+
+  return {
+    applicable: true,
+    note: "Sequência é padrão de construção, não previsão: o histórico mostra o que é normal nesta modalidade, e o acaso puro já espera boa parte disso. Cada sorteio é independente.",
+    drawsAnalyzed: draws.length,
+    meanPairs: Math.round(mean(pairsPerDraw) * 100) / 100,
+    expectedPairs,
+    pairsRange: {
+      p10: percentile(pairsPerDraw, 10),
+      p90: percentile(pairsPerDraw, 90),
+      min: pairsPerDraw.length ? Math.min(...pairsPerDraw) : 0,
+      max: pairsPerDraw.length ? Math.max(...pairsPerDraw) : 0,
+    },
+    meanRuns:
+      Math.round(mean(runsPerDraw.map((runs) => runs.length)) * 100) / 100,
+    bySize,
+    longest: {
+      mean: Math.round(mean(longestPerDraw) * 100) / 100,
+      p90: percentile(longestPerDraw, 90),
+      max: longestPerDraw.length ? Math.max(...longestPerDraw) : 0,
+    },
+    regions: regionLabels.map((label, i) => ({
+      label,
+      meanPairs: Math.round((regionPairs[i] / n) * 100) / 100,
+      share: Math.round((regionPairs[i] / totalRegionPairs) * 1000) / 10,
+    })),
+  };
+}
+
+/**
+ * Ajuste de sequências de um jogo à faixa normal histórica (0–1; 1 =
+ * dentro da faixa). A faixa de pares colados do sorteio é escalada para
+ * o tamanho do jogo pela razão combinatória m(m−1) / k(k−1) — um jogo
+ * de 19 dezenas naturalmente tem mais pares colados que o sorteio de 15.
+ * Dentro da faixa não há penalidade; fora, ela cresce com a distância.
+ */
+export function sequenceFit(
+  analysis: { rule: LotteryRule; sequences?: SequenceStudy; consecutives: { meanPairs: number } },
+  game: number[],
+): number {
+  const study = analysis.sequences;
+  if (!study?.applicable) return 1;
+  const k = analysis.rule.drawCount;
+  const m = game.length;
+  const pairScale = k > 1 ? (m * (m - 1)) / (k * (k - 1)) : 1;
+  const lo = study.pairsRange.p10 * pairScale;
+  const hi = study.pairsRange.p90 * pairScale;
+  const pairs = countAdjacentPairs(game);
+  if (pairs >= lo && pairs <= hi) return 1;
+  const distance = pairs < lo ? lo - pairs : pairs - hi;
+  const width = Math.max(hi - lo, 1);
+  return Math.max(0, 1 - Math.min(distance / width, 1));
 }
 
 // ── Frequência / atraso / quentes-frias ──────────────────────────────────────
@@ -489,15 +676,10 @@ export function gameFitness(
         Math.max(sorted.length, 1),
       1,
     ) * 0.1;
-  let consec = 0;
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === sorted[i - 1] + 1) consec++;
-  }
-  fit -=
-    Math.min(
-      Math.abs(consec - analysis.consecutives.meanPairs * scale) / 5,
-      1,
-    ) * 0.05;
+  // Sinal de consecutivos calibrado pelo estudo de sequências: dentro da
+  // faixa normal histórica (escalada p/ o tamanho do jogo) não penaliza;
+  // fora dela, penaliza pela distância. Mesmo motor, faixa real.
+  fit -= (1 - sequenceFit(analysis, sorted)) * 0.08;
   if (analysis.range.mean > 0 && sorted.length > 1) {
     const range = sorted[sorted.length - 1] - sorted[0];
     fit -=
@@ -665,19 +847,11 @@ function buildSuggestedGames(
     const evSpan = Math.max(evHi - evLo, 1);
     const sumFit = 1 - Math.min(Math.abs(sum - sumTarget) / sumSpan, 1);
     const evFit = 1 - Math.min(Math.abs(evensOf(game) - evTarget) / evSpan, 1);
-    // Reforço: consecutivos/amplitude nas faixas históricas e penalidade
-    // de combinação popular (divide prêmio) entram no ajuste.
+    // Reforço: sequências dentro da faixa normal do estudo histórico,
+    // amplitude nas faixas observadas e penalidade de combinação
+    // popular (divide prêmio) entram no ajuste.
     const sortedGame = [...game].sort((a, b) => a - b);
-    let consec = 0;
-    for (let i = 1; i < sortedGame.length; i++) {
-      if (sortedGame[i] === sortedGame[i - 1] + 1) consec++;
-    }
-    const consecFit =
-      1 -
-      Math.min(
-        Math.abs(consec - analysis.consecutives.meanPairs * scale) / 5,
-        1,
-      );
+    const consecFit = sequenceFit(analysis, sortedGame);
     const rangeFit =
       analysis.range.mean > 0 && sortedGame.length > 1
         ? 1 -
@@ -1012,6 +1186,7 @@ export function analyzeDraws(
       meanPairs: Math.round(mean(consecPerDraw) * 100) / 100,
       distribution: consecDist,
     },
+    sequences: computeSequenceStudy(rule, draws),
     range: {
       mean: Math.round(mean(ranges) * 100) / 100,
       min: ranges.length ? Math.min(...ranges) : 0,
@@ -1062,6 +1237,14 @@ function buildExplanations(
   out.push(
     `Em média, ${a.repeats.meanFromPrevious} dezenas do concurso anterior se repetem no seguinte, e há ${a.consecutives.meanPairs} pares de dezenas consecutivas por concurso.`,
   );
+  if (a.sequences?.applicable) {
+    const trio = a.sequences.bySize.find((s) => s.size === 3);
+    out.push(
+      `Estudo de sequências: faixa normal de ${a.sequences.pairsRange.p10} a ${a.sequences.pairsRange.p90} pares colados por concurso (o acaso puro já espera ${a.sequences.expectedPairs})` +
+        (trio ? `; trio colado aparece em ${trio.pctDraws}% dos concursos` : "") +
+        `. Sequência é o normal nesta modalidade — padrão de construção, não previsão.`,
+    );
+  }
   const heated = a.recentWindow.heated.filter((h) => h.delta > 0).slice(0, 3);
   if (heated.length) {
     out.push(

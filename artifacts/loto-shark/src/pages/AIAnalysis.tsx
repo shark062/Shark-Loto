@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useLotteryTypes, useUserStats } from "@/hooks/useLotteryData";
+import SequenceStudyCard from "@/components/SequenceStudyCard";
 import { apiFetch } from "@/lib/queryClient";
 import { Brain, Target, BarChart3, Zap, Activity, Scale } from "lucide-react";
 
@@ -164,6 +165,9 @@ export default function AIAnalysis() {
             )}
           </CardContent>
         </Card>
+
+        {/* Estudo de sequências — motor existente, faixa normal histórica */}
+        <SequenceStudyCard />
 
         {/* Ações rápidas */}
         <div className="text-center mt-8">

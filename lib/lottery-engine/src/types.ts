@@ -94,6 +94,44 @@ export interface CoOccurrence {
   count: number;
 }
 
+/**
+ * Estudo de sequências (números consecutivos) dentro do motor existente:
+ * distribuição histórica dos blocos de dezenas coladas (pares, trios,
+ * quadras, quintos+), faixa normal, regiões do volante e comparação com
+ * o esperado pelo acaso puro (combinatória exata). É padrão de
+ * CONSTRUÇÃO — sequência no histórico não prevê sequência no próximo
+ * sorteio, que é independente.
+ */
+export interface SequenceStudy {
+  /** false onde sequência não faz sentido (Super Sete: colunas independentes). */
+  applicable: boolean;
+  /** Explicação curta e honesta (inclusive quando não se aplica). */
+  note: string;
+  drawsAnalyzed: number;
+  /** Média de pares colados (n, n+1) por concurso no histórico. */
+  meanPairs: number;
+  /** Pares colados esperados pelo acaso: k(k−1)/N. */
+  expectedPairs: number;
+  /** Faixa normal histórica de pares colados por concurso. */
+  pairsRange: { p10: number; p90: number; min: number; max: number };
+  /** Média de sequências (blocos de 2+) por concurso. */
+  meanRuns: number;
+  bySize: Array<{
+    /** Tamanho do bloco; 5 significa "5 ou mais". */
+    size: number;
+    label: string;
+    /** Blocos desse tamanho por concurso (média histórica). */
+    meanPerDraw: number;
+    /** Blocos desse tamanho por concurso esperados pelo acaso. */
+    expectedPerDraw: number;
+    /** % dos concursos com pelo menos um bloco desse tamanho. */
+    pctDraws: number;
+  }>;
+  longest: { mean: number; p90: number; max: number };
+  /** Onde os pares colados se formam: terços do volante. */
+  regions: Array<{ label: string; meanPairs: number; share: number }>;
+}
+
 export interface RecentWindowShift {
   number: number;
   /** Taxa de aparição nos últimos 10 concursos. */
@@ -158,6 +196,8 @@ export interface LotteryAnalysis {
   primes: { primeNumbers: number[]; meanPerDraw: number; mostFrequent: Array<{ number: number; count: number }> };
   repeats: { meanFromPrevious: number; distribution: Record<number, number> };
   consecutives: { meanPairs: number; distribution: Record<number, number> };
+  /** Estudo de sequências calibrado pelo histórico (ver SequenceStudy). */
+  sequences: SequenceStudy;
   range: { mean: number; min: number; max: number };
   pairs: CoOccurrence[];
   triples: CoOccurrence[];
