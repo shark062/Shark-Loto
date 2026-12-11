@@ -8,9 +8,13 @@ import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
+  analyzeDraws,
+  calibrateSignalProfile,
   getAlternativeRow,
   getAlternativeTable,
+  getLotteryRule,
   overlapCap,
+  rankGamesByConstruction,
   selectDiversified,
   type CheckMode,
   type GameObjective,
@@ -313,6 +317,37 @@ function selectFinalGames<T extends { jogo: number[] }>(
   return selectDiversified(candidatos, count, (c) => c.jogo, cap);
 }
 
+
+/**
+ * Reforço dentro do motor existente (um motor só): antes da seleção
+ * final diversificada, os candidatos que o motor já gerou são ordenados
+ * pelo fitness de construção — escore único de todos os sinais (com
+ * perfil calibrado por walk-forward nos sorteios), soma/paridade/
+ * consecutivos/amplitude/repetições nas faixas históricas e penalidade
+ * de combinação popular. Não cria motor novo nem muda probabilidade:
+ * só escolhe os candidatos mais bem construídos do próprio motor.
+ */
+function rankCandidates<T extends { jogo: number[] }>(
+  lotteryId: string,
+  draws: number[][],
+  candidatos: T[],
+  objective?: GameObjective,
+): T[] {
+  const rule = getLotteryRule(lotteryId);
+  if (!rule || candidatos.length <= 1) return candidatos;
+  try {
+    const profile = calibrateSignalProfile(rule, draws);
+    const analysis = analyzeDraws(rule, draws, { gamesCount: 0 });
+    return rankGamesByConstruction(analysis, candidatos, {
+      objective,
+      signalProfile: profile,
+      lastDraw: draws[0],
+    });
+  } catch {
+    return candidatos;
+  }
+}
+
 router.post("/lottery/generate", requireAuth, async (req: Request, res: Response) => {
   // Rota legada — encaminha para o Shark Engine via /api/games/generate.
   // Exige JWT como a rota nova: nenhuma página do frontend chama esta rota
@@ -342,7 +377,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
     if (strategy === 'engine') {
       const engineGames = await generateEngineGames(finalLotteryId, draws, candidateCount, qty, undefined, objective);
       const selecionados = selectFinalGames(
-        engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })),
+        rankCandidates(finalLotteryId, draws, engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })), objective),
         count, lottery.totalNumbers, qty, objective,
       );
       res.json(selecionados.map(g => ({
@@ -363,7 +398,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
       objective,
     );
     const { jogos: candidatos } = gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosEstrategia, finalLotteryId);
-    const jogos = selectFinalGames(candidatos, count, lottery.totalNumbers, qty, objective);
+    const jogos = selectFinalGames(rankCandidates(finalLotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective);
 
     res.json(jogos.map(j => ({
       numbers: j.jogo,
@@ -888,13 +923,13 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     if (strategy === 'engine') {
       const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
       const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
-      jogos = selectFinalGames(candidatos, count, lottery.totalNumbers, qty, objective);
+      jogos = selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective);
       contexto = { totalValidados: candidatos.length, hot: [], warm: [], cold: [], totalCandidatos: candidatos.length, estrategiasUsadas: ['engine'] };
     } else {
       const r = strategy === 'avancado'
         ? gerarJogosAvancado(draws, candidateCount, lottery.totalNumbers, qty, lotteryId, objective)
         : gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosFinais, lotteryId);
-      jogos = selectFinalGames(r.jogos, count, lottery.totalNumbers, qty, objective);
+      jogos = selectFinalGames(rankCandidates(lotteryId, draws, r.jogos, objective), count, lottery.totalNumbers, qty, objective);
       contexto = r.contexto;
     }
 

@@ -30,7 +30,9 @@ import {
   type SuggestedGame,
   type Temperature,
 } from "./types";
-import { gameOverlap, overlapCap } from "./strategy";
+import { SIGNAL_PROFILES, type SignalProfile } from "./types";
+import { gameOverlap, overlapCap, type GameObjective } from "./strategy";
+import { DEFAULT_MIX } from "./learning";
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
 
@@ -256,6 +258,327 @@ function weightedSample(
   return picked.sort((a, b) => a - b);
 }
 
+// ── Escore único por dezena (reforço do motor existente) ─────────────────────
+//
+// Um motor só: o mesmo que já gerava os jogos. O reforço junta TODOS os
+// sinais da análise num escore por dezena — frequência em várias janelas,
+// atraso, quente/frio, pares/trios co-ocorrentes, geometria da grade,
+// aceleração na janela recente, esqueleto posicional e a mistura do
+// aprendizado contínuo — e usa esse escore na amostragem dos jogos
+// sugeridos e na ordenação dos candidatos. O perfil de ponderação dos
+// sinais extras pode ser calibrado por backtest walk-forward
+// (calibrateSignalProfile). HONESTIDADE: escore organiza a CONSTRUÇÃO a
+// partir de padrões históricos; não prevê sorteio nem muda a
+// probabilidade de nenhuma combinação.
+
+type AnalysisCore = Omit<
+  LotteryAnalysis,
+  "suggestedGames" | "heatmap" | "explanations"
+>;
+
+const clampNum = (v: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi, v));
+
+const PROFILE_EMPHASIS: Record<
+  SignalProfile,
+  { pair: number; triple: number; shift: number; pos: number }
+> = {
+  quente: { pair: 0.06, triple: 0.03, shift: 0.18, pos: 0.02 },
+  frio: { pair: 0.04, triple: 0.02, shift: -0.1, pos: 0.04 },
+  cobertura: { pair: 0.02, triple: 0.01, shift: 0.02, pos: 0.08 },
+  equilibrado: { pair: 0.05, triple: 0.025, shift: 0.08, pos: 0.04 },
+};
+
+/**
+ * Fator multiplicativo dos sinais extras (geometria, pares/trios, janela
+ * recente, esqueleto posicional) para uma dezena. ~1 = neutro.
+ */
+function extraSignalFactor(
+  rule: LotteryRule,
+  analysis: AnalysisCore,
+  num: number,
+  profile: SignalProfile,
+): number {
+  let factor = 1;
+  // Geometria: bônus pequeno (até ~±5%) por linha/coluna da grade que
+  // historicamente concentra mais dezenas sorteadas.
+  const grid = analysis.grid;
+  const rowMean = grid?.byRow.map((r) => r.mean) ?? [];
+  const colMean = grid?.byCol.map((c) => c.mean) ?? [];
+  const avg = (xs: number[]) =>
+    xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+  const rowAvg = avg(rowMean);
+  const colAvg = avg(colMean);
+  if (grid && rowAvg > 0 && colAvg > 0) {
+    const idx = num - rule.startNumber;
+    const r = Math.floor(idx / rule.gridCols);
+    const c = idx % rule.gridCols;
+    const geo =
+      ((rowMean[r] ?? rowAvg) / rowAvg + (colMean[c] ?? colAvg) / colAvg) / 2;
+    factor *= 1 + clampNum(geo - 1, -0.5, 0.5) * 0.1;
+  }
+  const emphasis = PROFILE_EMPHASIS[profile];
+  const pairStrength = (analysis.pairs ?? [])
+    .filter((p) => p.numbers.includes(num))
+    .reduce((acc, p) => acc + p.count, 0);
+  const tripleStrength = (analysis.triples ?? [])
+    .filter((p) => p.numbers.includes(num))
+    .reduce((acc, p) => acc + p.count, 0);
+  const maxPair = Math.max(1, ...(analysis.pairs ?? []).map((p) => p.count));
+  const maxTriple = Math.max(
+    1,
+    ...(analysis.triples ?? []).map((p) => p.count),
+  );
+  const shift =
+    [...analysis.recentWindow.heated, ...analysis.recentWindow.cooled].find(
+      (x) => x.number === num,
+    )?.delta ?? 0;
+  let positionalFit = 0;
+  if (analysis.positional?.length) {
+    const dist = Math.min(...analysis.positional.map((m) => Math.abs(m - num)));
+    positionalFit = Math.max(
+      0,
+      1 - dist / Math.max(rule.totalNumbers / 4, 1),
+    );
+  }
+  factor *=
+    1 +
+    emphasis.pair * (pairStrength / (maxPair * 4)) +
+    emphasis.triple * (tripleStrength / (maxTriple * 4)) +
+    emphasis.shift * clampNum(shift, -0.5, 0.5) +
+    emphasis.pos * (positionalFit - 0.5);
+  return Math.max(0.5, factor);
+}
+
+export interface NumberScore {
+  number: number;
+  /** Escore composto da análise (maior = mais forte no histórico). */
+  score: number;
+  temperature: Temperature;
+  count: number;
+  delay: number;
+  recentCount: number;
+}
+
+/**
+ * Escore único por dezena, ordenado do maior para o menor. Determinístico
+ * para a mesma análise/objetivo/mistura/perfil. As fórmulas por lógica são
+ * as mesmas da amostragem dos jogos sugeridos — um motor só, uma língua só.
+ */
+export function scoreNumbers(
+  analysis: AnalysisCore,
+  opts: {
+    objective?: GameObjective;
+    mix?: Record<GameLogic, number>;
+    signalProfile?: SignalProfile;
+  } = {},
+): NumberScore[] {
+  const rule = analysis.rule;
+  const mix = opts.mix ?? DEFAULT_MIX;
+  const profile = opts.signalProfile ?? "equilibrado";
+  const flatten = (w: number) =>
+    opts.objective === "cravar" ? Math.sqrt(Math.max(w, 0)) : w;
+  const freq = new Map(analysis.frequencies.map((f) => [f.number, f]));
+  return getUniverseNumbers(rule)
+    .map((num) => {
+      const f = freq.get(num);
+      if (!f) {
+        return {
+          number: num,
+          score: 0,
+          temperature: "warm" as Temperature,
+          count: 0,
+          delay: 0,
+          recentCount: 0,
+        };
+      }
+      const freqScore = 1 + clampNum(f.deviation, -0.5, 0.5);
+      const recScore = 1 + (f.recentWeighted / 10) * 0.5;
+      const delayScore = 1 + Math.min(f.delay, 10) * 0.02;
+      const balanced = flatten(freqScore * recScore * delayScore);
+      const hot = flatten(
+        f.temperature === "hot"
+          ? 2 + f.recentWeighted
+          : f.temperature === "warm"
+            ? 1
+            : 0.25,
+      );
+      const cold = flatten(
+        f.temperature === "cold"
+          ? 2 + Math.min(f.delay, 15) * 0.15
+          : f.temperature === "warm"
+            ? 1
+            : 0.25,
+      );
+      const score =
+        (mix.balanced * balanced + mix.hot * hot + mix.cold * cold) *
+        extraSignalFactor(rule, analysis, num, profile);
+      return {
+        number: num,
+        score: Math.round(score * 1000) / 1000,
+        temperature: f.temperature,
+        count: f.count,
+        delay: f.delay,
+        recentCount: f.recentCount,
+      };
+    })
+    .sort((a, b) => b.score - a.score || a.number - b.number);
+}
+
+/**
+ * Penalidade de popularidade: sequências longas, só datas (≤31),
+ * progressões aritméticas e múltiplos redondos são muito apostados — se
+ * ganharem, dividem o prêmio com mais gente. Evitar não muda a chance de
+ * sair; reduz a chance de DIVIDIR.
+ */
+export function popularityPenalty(game: number[]): number {
+  const sorted = [...game].sort((a, b) => a - b);
+  let penalty = 0;
+  let run = 1;
+  let maxRun = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    run = sorted[i] === sorted[i - 1] + 1 ? run + 1 : 1;
+    maxRun = Math.max(maxRun, run);
+  }
+  if (maxRun >= 4) penalty += (maxRun - 3) * 0.15;
+  if (sorted.length >= 5 && sorted.every((n) => n <= 31)) penalty += 0.1;
+  const diffs = sorted.slice(1).map((n, i) => n - sorted[i]);
+  if (diffs.length >= 4 && diffs.every((d) => d === diffs[0])) penalty += 0.3;
+  const round = sorted.filter((n) => n % 5 === 0).length;
+  if (round >= Math.ceil(sorted.length / 2)) penalty += 0.1;
+  return penalty;
+}
+
+/**
+ * Fitness de CONSTRUÇÃO de um jogo (maior = melhor construído): escore
+ * médio das dezenas menos desvios de soma/paridade/consecutivos/amplitude/
+ * repetições em relação às faixas históricas, menos popularidade.
+ */
+export function gameFitness(
+  analysis: AnalysisCore,
+  game: number[],
+  opts: {
+    objective?: GameObjective;
+    mix?: Record<GameLogic, number>;
+    signalProfile?: SignalProfile;
+    lastDraw?: number[];
+  } = {},
+): number {
+  const rule = analysis.rule;
+  const scores = new Map(
+    scoreNumbers(analysis, opts).map((s) => [s.number, s.score]),
+  );
+  const sorted = [...game].sort((a, b) => a - b);
+  const scale = sorted.length / Math.max(rule.drawCount, 1);
+  let fit =
+    sorted.reduce((s, n) => s + (scores.get(n) ?? 0.5), 0) /
+    Math.max(sorted.length, 1);
+  if (analysis.sums.mean > 0) {
+    const sum = sorted.reduce((a, b) => a + b, 0);
+    fit -=
+      Math.min(
+        Math.abs(sum - analysis.sums.mean * scale) /
+          Math.max(analysis.sums.mean * scale, 1),
+        1,
+      ) * 0.15;
+  }
+  const evens = sorted.filter((n) => n % 2 === 0).length;
+  fit -=
+    Math.min(
+      Math.abs(evens - analysis.parity.meanEvens * scale) /
+        Math.max(sorted.length, 1),
+      1,
+    ) * 0.1;
+  let consec = 0;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === sorted[i - 1] + 1) consec++;
+  }
+  fit -=
+    Math.min(
+      Math.abs(consec - analysis.consecutives.meanPairs * scale) / 5,
+      1,
+    ) * 0.05;
+  if (analysis.range.mean > 0 && sorted.length > 1) {
+    const range = sorted[sorted.length - 1] - sorted[0];
+    fit -=
+      Math.min(
+        Math.abs(range - analysis.range.mean) /
+          Math.max(analysis.range.mean, 1),
+        1,
+      ) * 0.05;
+  }
+  if (opts.lastDraw?.length) {
+    const last = new Set(opts.lastDraw);
+    const repeats = sorted.filter((n) => last.has(n)).length;
+    fit -=
+      Math.min(
+        Math.abs(repeats - analysis.repeats.meanFromPrevious * scale) / 5,
+        1,
+      ) * 0.05;
+  }
+  fit -= popularityPenalty(sorted);
+  return fit;
+}
+
+/**
+ * Ordena jogos candidatos pelo fitness de construção (melhor primeiro),
+ * preservando o objeto original. É a otimização do conjunto dentro do
+ * motor existente: quem gera continua sendo o motor; isto só escolhe os
+ * candidatos mais bem construídos antes da diversificação.
+ */
+export function rankGamesByConstruction<T extends { jogo: number[] }>(
+  analysis: AnalysisCore,
+  candidates: T[],
+  opts: {
+    objective?: GameObjective;
+    mix?: Record<GameLogic, number>;
+    signalProfile?: SignalProfile;
+    lastDraw?: number[];
+  } = {},
+): T[] {
+  return candidates
+    .map((c, i) => ({ c, i, fit: gameFitness(analysis, c.jogo, opts) }))
+    .sort((a, b) => b.fit - a.fit || a.i - b.i)
+    .map((x) => x.c);
+}
+
+/**
+ * Calibra o perfil de sinais por walk-forward INTERNO: para cada perfil,
+ * monta o ranking só com sorteios anteriores a cada concurso de
+ * calibração e conta quantas sorteadas ficaram entre as dezenas mais
+ * fortes. Sem lookahead, determinístico. Poucos dados → "equilibrado".
+ */
+export function calibrateSignalProfile(
+  rule: LotteryRule,
+  drawsNewestFirst: Draw[],
+): SignalProfile {
+  const draws = sanitizeDraws(rule, drawsNewestFirst);
+  const targets = Math.min(8, Math.max(0, draws.length - 12));
+  if (targets === 0) return "equilibrado";
+  const topK = Math.min(rule.totalNumbers, rule.minNumbers + 3);
+  let best: SignalProfile = "equilibrado";
+  let bestScore = -Infinity;
+  for (const profile of SIGNAL_PROFILES) {
+    let score = 0;
+    for (let c = 0; c < targets; c++) {
+      const train = draws.slice(c + 1, c + 1 + 20);
+      if (train.length < 10) continue;
+      const analysis = analyzeDraws(rule, train, { gamesCount: 0 });
+      const top = new Set(
+        scoreNumbers(analysis, { signalProfile: profile })
+          .slice(0, topK)
+          .map((s) => s.number),
+      );
+      score += draws[c].filter((n) => top.has(n)).length;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = profile;
+    }
+  }
+  return best;
+}
+
 // ── Jogos sugeridos ──────────────────────────────────────────────────────────
 
 function buildSuggestedGames(
@@ -288,6 +611,16 @@ function buildSuggestedGames(
   const objective = options.objective;
   const flatten = (w: number) => (objective === "cravar" ? Math.sqrt(Math.max(w, 0)) : w);
 
+  // Reforço do motor: os pesos de cada lógica recebem o fator dos sinais
+  // extras (geometria, pares/trios, janela recente, esqueleto posicional)
+  // com o perfil calibrado — mesmo motor, construção melhor.
+  const signalProfile = options.signalProfile ?? "equilibrado";
+  const signalFactor = new Map(
+    numbers.map((num) => [
+      num,
+      extraSignalFactor(rule, analysis, num, signalProfile),
+    ]),
+  );
   const pools: Record<GameLogic, Array<{ number: number; weight: number }>> = {
     balanced: numbers.map((num) => {
       const f = freq.get(num)!;
@@ -295,15 +628,15 @@ function buildSuggestedGames(
       const freqScore = 1 + Math.max(-0.5, Math.min(0.5, f.deviation));
       const recScore = 1 + (f.recentWeighted / 10) * 0.5;
       const delayScore = 1 + Math.min(f.delay, 10) * 0.02;
-      return { number: num, weight: flatten(freqScore * recScore * delayScore) };
+      return { number: num, weight: flatten(freqScore * recScore * delayScore) * (signalFactor.get(num) ?? 1) };
     }),
     hot: numbers.map((num) => {
       const f = freq.get(num)!;
-      return { number: num, weight: flatten(f.temperature === "hot" ? 2 + f.recentWeighted : f.temperature === "warm" ? 1 : 0.25) };
+      return { number: num, weight: flatten(f.temperature === "hot" ? 2 + f.recentWeighted : f.temperature === "warm" ? 1 : 0.25) * (signalFactor.get(num) ?? 1) };
     }),
     cold: numbers.map((num) => {
       const f = freq.get(num)!;
-      return { number: num, weight: flatten(f.temperature === "cold" ? 2 + Math.min(f.delay, 15) * 0.15 : f.temperature === "warm" ? 1 : 0.25) };
+      return { number: num, weight: flatten(f.temperature === "cold" ? 2 + Math.min(f.delay, 15) * 0.15 : f.temperature === "warm" ? 1 : 0.25) * (signalFactor.get(num) ?? 1) };
     }),
   };
 
@@ -332,7 +665,34 @@ function buildSuggestedGames(
     const evSpan = Math.max(evHi - evLo, 1);
     const sumFit = 1 - Math.min(Math.abs(sum - sumTarget) / sumSpan, 1);
     const evFit = 1 - Math.min(Math.abs(evensOf(game) - evTarget) / evSpan, 1);
-    return Math.round(((sumFit + evFit) / 2) * 100) / 100;
+    // Reforço: consecutivos/amplitude nas faixas históricas e penalidade
+    // de combinação popular (divide prêmio) entram no ajuste.
+    const sortedGame = [...game].sort((a, b) => a - b);
+    let consec = 0;
+    for (let i = 1; i < sortedGame.length; i++) {
+      if (sortedGame[i] === sortedGame[i - 1] + 1) consec++;
+    }
+    const consecFit =
+      1 -
+      Math.min(
+        Math.abs(consec - analysis.consecutives.meanPairs * scale) / 5,
+        1,
+      );
+    const rangeFit =
+      analysis.range.mean > 0 && sortedGame.length > 1
+        ? 1 -
+          Math.min(
+            Math.abs(
+              sortedGame[sortedGame.length - 1] - sortedGame[0] -
+                analysis.range.mean,
+            ) / Math.max(analysis.range.mean, 1),
+            1,
+          )
+        : 1;
+    const fit =
+      (sumFit + evFit + consecFit + rangeFit) / 4 -
+      popularityPenalty(sortedGame) * 0.5;
+    return Math.round(Math.max(0, Math.min(1, fit)) * 100) / 100;
   }
 
   function inObservedRanges(game: number[], strict: boolean): boolean {

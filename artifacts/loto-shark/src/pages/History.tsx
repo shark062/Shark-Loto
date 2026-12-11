@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import confetti from "canvas-confetti";
 import { useEffect } from "react";
 import { NEON_PALETTE } from "@/lib/designTokens";
+import CopyGamesButton from "@/components/CopyGamesButton";
 
 export default function History() {
   const { data: games } = useUserGames();
@@ -40,6 +41,11 @@ export default function History() {
 
       {games && games.length > 0 ? (
         <div className="grid gap-4">
+          <CopyGamesButton
+            games={games.map((g) => g.selectedNumbers ?? [])}
+            label="Copiar todos os jogos"
+            testId="copy-all-saved-games-button"
+          />
           {games.map((game) => (
             <NeonCard 
               key={game.id} 
@@ -63,6 +69,12 @@ export default function History() {
               </div>
 
               <div className="flex items-center gap-4 w-full md:w-auto justify-end">
+                <CopyGamesButton
+                  games={[game.selectedNumbers ?? []]}
+                  label="Copiar jogo"
+                  variant="icon"
+                  testId={`copy-saved-game-${game.id}-button`}
+                />
                 {game.status === 'pending' && (
                   <span className="flex items-center gap-2 text-muted-foreground text-sm font-bold uppercase bg-white/5 px-3 py-1 rounded-full">
                     <Clock className="w-4 h-4" /> Pending

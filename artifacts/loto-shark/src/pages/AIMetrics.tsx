@@ -707,7 +707,7 @@ export default function AIMetrics() {
               Comparação de estratégias
             </CardTitle>
             <CardDescription className="text-muted-foreground">
-              Faixas, Cravar, Fechamento e aleatório puro rejogados nos
+              Faixas, Cravar, motor existente reforçado e aleatório puro rejogados nos
               mesmos 20 concursos de {lotteryName(backtestLotteryId)}, gerados
               só com os sorteios anteriores a cada um. Custo e retorno
               simulados com bilhete de R$ 1,00 (retorno pela tabela

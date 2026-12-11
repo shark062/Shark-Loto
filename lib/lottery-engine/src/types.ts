@@ -6,6 +6,20 @@ export type Draw = number[];
 
 export type Temperature = "hot" | "warm" | "cold";
 
+/**
+ * Perfil de ponderação dos sinais extras do motor (pares/trios, janela
+ * recente, geometria, esqueleto posicional). Calibrável por backtest
+ * walk-forward (calibrateSignalProfile em engine.ts) — é escolha de
+ * CONSTRUÇÃO, não muda a probabilidade de nenhuma combinação.
+ */
+export type SignalProfile = "equilibrado" | "quente" | "frio" | "cobertura";
+export const SIGNAL_PROFILES: SignalProfile[] = [
+  "equilibrado",
+  "quente",
+  "frio",
+  "cobertura",
+];
+
 export interface FrequencyEntry {
   number: number;
   /** Vezes que saiu nos sorteios analisados. */
@@ -180,6 +194,10 @@ export interface EngineOptions {
    * com relaxamento progressivo nas tentativas finais para nunca travar.
    */
   diversify?: boolean;
+  /** Perfil de sinais extras (padrão "equilibrado"; ver SignalProfile). */
+  signalProfile?: SignalProfile;
+  /** Mistura aprendida das lógicas (aprendizado contínuo); padrão terços. */
+  mix?: Record<GameLogic, number>;
   /** Gerador de aleatoriedade (padrão Math.random; injetável para testes). */
   random?: () => number;
 }

@@ -21,17 +21,17 @@
  */
 import {
   analyzeDraws,
-  buildWheel,
   calculateAlternativePrize,
+  calibrateSignalProfile,
   getAlternativeTable,
+  overlapCap,
   probabilityAtLeastHits,
   probabilityExactlyHits,
+  rankGamesByConstruction,
   sanitizeDraws,
-  suggestAnalysisPool,
-  SIGNAL_PROFILES,
+  selectDiversified,
   type GameObjective,
   type LotteryRule,
-  type SignalProfile,
 } from "@workspace/lottery-engine";
 
 export interface WalkForwardOptions {
@@ -216,7 +216,7 @@ export function runWalkForwardBacktest(
 }
 
 // ── Comparação de estratégias (mesmos concursos, sem lookahead) ────────────
-// Faixas, Cravar (2 tamanhos), Fechamento e aleatório puro lado a lado,
+// Faixas, Cravar (2 tamanhos), motor existente reforçado e aleatório puro,
 // gerados só com os sorteios anteriores a cada alvo, RNG semeado por
 // concurso+estratégia (reprodutível). TODOS os jogos contam.
 //
@@ -334,27 +334,12 @@ export function runStrategyComparison(
   const cravars = cravarSizes.map((size) =>
     addAcc(`cravar-${size}`, `Cravar (${size} dezenas)`, size),
   );
-  const wheelPoolSize = Math.min(rule.totalNumbers, rule.minNumbers + 3);
-  const wheelCondition = rule.drawCount - 1;
-  const wheelGuarantee = Math.max(1, rule.minNumbers - 2);
-  const fechamento =
-    rule.id !== "supersete" && rule.id !== "lotomania"
-      ? addAcc(
-          "fechamento",
-          `Fechamento (grupo ${wheelPoolSize}, garante ${wheelGuarantee}+ se ${wheelCondition} no grupo)`,
-          rule.minNumbers,
-          "Grupo = dezenas mais frequentes dos sorteios anteriores a cada concurso; jogos por concurso variam com a cobertura.",
-        )
-      : null;
-  const unificado =
-    rule.id !== "supersete" && rule.id !== "lotomania"
-      ? addAcc(
-          "unificado",
-          `Motor unificado reforçado (análise + fechamento, grupo ${wheelPoolSize})`,
-          rule.minNumbers,
-          "Grupo montado por todos os sinais da análise (frequência, atraso, pares/trios, geometria, janela recente, esqueleto posicional) com perfil de ponderação calibrado por walk-forward interno só com sorteios anteriores a cada alvo; cobertura com garantia verificada. Jogos por concurso variam — compare também o custo.",
-        )
-      : null;
+  const reforcado = addAcc(
+    "reforcado",
+    `Motor existente reforçado (${rule.minNumbers} dezenas)`,
+    rule.minNumbers,
+    "O mesmo motor do gerador, com escore único de todos os sinais, perfil calibrado por walk-forward interno só com sorteios anteriores a cada alvo e candidatos ordenados pelo fitness de construção (soma/paridade/consecutivos/amplitude/repetições nas faixas históricas, diversificação e penalidade de combinação popular).",
+  );
   const aleatorio = addAcc("aleatorio", `Aleatório puro (${rule.minNumbers} dezenas)`, rule.minNumbers);
 
   const record = (acc: Acc, games: number[][], target: number[]) => {
@@ -392,90 +377,33 @@ export function runStrategyComparison(
       record(acc, generate("cravar", cravarSizes[idx], 2 + idx), target),
     );
 
-    if (fechamento) {
-      // Grupo pelas frequências do TREINO (anterior ao alvo) — sem lookahead.
-      const freq = new Map<number, number>();
-      for (const draw of train) {
-        for (const n of draw) freq.set(n, (freq.get(n) ?? 0) + 1);
-      }
-      const pool = Array.from(
-        { length: rule.totalNumbers },
-        (_, idx) => rule.startNumber + idx,
-      )
-        .sort((a, b) => (freq.get(b) ?? 0) - (freq.get(a) ?? 0) || a - b)
-        .slice(0, wheelPoolSize)
-        .sort((a, b) => a - b);
-      const wheel = buildWheel({
-        pool,
+    // Motor existente reforçado: perfil calibrado só no treino, gera
+    // candidatos extras com o mesmo motor e ordena pelo fitness de
+    // construção antes da diversificação — sem lookahead.
+    {
+      const profile = calibrateSignalProfile(rule, train);
+      const candidateCount = Math.min(gamesPerContest * 3, 60);
+      const analysis = analyzeDraws(rule, train, {
+        gamesCount: candidateCount,
         gameSize: rule.minNumbers,
-        guaranteeHits: wheelGuarantee,
-        conditionHits: wheelCondition,
-        maxGames: 30,
-      });
-      if (!("error" in wheel)) record(fechamento, wheel.games, target);
-    }
-
-    if (unificado) {
-      // Calibração do perfil de sinais: walk-forward INTERNO usando só
-      // o treino (anterior ao alvo) — para cada perfil, monta o grupo
-      // com os sorteios anteriores a cada concurso de calibração e
-      // conta quantas sorteadas caíram no grupo. Sem lookahead.
-      const calibTargets = Math.min(8, Math.max(0, train.length - 12));
-      let bestProfile: SignalProfile = "equilibrado";
-      let bestScore = -Infinity;
-      for (const profile of SIGNAL_PROFILES) {
-        let score = 0;
-        for (let c = 0; c < calibTargets; c++) {
-          const calibTrain = train.slice(c + 1, c + 1 + 20);
-          if (calibTrain.length < 10) continue;
-          const calibAnalysis = analyzeDraws(rule, calibTrain, { gamesCount: 0 });
-          const calibPool = suggestAnalysisPool({
-            rule,
-            frequencies: calibAnalysis.frequencies,
-            poolSize: wheelPoolSize,
-            objective: "faixas",
-            grid: calibAnalysis.grid,
-            pairs: calibAnalysis.pairs,
-            triples: calibAnalysis.triples,
-            recentShifts: [
-              ...calibAnalysis.recentWindow.heated,
-              ...calibAnalysis.recentWindow.cooled,
-            ],
-            positional: calibAnalysis.positional,
-            signalProfile: profile,
-          }).pool;
-          const poolSet = new Set(calibPool);
-          score += train[c].filter((n) => poolSet.has(n)).length;
-        }
-        if (score > bestScore) {
-          bestScore = score;
-          bestProfile = profile;
-        }
-      }
-      const analysis = analyzeDraws(rule, train, { gamesCount: 0 });
-      const pool = suggestAnalysisPool({
-        rule,
-        frequencies: analysis.frequencies,
-        poolSize: wheelPoolSize,
         objective: "faixas",
-        grid: analysis.grid,
-        pairs: analysis.pairs,
-        triples: analysis.triples,
-        recentShifts: [
-          ...analysis.recentWindow.heated,
-          ...analysis.recentWindow.cooled,
-        ],
-        positional: analysis.positional,
-        signalProfile: bestProfile,
-      }).pool;
-      const wheel = buildWheel({
-        pool,
-        gameSize: rule.minNumbers,
-        guaranteeHits: wheelGuarantee,
-        conditionHits: wheelCondition,
-        maxGames: 30,
+        diversify: true,
+        signalProfile: profile,
+        random: seedFor(7),
       });
-      if (!("error" in wheel)) record(unificado, wheel.games, target);
+      const ranked = rankGamesByConstruction(
+        analysis,
+        analysis.suggestedGames.map((g) => ({ jogo: g.numbers })),
+        { objective: "faixas", signalProfile: profile, lastDraw: train[0] },
+      );
+      const cap = overlapCap(rule.totalNumbers, rule.minNumbers);
+      const chosen = selectDiversified(
+        ranked,
+        gamesPerContest,
+        (c) => c.jogo,
+        cap,
+      ).map((c) => c.jogo);
+      record(reforcado, chosen, target);
     }
 
     // Aleatório puro: referência do acaso, mesma seed-base por concurso.

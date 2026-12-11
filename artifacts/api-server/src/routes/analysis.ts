@@ -140,7 +140,7 @@ const backtestCache = new Map<string, { at: number; payload: unknown }>();
 
 
 // ── GET /api/analysis/:type/backtest/compare — estratégias lado a lado ─────
-// Faixas, Cravar, Fechamento e aleatório puro nos MESMOS concursos
+// Faixas, Cravar, motor existente reforçado e aleatório puro nos MESMOS concursos
 // passados, gerados só com sorteios anteriores a cada alvo (sem
 // lookahead, seed fixa, todos os jogos contam). Custo/retorno simulados
 // com bilhete de R$ 1: retorno alternativo pela tabela fixa (Lotofácil);

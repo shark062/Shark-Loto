@@ -5,7 +5,6 @@
  * (a partir da raiz do repo; esbuild está em artifacts/api-server/node_modules/.bin)
  */
 import {
-  buildWheel,
   calculateAlternativePrize,
   getAlternativeRow,
   getLotteryRule,
@@ -193,95 +192,6 @@ check(
   JSON.stringify(dupla),
 );
 
-// ── Fechamento: garantia verificada por força bruta independente ────────
-function bruteForceGuarantee(
-  pool: number[],
-  games: number[][],
-  conditionHits: number,
-): number {
-  // Pior caso do melhor jogo sobre todo subconjunto da condição.
-  let worst = Infinity;
-  const idx = Array.from({ length: conditionHits }, (_, i) => i);
-  for (;;) {
-    const subset = new Set(idx.map((i) => pool[i]));
-    let best = 0;
-    for (const game of games) {
-      const hits = game.filter((n) => subset.has(n)).length;
-      if (hits > best) best = hits;
-    }
-    if (best < worst) worst = best;
-    let i = conditionHits - 1;
-    while (i >= 0 && idx[i] === pool.length - conditionHits + i) i--;
-    if (i < 0) break;
-    idx[i]++;
-    for (let j = i + 1; j < conditionHits; j++) idx[j] = idx[j - 1] + 1;
-  }
-  return worst;
-}
-
-// Caso pequeno: grupo 9, jogo 6, se 5 no grupo garante 4+
-const small = buildWheel({
-  pool: range(1, 9),
-  gameSize: 6,
-  guaranteeHits: 4,
-  conditionHits: 5,
-  maxGames: 50,
-});
-check(
-  "fechamento pequeno monta e garante",
-  !("error" in small) && small.guaranteed,
-  JSON.stringify(small),
-);
-if (!("error" in small)) {
-  check(
-    "fechamento pequeno: força bruta confirma garantia 4",
-    bruteForceGuarantee(small.pool, small.games, 5) >= 4,
-  );
-  check(
-    "fechamento pequeno: jogos dentro do grupo, tamanho 6",
-    small.games.every(
-      (g) => g.length === 6 && g.every((n) => small.pool.includes(n)),
-    ),
-  );
-}
-
-// Caso do Alex: Lotofácil grupo 18, se 14 no grupo garante 13+
-const wheel18 = buildWheel({
-  pool: range(1, 18),
-  gameSize: 15,
-  guaranteeHits: 13,
-  conditionHits: 14,
-  maxGames: 50,
-});
-check(
-  "fechamento Lotofácil 18/14/13 garantido",
-  !("error" in wheel18) && wheel18.guaranteed && wheel18.deliveredGuarantee === 13,
-  "error" in wheel18 ? wheel18.error : `${wheel18.games.length} jogos`,
-);
-if (!("error" in wheel18)) {
-  check(
-    "fechamento 18/14/13: força bruta confirma",
-    bruteForceGuarantee(wheel18.pool, wheel18.games, 14) >= 13,
-  );
-}
-
-// Limite apertado: honestidade sobre a garantia entregue
-const tight = buildWheel({
-  pool: range(1, 18),
-  gameSize: 15,
-  guaranteeHits: 14,
-  conditionHits: 14,
-  maxGames: 5,
-});
-check(
-  "fechamento com limite apertado não promete o que não cobre",
-  !("error" in tight) &&
-    !tight.guaranteed &&
-    tight.deliveredGuarantee ===
-      bruteForceGuarantee(tight.pool, tight.games, 14),
-  JSON.stringify(tight),
-);
-
 // ── Backtest comparativo: reprodutível + sem lookahead ──────────────────
 const rule = getLotteryRule("lotofacil")!;
 // Histórico sintético determinístico (só para o teste de mecânica).
@@ -309,9 +219,9 @@ check(
   JSON.stringify(compare1) === JSON.stringify(compare2),
 );
 check(
-  "comparação tem Faixas, Cravar x2, Fechamento, Unificado e Aleatório",
+  "comparação tem Faixas, Cravar x2, Motor reforçado e Aleatório",
   compare1.strategies.map((s) => s.id).join(",") ===
-    "faixas,cravar-17,cravar-19,fechamento,unificado,aleatorio",
+    "faixas,cravar-17,cravar-19,reforcado,aleatorio",
   compare1.strategies.map((s) => s.id).join(","),
 );
 check(
@@ -324,8 +234,8 @@ check(
   ),
 );
 check(
-  "comparação: fechamento joga mais jogos que faixas (cobertura custa)",
-  (compare1.strategies.find((s) => s.id === "fechamento")?.totalGames ?? 0) >
+  "comparação: motor reforçado joga o mesmo nº de jogos que faixas",
+  (compare1.strategies.find((s) => s.id === "reforcado")?.totalGames ?? 0) ===
     (compare1.strategies.find((s) => s.id === "faixas")?.totalGames ?? 0),
 );
 
