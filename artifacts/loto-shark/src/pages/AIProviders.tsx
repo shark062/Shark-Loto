@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/queryClient";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Brain, CheckCircle, XCircle, TrendingUp, Zap, Shield, RefreshCw, ChevronDown, ChevronUp, Cpu, Download, KeyRound, Trash2, LogIn, Loader2 } from "lucide-react";
+import { Brain, CheckCircle, ChevronDown, Cpu, Download, LogIn, Loader2, RefreshCw, Trash2, Zap } from "lucide-react";
 import { NeonCard } from "@/components/NeonCard";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +34,9 @@ interface ProviderConfig {
   avgLatencyMs: number;
   lastUsed?: string;
   lastError?: string;
+  apiKey?: string;
+  hasEnvKey?: boolean;
+  healthStatus?: string;
 }
 
 interface EvolutionEntry {
@@ -116,7 +119,7 @@ function ProviderKeyRow({
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { label, color } = PROVIDER_LABELS[provider];
+  const { label } = PROVIDER_LABELS[provider];
 
   // A chave digitada vive só neste estado do campo — nunca em storage.
   const [apiKey, setApiKey] = useState("");
@@ -239,20 +242,15 @@ function ProviderKeyRow({
     : null;
 
   return (
-    <NeonCard className="border border-white/10">
-      <div className="flex items-center gap-2 flex-wrap mb-2">
-        <span className={`text-xs font-bold px-2 py-0.5 rounded-full bg-black/40 ${color}`}>
-          {label}
-        </span>
-        {saved && !replacing && (
+    <div>
+      {saved && !replacing && (
           <span className="text-xs text-green-400 flex items-center gap-1">
             <CheckCircle className="w-3.5 h-3.5" />
             Chave salva ••••{saved.keyHint}
             {saved.model ? <span className="text-gray-400 font-mono">· {saved.model}</span> : null}
             {updatedLabel ? <span className="text-gray-500">· atualizada em {updatedLabel}</span> : null}
           </span>
-        )}
-      </div>
+      )}
 
       {showForm ? (
         <div className="flex flex-col sm:flex-row gap-2">
@@ -333,21 +331,13 @@ function ProviderKeyRow({
           </button>
         </div>
       )}
-    </NeonCard>
+    </div>
   );
 }
 
-function MyApiKeysSection() {
+function useMyApiKeys() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-
-  const {
-    data: savedKeys,
-    isLoading,
-    isError,
-    error,
-    refetch,
-    isRefetching,
-  } = useQuery<UserApiKey[]>({
+  const query = useQuery<UserApiKey[]>({
     queryKey: USER_KEYS_QUERY_KEY,
     enabled: isAuthenticated,
     retry: false,
@@ -358,96 +348,17 @@ function MyApiKeysSection() {
       return Array.isArray(data) ? data : [];
     },
   });
-
-  return (
-    <section className="mb-6" aria-label="Minhas chaves de API">
-      <div className="flex items-center gap-2 mb-1">
-        <KeyRound className="text-cyan-400 w-5 h-5" />
-        <h2 className="text-lg font-bold text-white">Minhas chaves de API</h2>
-      </div>
-      <p className="text-xs text-gray-400 leading-relaxed mb-3">
-        Configure suas próprias chaves dos provedores de IA. Elas ficam criptografadas
-        no servidor e, depois de salvas, nunca são exibidas — por segurança, só dá
-        para testar, substituir ou excluir.
-      </p>
-
-      {authLoading ? (
-        <div className="space-y-3" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <NeonCard key={i} className="border border-white/10">
-              <div className="h-4 w-32 rounded bg-white/10 animate-pulse mb-2" />
-              <div className="h-9 w-full rounded-xl bg-white/5 animate-pulse" />
-            </NeonCard>
-          ))}
-        </div>
-      ) : !isAuthenticated ? (
-        <NeonCard className="border border-amber-500/20 bg-amber-500/5 text-center py-8">
-          <LogIn className="w-8 h-8 text-amber-400 mx-auto mb-3" />
-          <p className="text-gray-300 text-sm font-medium mb-1">
-            Faça login para salvar suas chaves de API
-          </p>
-          <p className="text-gray-400 text-xs mb-4">
-            Suas chaves ficam vinculadas à sua conta, criptografadas no servidor.
-          </p>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 hover:text-cyan-300 font-medium text-sm transition-all"
-          >
-            <LogIn className="w-4 h-4" />
-            Entrar
-          </Link>
-        </NeonCard>
-      ) : isLoading ? (
-        <div className="space-y-3" aria-busy="true">
-          {USER_KEY_PROVIDERS.slice(0, 3).map((p) => (
-            <NeonCard key={p} className="border border-white/10">
-              <div className="h-4 w-32 rounded bg-white/10 animate-pulse mb-2" />
-              <div className="h-9 w-full rounded-xl bg-white/5 animate-pulse" />
-            </NeonCard>
-          ))}
-          <p className="text-xs text-gray-500 text-center">Carregando suas chaves…</p>
-        </div>
-      ) : isError ? (
-        <NeonCard className="border border-red-500/20 bg-red-500/5 text-center py-8">
-          <XCircle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-          <p className="text-gray-300 text-sm font-medium mb-1">
-            Não foi possível carregar suas chaves
-          </p>
-          <p className="text-gray-400 text-xs mb-4">
-            {error instanceof Error ? error.message : "Tente novamente em instantes."}
-          </p>
-          <button
-            onClick={() => void refetch()}
-            disabled={isRefetching}
-            className={`${primaryBtnClass} mx-auto`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefetching ? "animate-spin" : ""}`} />
-            {isRefetching ? "Tentando…" : "Tentar novamente"}
-          </button>
-        </NeonCard>
-      ) : (
-        <div className="space-y-3">
-          {USER_KEY_PROVIDERS.map((provider) => (
-            <ProviderKeyRow
-              key={provider}
-              provider={provider}
-              saved={savedKeys?.find(
-                (k) => k.provider === provider || (provider === "gemini" && k.provider === "google"),
-              )}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
+  return { isAuthenticated, authLoading, ...query };
 }
 
 export default function AIProviders() {
   const [providers, setProviders]       = useState<ProviderConfig[]>([]);
   const [evolutionLog, setEvolutionLog] = useState<EvolutionEntry[]>([]);
-  const [stats, setStats]               = useState<any>(null);
   const [showLog, setShowLog]           = useState(false);
   const [loading, setLoading]           = useState(false);
+  const [expanded, setExpanded]         = useState<string | null>(null);
+  const [showWebllm, setShowWebllm]     = useState(false);
+  const { isAuthenticated, authLoading, data: savedKeys, isLoading: keysLoading, isError: keysError, refetch: refetchKeys, isRefetching: keysRefetching } = useMyApiKeys();
 
   // ── IA local on-device (WebLLM + Qwen — Fase 4) ──────────────────────────
   // Carregamento preguiçoso: o modelo só baixa quando o usuário ativa aqui.
@@ -498,7 +409,6 @@ export default function AIProviders() {
       const provData = await provRes.json();
       const logData  = await logRes.json();
       setProviders(provData.providers || []);
-      setStats(provData.stats);
       setEvolutionLog(logData.log || []);
     } catch (e) {
       console.error("Erro ao carregar providers:", e);
@@ -514,251 +424,194 @@ export default function AIProviders() {
   }, []);
 
   const info = (type: AIProviderType) => PROVIDER_LABELS[type] ?? { label: type, color: "text-gray-400" };
+  const savedFor = (provider: string) =>
+    savedKeys?.find((k) => k.provider === provider || (provider === "gemini" && k.provider === "google"));
 
   return (
-    <>
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
+    <div className="container mx-auto px-4 py-6 max-w-2xl">
+      {/* Título enxuto */}
+      <div className="flex items-center justify-between mb-5">
+        <h1 className="text-xl font-bold text-white flex items-center gap-2">
+          <Brain className="text-cyan-400 w-5 h-5" /> Provedores de IA
+        </h1>
+        <button
+          onClick={fetchData}
+          disabled={loading}
+          aria-label="Atualizar"
+          className="p-2 rounded-full border border-white/10 bg-white/5 text-gray-300 hover:text-white transition-all disabled:opacity-60"
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+        </button>
+      </div>
 
-        {/* Header */}
-        <div className="text-center mb-6">
-          <div className="flex items-center justify-center gap-2 mb-1">
-            <Brain className="text-cyan-400 w-5 h-5" />
-            <h1 className="text-2xl font-bold text-white">Provedores de IA</h1>
+      {/* IA local em destaque, simples */}
+      <NeonCard className="mb-6 border border-green-500/25 bg-green-500/5">
+        <div className="flex items-center gap-3">
+          <span className="relative shrink-0">
+            <span className="block w-2.5 h-2.5 rounded-full bg-green-400" />
+            <span className="absolute inset-0 rounded-full bg-green-400 animate-ping opacity-40" />
+          </span>
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-semibold text-sm">IA local estatística — ativa</p>
+            <p className="text-gray-400 text-xs mt-0.5">
+              Funciona sem chave: frequências, atrasos, geração e chat com dados reais.
+            </p>
           </div>
-          <p className="text-sm text-gray-400 mb-3">
-            IAs do servidor, configuradas pelo desenvolvedor — e você também pode
-            adicionar as suas próprias chaves de API abaixo
-          </p>
-          <button
-            onClick={fetchData}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 hover:text-cyan-300 font-medium text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            {loading ? "Atualizando…" : "Atualizar"}
-          </button>
         </div>
+      </NeonCard>
 
-        {/* Stats */}
-        {stats && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-            {[
-              { label: "Providers",  value: stats.total,      icon: Shield,    color: "text-blue-400"   },
-              { label: "Ativos",     value: stats.active,     icon: Zap,       color: "text-green-400"  },
-              { label: "Melhor IA",  value: stats.best,       icon: TrendingUp, color: "text-yellow-400" },
-              { label: "Chamadas",   value: stats.totalCalls, icon: Brain,     color: "text-purple-400" },
-            ].map(({ label, value, icon: Icon, color }) => (
-              <NeonCard key={label} className="p-3 flex flex-col items-center text-center">
-                <Icon className={`w-5 h-5 mb-1 ${color}`} />
-                <div className="text-lg font-bold text-white">{value ?? "—"}</div>
-                <div className="text-xs text-gray-400">{label}</div>
-              </NeonCard>
-            ))}
-          </div>
-        )}
+      {/* Provedores externos: lista enxuta, detalhe ao tocar */}
+      <h2 className="text-sm font-semibold text-white mb-1">Provedores externos</h2>
+      <p className="text-xs text-gray-500 mb-3">Opcionais. Toque num provedor para ver detalhes e configurar sua chave.</p>
 
-        {/* Aviso informativo */}
-        <NeonCard className="mb-5 border border-cyan-500/20 bg-cyan-500/5">
-          <div className="flex items-start gap-3">
-            <span className="text-cyan-400 text-lg mt-0.5">🔐</span>
-            <div>
-              <p className="text-cyan-300 text-sm font-medium mb-1">Chaves do servidor e suas chaves</p>
-              <p className="text-gray-400 text-xs leading-relaxed">
-                Existem dois tipos de chave: as do servidor, configuradas pelo desenvolvedor
-                via variáveis de ambiente (o sistema seleciona e rotaciona automaticamente o
-                melhor provedor disponível), e as suas próprias chaves, que você configura na
-                seção abaixo. As suas ficam criptografadas no servidor e nunca são exibidas
-                depois de salvas — só dá para testar, substituir ou excluir. Usar uma chave
-                própria não muda as chances de nenhum sorteio.
-              </p>
-            </div>
-          </div>
-        </NeonCard>
-
-        {/* Minhas chaves de API (chaves do próprio usuário) */}
-        <MyApiKeysSection />
-
-        {/* Lista de Providers do servidor */}
-        <div className="flex items-center gap-2 mb-3">
-          <Shield className="text-cyan-400 w-5 h-5" />
-          <h2 className="text-lg font-bold text-white">Provedores do servidor</h2>
-        </div>
-        {providers.length === 0 ? (
-          <NeonCard className="text-center py-12 mb-6">
-            <Brain className="w-8 h-8 text-gray-600 mx-auto mb-3" />
-            <p className="text-gray-400">Nenhum provider do servidor configurado.</p>
-            <p className="text-gray-500 text-sm mt-1">As chaves do servidor são configuradas pelo desenvolvedor via variáveis de ambiente.</p>
-          </NeonCard>
-        ) : (
-          <div className="space-y-3 mb-6">
-            {providers.map((p) => {
-              const { label, color } = info(p.type);
-              // Só mostra erro se o provider estiver desativado OU se todas as chamadas falharam
-              const hasRealError = !p.enabled || (p.totalCalls > 0 && p.successRate === 0);
-              // Provider está operacional: ativo e sem falha total
-              const isOperational = p.enabled && !(p.totalCalls > 0 && p.successRate === 0);
-              return (
-                <NeonCard
-                  key={p.id}
-                  className={`border ${p.enabled ? "border-white/10" : "border-white/5 opacity-50"}`}
+      <NeonCard className="p-0 overflow-hidden mb-6">
+        <div className="divide-y divide-white/5">
+          {USER_KEY_PROVIDERS.map((type) => {
+            const { label } = info(type);
+            const p = providers.find((x) => x.type === type);
+            const saved = savedFor(type);
+            // Sem chave configurada o provider NÃO está funcionando:
+            // está apenas registrado. Verde só com chave + sem falha total.
+            const configured = !!p && (p.hasEnvKey === true || p.apiKey === "configurada");
+            const isOperational = !!p && configured && p.enabled && !(p.totalCalls > 0 && p.successRate === 0);
+            const status = saved
+              ? { text: "Sua chave salva", cls: "text-green-400", dot: "bg-green-400" }
+              : isOperational
+                ? { text: "Funcionando", cls: "text-green-400", dot: "bg-green-400" }
+                : configured
+                  ? { text: "Com problema", cls: "text-yellow-400", dot: "bg-yellow-400" }
+                  : { text: "Sem chave", cls: "text-gray-500", dot: "bg-gray-600" };
+            const open = expanded === type;
+            return (
+              <div key={type}>
+                <button
+                  onClick={() => setExpanded(open ? null : type)}
+                  aria-expanded={open}
+                  className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-white/5 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
-                    {/* Status dot com pulso se operacional */}
-                    <div className="relative shrink-0">
-                      <div className={`w-2.5 h-2.5 rounded-full ${isOperational ? "bg-green-400" : p.enabled ? "bg-yellow-400" : "bg-gray-600"}`} />
-                      {isOperational && (
-                        <div className="absolute inset-0 rounded-full bg-green-400 animate-ping opacity-40" />
-                      )}
-                    </div>
-
-                    {/* Info principal */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full bg-black/40 ${color}`}>
-                          {label}
-                        </span>
-                        <span className="text-white font-medium text-sm truncate">{p.name}</span>
-                        {p.priority === 1 && (
-                          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded-full">
-                            ⭐ Principal
-                          </span>
-                        )}
-                        {isOperational && (
-                          <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
-                            ✓ Funcionando
-                          </span>
-                        )}
-                        {!p.enabled && (
-                          <span className="text-xs bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full">
-                            Inativo
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-gray-500 font-mono mb-1">{p.model}</div>
-                      <div className="flex items-center gap-3 text-xs text-gray-400 flex-wrap">
-                        {p.totalCalls > 0 && <span>🎯 {Math.round(p.successRate * 100)}% sucesso</span>}
-                        {p.avgLatencyMs > 0 && <span>⚡ {Math.round(p.avgLatencyMs)}ms</span>}
-                        <span>📡 {p.totalCalls} chamadas</span>
-                        {p.priority && <span>🏆 #{p.priority}</span>}
-                      </div>
-                      {/* Só exibe erro se o provider estiver realmente com problema */}
-                      {hasRealError && p.lastError && (
-                        <div className="text-[10px] text-red-400 mt-1 truncate">
-                          Último erro: {p.lastError}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Ícone de status */}
-                    <div className="shrink-0">
-                      {isOperational
-                        ? <CheckCircle className="w-4 h-4 text-green-400" />
-                        : p.enabled
-                          ? <CheckCircle className="w-4 h-4 text-yellow-400" />
-                          : <XCircle className="w-4 h-4 text-red-400" />
-                      }
-                    </div>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${status.dot}`} />
+                  <span className="flex-1 min-w-0 text-sm font-medium text-white truncate">{label}</span>
+                  <span className={`text-xs shrink-0 ${status.cls}`}>{status.text}</span>
+                  <ChevronDown className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+                </button>
+                {open && (
+                  <div className="px-4 pb-4 pt-1 space-y-3">
+                    {p && (
+                      <p className="text-xs text-gray-500">
+                        <span className="font-mono">{p.model}</span>
+                        {p.totalCalls > 0 && <> · {Math.round(p.successRate * 100)}% sucesso · {p.totalCalls} chamadas</>}
+                        {p.avgLatencyMs > 0 && <> · {Math.round(p.avgLatencyMs)}ms</>}
+                        {configured && p.lastError && <span className="block text-red-400 mt-1">Último erro: {p.lastError}</span>}
+                      </p>
+                    )}
+                    {authLoading || (isAuthenticated && keysLoading) ? (
+                      <p className="text-xs text-gray-500">Carregando…</p>
+                    ) : !isAuthenticated ? (
+                      <Link href="/login" className="inline-flex items-center gap-2 text-xs font-medium text-cyan-400 hover:text-cyan-300">
+                        <LogIn className="w-3.5 h-3.5" /> Faça login para salvar sua chave
+                      </Link>
+                    ) : keysError ? (
+                      <button onClick={() => void refetchKeys()} disabled={keysRefetching} className="text-xs font-medium text-red-400 hover:text-red-300">
+                        Não foi possível carregar suas chaves — tocar para tentar de novo
+                      </button>
+                    ) : (
+                      <ProviderKeyRow provider={type} saved={saved} />
+                    )}
                   </div>
-                </NeonCard>
-              );
-            })}
-          </div>
-        )}
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </NeonCard>
+      <p className="text-[11px] text-gray-600 -mt-3 mb-6">
+        Suas chaves ficam criptografadas no servidor e nunca são exibidas depois de salvas.
+      </p>
 
-        {/* IA local on-device (WebLLM + Qwen — Fase 4) */}
-        <NeonCard className="mb-5 border border-violet-500/20 bg-violet-500/5">
-          <div className="flex items-start gap-3">
-            <Cpu className="text-violet-400 w-5 h-5 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-violet-300 text-sm font-medium">IA local no aparelho (Qwen via WebLLM)</p>
+      {/* IA no aparelho: recolhida por padrão */}
+      <NeonCard className="p-0 overflow-hidden mb-4">
+        <button
+          onClick={() => setShowWebllm(!showWebllm)}
+          aria-expanded={showWebllm}
+          className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-white/5 transition-colors"
+        >
+          <Cpu className="w-4 h-4 text-violet-400 shrink-0" />
+          <span className="flex-1 text-sm font-medium text-white">IA no aparelho (Qwen)</span>
+          <span className="text-xs text-gray-500">{webllmEnabled ? "Ativada" : "Desativada"}</span>
+          <ChevronDown className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${showWebllm ? "rotate-180" : ""}`} />
+        </button>
+        {showWebllm && (
+          <div className="px-4 pb-4 pt-1">
+            <p className="text-gray-400 text-xs leading-relaxed">
+              Modelo pequeno ({LOCAL_MODEL_ID}) rodando no aparelho com WebGPU, sem enviar dados
+              a servidor. Só explica padrões históricos; nunca prevê sorteios. Os pesos (~1 GB)
+              baixam na primeira ativação.
+            </p>
+            {!webgpuSupported ? (
+              <p className="text-amber-400 text-xs mt-2">Este aparelho/navegador não suporta WebGPU.</p>
+            ) : (
+              <div className="flex items-center gap-2 mt-3 flex-wrap">
                 <button
                   onClick={() => toggleWebLLM(!webllmEnabled)}
-                  disabled={!webgpuSupported}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all disabled:opacity-50 ${
-                    webllmEnabled ? "bg-violet-500/30 text-violet-200" : "bg-white/10 text-gray-300"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${webllmEnabled ? "bg-violet-500/30 text-violet-200" : "bg-white/10 text-gray-300"}`}
                 >
-                  {webllmEnabled ? "Ativada" : "Desativada"}
+                  {webllmEnabled ? "Desativar" : "Ativar"}
                 </button>
-              </div>
-              <p className="text-gray-400 text-xs leading-relaxed mt-1">
-                Modelo pequeno ({LOCAL_MODEL_ID}) rodando no seu aparelho com WebGPU — sem enviar
-                dados para nenhum servidor. Serve só para explicar padrões históricos em linguagem
-                natural; nunca prevê sorteios. Os pesos (~1 GB) baixam na primeira ativação e ficam
-                no cache do navegador — nada vai para o repositório.
-              </p>
-              {!webgpuSupported && (
-                <p className="text-amber-400 text-xs mt-2">
-                  Este aparelho/navegador não suporta WebGPU — a IA local não pode rodar aqui.
-                  A explicação do motor estatístico continua disponível.
-                </p>
-              )}
-              {webllmEnabled && webgpuSupported && (
-                <div className="mt-3">
+                {webllmEnabled && (
                   <button
                     onClick={testWebLLM}
                     disabled={webllmStatus === "loading"}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium disabled:opacity-60"
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 text-xs font-medium disabled:opacity-60"
                   >
                     <Download className="w-3.5 h-3.5" />
                     {webllmStatus === "loading"
-                      ? `Carregando modelo… ${webllmProgress ? Math.round(webllmProgress.progress * 100) : 0}%`
-                      : webllmStatus === "ready"
-                        ? "Testar novamente"
-                        : "Carregar modelo e testar"}
+                      ? `Carregando… ${webllmProgress ? Math.round(webllmProgress.progress * 100) : 0}%`
+                      : webllmStatus === "ready" ? "Testar novamente" : "Carregar e testar"}
                   </button>
-                  {webllmProgress && webllmStatus === "loading" && (
-                    <p className="text-[11px] text-gray-500 mt-1">{webllmProgress.text}</p>
-                  )}
-                  {webllmError && (
-                    <p className="text-xs text-red-400 mt-2">{webllmError}</p>
-                  )}
-                  {webllmTest && (
-                    <div className="mt-2 rounded-lg bg-black/40 p-3 text-xs text-gray-300 leading-relaxed">
-                      <span className="text-violet-300 font-semibold">Qwen local: </span>
-                      {webllmTest}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </NeonCard>
-
-        {/* Log Evolutivo */}
-        {evolutionLog.length > 0 && (
-          <div className="mt-6">
-            <button
-              className="flex items-center gap-2 text-sm text-gray-400 hover:text-white mb-3"
-              onClick={() => setShowLog(!showLog)}
-            >
-              <TrendingUp className="w-4 h-4" />
-              Log de Atividade ({evolutionLog.length} entradas)
-              {showLog ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-
-            {showLog && (
-              <NeonCard className="max-h-64 overflow-y-auto">
-                <div className="space-y-1">
-                  {evolutionLog.map((entry, i) => (
-                    <div key={i} className="flex items-center gap-2 text-xs py-1 border-b border-white/5">
-                      <span>{ACTION_ICONS[entry.action] || "•"}</span>
-                      <span className="text-gray-500 shrink-0">
-                        {new Date(entry.timestamp).toLocaleTimeString("pt-BR")}
-                      </span>
-                      <span className="text-cyan-400 shrink-0">{entry.providerName}</span>
-                      <span className="text-gray-400">{entry.action}</span>
-                      {entry.latencyMs && <span className="text-green-400">{entry.latencyMs}ms</span>}
-                      {entry.details && <span className="text-gray-500 truncate">{entry.details}</span>}
-                    </div>
-                  ))}
-                </div>
-              </NeonCard>
+                )}
+              </div>
+            )}
+            {webllmProgress && webllmStatus === "loading" && (
+              <p className="text-[11px] text-gray-500 mt-2">{webllmProgress.text}</p>
+            )}
+            {webllmError && <p className="text-xs text-red-400 mt-2">{webllmError}</p>}
+            {webllmTest && (
+              <div className="mt-3 rounded-lg bg-black/40 p-3 text-xs text-gray-300 leading-relaxed">
+                <span className="text-violet-300 font-semibold">Qwen local: </span>{webllmTest}
+              </div>
             )}
           </div>
         )}
-      </div>
-    </>
+      </NeonCard>
+
+      {/* Log de atividade, discreto */}
+      {evolutionLog.length > 0 && (
+        <div>
+          <button
+            className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-white"
+            onClick={() => setShowLog(!showLog)}
+          >
+            Log de atividade ({evolutionLog.length})
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showLog ? "rotate-180" : ""}`} />
+          </button>
+          {showLog && (
+            <NeonCard className="max-h-64 overflow-y-auto mt-2">
+              <div className="space-y-1">
+                {evolutionLog.map((entry, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs py-1 border-b border-white/5">
+                    <span>{ACTION_ICONS[entry.action] || "•"}</span>
+                    <span className="text-gray-500 shrink-0">{new Date(entry.timestamp).toLocaleTimeString("pt-BR")}</span>
+                    <span className="text-cyan-400 shrink-0">{entry.providerName}</span>
+                    <span className="text-gray-400">{entry.action}</span>
+                    {entry.latencyMs && <span className="text-green-400">{entry.latencyMs}ms</span>}
+                    {entry.details && <span className="text-gray-500 truncate">{entry.details}</span>}
+                  </div>
+                ))}
+              </div>
+            </NeonCard>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

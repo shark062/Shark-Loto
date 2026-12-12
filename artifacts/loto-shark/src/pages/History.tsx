@@ -7,6 +7,8 @@ import confetti from "canvas-confetti";
 import { useEffect } from "react";
 import { NEON_PALETTE } from "@/lib/designTokens";
 import CopyGamesButton from "@/components/CopyGamesButton";
+import FinanceCard from "@/components/FinanceCard";
+import CheckImportCard from "@/components/CheckImportCard";
 
 export default function History() {
   const { data: games } = useUserGames();
@@ -38,6 +40,9 @@ export default function History() {
           {checkGames.isPending ? "Syncing..." : "Check Results"}
         </button>
       </div>
+
+      <FinanceCard />
+      <CheckImportCard />
 
       {games && games.length > 0 ? (
         <div className="grid gap-4">
