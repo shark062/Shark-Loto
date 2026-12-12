@@ -130,7 +130,7 @@ export default function Navigation() {
   return (
     <>
       {/* Header */}
-      <header className="relative z-50 bg-transparent text-foreground pt-safe">
+      <header className="sk-app-header relative z-50 bg-transparent text-foreground pt-safe">
         <div className="container mx-auto px-6 py-2 relative">
           <div className="flex items-center justify-between">
             {/* Logo Esquerda */}
@@ -169,13 +169,13 @@ export default function Navigation() {
             </div>
 
             {/* Menu Button - Top Right */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <ThemeToggle />
               {isAuthed && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-foreground hover:bg-foreground/10"
+                  className="sk-header-btn sk-header-btn--pill"
                   onClick={handleLogout}
                   data-testid="logout-button"
                   title="Sair da conta"
@@ -187,7 +187,7 @@ export default function Navigation() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-foreground hover:bg-foreground/10"
+                className="sk-header-btn"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 data-testid="menu-toggle"
               >

@@ -1,6 +1,9 @@
 import { useLocation, Link } from "wouter";
 import { Home, Dice6, Flame, History, BarChart3 } from "lucide-react";
 
+// Navegação inferior em barra flutuante de vidro fosco (identidade da
+// imagem de referência do Alex). Ícones, rótulos e rotas são os originais
+// do app — só a aparência da barra muda.
 const navItems = [
   { href: "/",           label: "Início",    icon: Home      },
   { href: "/generator",  label: "Jogar",     icon: Dice6     },
@@ -14,28 +17,23 @@ export default function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden">
-      {/* glass bar */}
-      <div className="border-t border-border bg-card/95 backdrop-blur-md flex items-stretch pb-safe">
+      {/* barra flutuante em vidro fosco com glow neon */}
+      <div className="sk-bottom-nav flex items-stretch">
         {navItems.map(({ href, label, icon: Icon }) => {
           const active = location === href;
           return (
             <Link
               key={href}
               href={href}
-              className={`flex flex-col items-center justify-center flex-1 py-2 gap-0.5 text-[10px] font-medium transition-colors ${
-                active
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground"
+              className={`sk-bottom-nav__item flex flex-col items-center justify-center flex-1 py-3 gap-1 text-[11px] font-semibold transition-colors ${
+                active ? "sk-bottom-nav__item--active" : ""
               }`}
             >
               <Icon
-                className={`h-5 w-5 transition-colors ${active ? "text-primary" : "text-muted-foreground"}`}
-                strokeWidth={active ? 2.5 : 1.8}
+                className="h-6 w-6 transition-colors"
+                strokeWidth={active ? 2.4 : 1.9}
               />
               <span>{label}</span>
-              {active && (
-                <span className="absolute bottom-0 w-8 h-0.5 bg-primary rounded-full" />
-              )}
             </Link>
           );
         })}

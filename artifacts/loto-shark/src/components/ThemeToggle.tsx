@@ -33,7 +33,7 @@ export default function ThemeToggle() {
       title={label}
       aria-label={label}
       data-testid="theme-toggle"
-      className="text-foreground hover:bg-foreground/10"
+      className="sk-header-btn"
     >
       <Icon className="h-5 w-5" />
     </Button>

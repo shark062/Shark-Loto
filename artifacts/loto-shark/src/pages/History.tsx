@@ -95,7 +95,7 @@ export default function History() {
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center min-h-[400px] border border-dashed border-white/10 rounded-3xl bg-black/20">
+        <div className="glass-card flex flex-col items-center justify-center min-h-[400px] rounded-3xl">
           <Clock className="w-16 h-16 text-muted-foreground/20 mb-4" />
           <p className="text-muted-foreground font-ui text-lg">No generated games found.</p>
         </div>

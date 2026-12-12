@@ -140,7 +140,7 @@ img {
 main {
   min-height: calc(100vh - 140px);
   padding-top: 0.75rem;
-  padding-bottom: 5rem; /* espaço para BottomNav mobile */
+  padding-bottom: 1.25rem; /* respiro final; o espaço do BottomNav vem do shell no App.tsx */
 }
 
 @media (min-width: 1024px) {
@@ -240,9 +240,11 @@ input, select {
 :root {
   --background: transparent;
   --foreground: hsl(0, 0%, 95%);
-  --card: rgba(10, 12, 32, 0.88);
+  /* Identidade aprovada (Alex, 2026-12-12): vidro fosco translúcido no
+     projeto inteiro — tokens escuros translúcidos, tema claro intacto. */
+  --card: rgba(8, 10, 24, 0.55);
   --card-foreground: hsl(0, 0%, 95%);
-  --popover: rgba(5, 5, 20, 0.88);
+  --popover: rgba(8, 10, 24, 0.62);
   --popover-foreground: hsl(0, 0%, 95%);
   --primary: hsl(180, 100%, 50%);
   --primary-foreground: hsl(240, 10%, 4%);
@@ -289,9 +291,9 @@ input, select {
 .dark {
   --background: transparent;
   --foreground: hsl(0, 0%, 95%);
-  --card: rgba(10, 12, 32, 0.88);
+  --card: rgba(8, 10, 24, 0.55);
   --card-foreground: hsl(0, 0%, 95%);
-  --popover: rgba(8, 8, 30, 0.92);
+  --popover: rgba(8, 10, 24, 0.62);
   --popover-foreground: hsl(0, 0%, 95%);
   --primary: hsl(180, 100%, 50%);
   --primary-foreground: hsl(240, 10%, 4%);
@@ -806,8 +808,8 @@ span[data-placeholder],
   padding: 0.75rem 1.25rem;
   min-height: 44px;
   border-radius: 12px;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
   transition: opacity 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
   border: 1px solid var(--primary);
@@ -836,8 +838,8 @@ span[data-placeholder],
   padding: 0.75rem 1.25rem;
   min-height: 44px;
   border-radius: 12px;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.80rem;
+  font-weight: 500;
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease;
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -905,4 +907,1313 @@ span[data-placeholder],
 @keyframes sk-pulse {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.5; }
+}
+
+/* ── Home card — aparência exata da imagem de demonstração (Alex, 2026-12-12)
+   Vidro escuro translúcido com reflexo diagonal, glow neon na cor da
+   modalidade (--sk-accent/--sk-glow), cantos com luz intensa, caixa de
+   prêmio com marca d'água do trevo, faixa concurso/contagem e rodapé de
+   ações levemente mais claro. Só os cards da Home. */
+.sk-home-card {
+  position: relative;
+  /* Tamanho da referência (Alex, 2026-12-12: "o tamanho dos cards não
+     está idêntico, o da imagem de referência é um pouco menor"): no
+     celular o card ocupa ~81% da largura da tela, com respiro lateral
+     bem maior que o restante do conteúdo — igual à demonstração. */
+  width: 100%;
+  margin-inline: auto;
+  border-radius: 22px !important;
+  /* VIDRO ESPESSO PREMIUM (Alex, 2026-12-12: "a imagem é mais realista,
+     a sua está simples sem parecer um vidro"). Realismo da referência:
+     centro quase preto azulado — a luz mora nas BORDAS e cantos, não
+     lavando o card inteiro. Camadas:
+     1) hot spots de canto (cor da modalidade TL, magenta BR, teal TR)
+     2) corpo de vidro escuro translúcido (padding-box)
+     3) aro luminoso em gradiente (border-box) = espessura do vidro
+     backdrop blur/saturate refrata as curvas neon do fundo. */
+  border: 1.5px solid transparent !important;
+  background:
+    /* corpo NEUTRO e BEM TRANSLÚCIDO (Alex, 2026-12-12: "deixe ele
+       mais translúcido, aparência idêntica de vidro"): ~55-62% de
+       transparência — o fundo escuro com curvas neon atravessa o card
+       desfocado pelo backdrop-filter. Sem tingir de verde/roxo: a cor
+       da modalidade vive só no aro abaixo e nos reflexos de borda. */
+    /* Refino 2026-12-12 (Alex: "não ficou idêntico, está próximo"): o
+       véu claro lavava o topo e o card parecia leitoso/cinza. Na
+       referência o CENTRO é quase preto azulado e a translucidez
+       aparece nas extremidades, onde o fundo neon refrata. */
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.72) 0%, rgba(4, 6, 16, 0.65) 48%, rgba(7, 9, 22, 0.48) 80%, rgba(11, 12, 28, 0.44) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.55) 0%, rgba(5, 7, 18, 0.38) 30%, rgba(6, 8, 20, 0.34) 62%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--sk-accent) 100%, white 30%) 0%,
+      color-mix(in srgb, var(--sk-accent) 100%, white 8%) 7%,
+      color-mix(in srgb, var(--sk-accent) 72%, transparent) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  box-shadow:
+    /* SEM quadros coloridos atrás do card (Alex, 2026-12-12: "tire
+       esses quadros coloridos atrás dos cards imitando neon"): nada de
+       glow externo colorido formando bloco atrás — o glow fica só no
+       aro/reflexos do próprio vidro. Atrás, só sombra escura difusa. */
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    /* espessura: luz no topo, refração nas laterais, sombra interna embaixo */
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 10px 18px -14px rgba(210, 235, 255, 0.16),
+    inset 1.5px 0 0 color-mix(in srgb, var(--sk-accent) 58%, transparent),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 0 -20px 28px -18px rgba(192, 38, 211, 0.30),
+    /* Reflexo luminoso dos CANTOS por dentro do vidro (Alex, 2026-12-12:
+       "o reflexo nos cantos dos cards quase não aparece"): luz forte da
+       modalidade no canto superior esquerdo, teal no superior direito,
+       magenta no inferior direito — como na referência. Tudo inset,
+       sem quadro colorido atrás do card. */
+    inset 20px 20px 34px -20px color-mix(in srgb, var(--sk-accent) 44%, transparent),
+    inset -20px 20px 34px -20px rgba(45, 212, 191, 0.38),
+    inset -20px -20px 36px -20px rgba(232, 121, 249, 0.46),
+    inset 20px -20px 34px -22px rgba(139, 92, 246, 0.26),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  color: #f4f7ff;
+}
+@media (max-width: 639px) {
+  .sk-home-card {
+    /* ~81% da largura da tela no celular, como na referência */
+    width: 86%;
+  }
+}
+.sk-home-card::before {
+  /* Reflexo especular de vidro polido: faixa diagonal de luz com borda
+     definida cruzando o topo (como na referência) + véu de topo +
+     reflexo secundário discreto */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    /* cunha de luz do vidro polido: nasce no topo-centro e abre para a
+       direita, como na referência — sem véu branco sobre o card todo */
+    linear-gradient(114deg,
+      transparent 54%,
+      rgba(170, 210, 255, 0.03) 64%,
+      rgba(230, 246, 255, 0.12) 69%,
+      rgba(255, 255, 255, 0.15) 70.5%,
+      rgba(160, 200, 255, 0.04) 75%,
+      transparent 84%),
+    radial-gradient(34% 17% at 84% 0%, rgba(200, 230, 255, 0.09) 0%, transparent 68%),
+    /* brilho especular concentrado nos cantos do vidro */
+    radial-gradient(24% 14% at 0% 0%, color-mix(in srgb, var(--sk-accent) 26%, rgba(255,255,255,0.18)) 0%, transparent 62%),
+    radial-gradient(22% 13% at 100% 100%, rgba(240, 171, 252, 0.28) 0%, transparent 62%),
+    radial-gradient(20% 12% at 100% 0%, rgba(94, 234, 212, 0.22) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 8%);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-home-card::after {
+  /* Linha interna de refração + hot spots de canto sobre o vidro */
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 21px;
+  background:
+    /* Hot spots de canto INTENSOS (Alex: reflexo nos cantos quase não
+       aparecia): núcleo luminoso + halo, luz da modalidade TL, teal
+       TR, magenta BR, violeta BL — como na referência */
+    radial-gradient(11% 7% at 0% 0%, color-mix(in srgb, var(--sk-accent) 58%, white 18%) 0%, transparent 72%),
+    radial-gradient(30% 18% at 0% 0%, color-mix(in srgb, var(--sk-accent) 36%, transparent) 0%, transparent 70%),
+    radial-gradient(11% 7% at 100% 100%, rgba(250, 208, 255, 0.60) 0%, transparent 72%),
+    radial-gradient(30% 18% at 100% 100%, rgba(232, 121, 249, 0.38) 0%, transparent 70%),
+    radial-gradient(10% 6% at 100% 0%, rgba(204, 251, 241, 0.52) 0%, transparent 72%),
+    radial-gradient(25% 15% at 100% 0%, rgba(45, 212, 191, 0.32) 0%, transparent 70%),
+    radial-gradient(22% 13% at 0% 100%, rgba(167, 139, 250, 0.24) 0%, transparent 70%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 8px 16px -10px rgba(255, 255, 255, 0.12),
+    inset 0 -14px 20px -12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-home-card__content {
+  position: relative;
+  z-index: 2;
+}
+.sk-home-card__avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: transparent;
+  border: none;
+  filter:
+    drop-shadow(0 0 10px color-mix(in srgb, var(--sk-accent) 45%, transparent))
+    drop-shadow(0 8px 16px rgba(0, 0, 0, 0.60));
+}
+.sk-home-card__title {
+  font-size: 1.08rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-home-card__subtitle {
+  margin-top: 0.20rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.62rem;
+  color: rgba(214, 224, 248, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Painéis internos = MESMO vidro fosco do card principal (Alex,
+   2026-12-12: "os cards onde mostra o valor do prêmio e o número do
+   concurso não estão com a mesma aparência do card principal").
+   Mesma receita do .sk-home-card: corpo neutro translúcido com centro
+   escuro, backdrop blur(24px) saturate(145%), aro luminoso em
+   gradiente (modalidade TL → teal TR → magenta BR), reflexos de canto
+   em harmonia e profundidade — vidro dentro do vidro, como na
+   referência. Só a escala muda (painel menor, aro de 1px). */
+.sk-home-card__prize,
+.sk-home-card__strip {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.66) 0%, rgba(4, 6, 16, 0.58) 48%, rgba(7, 9, 22, 0.42) 80%, rgba(11, 12, 28, 0.38) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.48) 0%, rgba(5, 7, 18, 0.32) 30%, rgba(6, 8, 20, 0.28) 62%, rgba(11, 10, 25, 0.44) 100%) padding-box,
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--sk-accent) 100%, white 30%) 0%,
+      color-mix(in srgb, var(--sk-accent) 100%, white 8%) 7%,
+      color-mix(in srgb, var(--sk-accent) 72%, transparent) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    0 14px 28px rgba(0, 0, 0, 0.42),
+    0 4px 12px rgba(0, 0, 0, 0.36),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 10px 18px -14px rgba(210, 235, 255, 0.16),
+    inset 1.5px 0 0 color-mix(in srgb, var(--sk-accent) 58%, transparent),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 0 -20px 28px -18px rgba(192, 38, 211, 0.30),
+    inset 16px 16px 28px -18px color-mix(in srgb, var(--sk-accent) 40%, transparent),
+    inset -16px 16px 28px -18px rgba(45, 212, 191, 0.34),
+    inset -16px -16px 30px -18px rgba(232, 121, 249, 0.42),
+    inset 16px -16px 28px -20px rgba(139, 92, 246, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.sk-home-card__prize::before,
+.sk-home-card__strip::before {
+  /* Reflexo especular idêntico ao do card principal, em escala menor */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(114deg,
+      transparent 54%,
+      rgba(170, 210, 255, 0.03) 64%,
+      rgba(230, 246, 255, 0.12) 69%,
+      rgba(255, 255, 255, 0.15) 70.5%,
+      rgba(160, 200, 255, 0.04) 75%,
+      transparent 84%),
+    radial-gradient(34% 24% at 84% 0%, rgba(200, 230, 255, 0.09) 0%, transparent 68%),
+    radial-gradient(24% 20% at 0% 0%, color-mix(in srgb, var(--sk-accent) 26%, rgba(255,255,255,0.18)) 0%, transparent 62%),
+    radial-gradient(22% 18% at 100% 100%, rgba(240, 171, 252, 0.28) 0%, transparent 62%),
+    radial-gradient(20% 17% at 100% 0%, rgba(94, 234, 212, 0.22) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 10%);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-home-card__prize::after,
+.sk-home-card__strip::after {
+  /* Linha interna de refração + hot spots de canto em harmonia,
+     mesma linguagem do ::after do card principal */
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(11% 12% at 0% 0%, color-mix(in srgb, var(--sk-accent) 52%, white 18%) 0%, transparent 72%),
+    radial-gradient(30% 26% at 0% 0%, color-mix(in srgb, var(--sk-accent) 32%, transparent) 0%, transparent 70%),
+    radial-gradient(11% 12% at 100% 100%, rgba(250, 208, 255, 0.54) 0%, transparent 72%),
+    radial-gradient(30% 26% at 100% 100%, rgba(232, 121, 249, 0.34) 0%, transparent 70%),
+    radial-gradient(10% 11% at 100% 0%, rgba(204, 251, 241, 0.46) 0%, transparent 72%),
+    radial-gradient(25% 22% at 100% 0%, rgba(45, 212, 191, 0.28) 0%, transparent 70%),
+    radial-gradient(22% 19% at 0% 100%, rgba(167, 139, 250, 0.22) 0%, transparent 70%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 8px 16px -10px rgba(255, 255, 255, 0.12),
+    inset 0 -14px 20px -12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-home-card__prize > *,
+.sk-home-card__strip > * {
+  position: relative;
+  z-index: 2;
+}
+.sk-home-card__watermark {
+  position: absolute;
+  z-index: 1;
+  right: -34px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.06;
+  filter: saturate(0.7) brightness(1.35);
+  pointer-events: none;
+}
+.sk-home-card__prize-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.57rem;
+  font-weight: 550;
+  text-transform: uppercase;
+  letter-spacing: 0.10em;
+  white-space: nowrap;
+  color: rgba(226, 232, 255, 0.84);
+  margin-bottom: 0.30rem;
+}
+.sk-home-card__prize-value {
+  position: relative;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.sk-home-card__prize-note {
+  position: relative;
+  font-size: 0.62rem;
+  color: rgba(214, 224, 248, 0.80);
+  margin-top: 0.38rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-home-card__strip {
+  /* Vidro definido na regra compartilhada com __prize (acima);
+     aqui só o layout da faixa concurso/contagem */
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 14px;
+  padding: 0.45rem 0.65rem;
+  min-height: 44px;
+}
+.sk-home-card__divider {
+  width: 1px;
+  align-self: stretch;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.30), transparent);
+  box-shadow: 0 0 8px rgba(190, 225, 255, 0.22);
+  flex-shrink: 0;
+}
+.sk-home-card__actions {
+  position: relative;
+  border-top: 1px solid rgba(190, 225, 255, 0.20);
+  background:
+    linear-gradient(180deg, rgba(16, 19, 38, 0.40) 0%, rgba(6, 7, 18, 0.50) 100%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  backdrop-filter: blur(20px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -18px 26px -16px rgba(192, 38, 211, 0.10);
+}
+.sk-home-card .sk-action-btn {
+  min-height: 50px;
+  gap: 0.30rem;
+  background: transparent;
+  border-right: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(244, 247, 255, 0.94);
+  font-size: 0.80rem;
+  font-weight: 500;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.50);
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+.sk-home-card .sk-action-btn:last-child {
+  border-right: none;
+  border-bottom-right-radius: 22px;
+}
+.sk-home-card .sk-action-btn:first-child {
+  border-bottom-left-radius: 22px;
+}
+.sk-home-card .sk-action-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03));
+  color: #ffffff;
+}
+.sk-home-card .sk-action-btn:active {
+  background: radial-gradient(90% 130% at 50% 0%, color-mix(in srgb, var(--sk-accent) 34%, transparent), rgba(255, 255, 255, 0.10));
+  box-shadow:
+    inset 0 0 26px color-mix(in srgb, var(--sk-accent) 38%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  transform: scale(0.985);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   IDENTIDADE VISUAL — imagem de demonstração do Alex (2026-12-12)
+   Aplicada ao aplicativo INTEIRO, só aparência: fundo escuro com curvas
+   neon suaves (azul/roxo), vidro fosco nos painéis/cards, glow neon,
+   tipografia e botões nesse estilo, navegação inferior em vidro e
+   cabeçalhos/seções no mesmo padrão. Funcionalidades, dados, gerador
+   (modelo antigo) e motor intactos. Tema claro preservado (.light fora).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Fundo: azul-marinho quase preto com grandes curvas fluidas neon
+   (azul, roxo, magenta, teal) bem visíveis ao redor dos cards, como na
+   imagem de referência. SVG próprio em /bg-neon-curvas.svg. ── */
+html:not(.light) .app-bg {
+  background-image: url("/bg-neon-curvas.svg") !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+}
+html:not(.light) .app-scrim {
+  /* Véu leve: véu forte apagava as curvas atrás dos cards e o vidro
+     fosco não tinha luz para desfocar (Alex, 2026-12-12) */
+  background: linear-gradient(to bottom, rgba(2, 3, 12, 0.12), rgba(2, 3, 12, 0.03) 35%, rgba(2, 3, 12, 0.14));
+}
+
+/* ── Vidro fosco em todos os painéis/cards ──
+   Mesma receita dos cards da Home (Alex, 2026-12-12: cards do menu e
+   etc. com a mesma aparência da referência): corpo neutro translúcido
+   com centro escuro, aro luminoso em gradiente, reflexos de canto em
+   harmonia via sombras inset, sem quadros/glow coloridos atrás. */
+html:not(.light) .sk-card:not(.sk-home-card),
+html:not(.light) .glass-card,
+html:not(.light) .glass-panel,
+html:not(.light) .analysis-card {
+  position: relative;
+  background:
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.66) 0%, rgba(4, 6, 16, 0.58) 48%, rgba(7, 9, 22, 0.42) 80%, rgba(11, 12, 28, 0.38) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.48) 0%, rgba(5, 7, 18, 0.32) 30%, rgba(6, 8, 20, 0.28) 62%, rgba(11, 10, 25, 0.44) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  border-radius: 22px !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 10px 18px -14px rgba(210, 235, 255, 0.16),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.58),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 0 -20px 28px -18px rgba(192, 38, 211, 0.30),
+    inset 20px 20px 34px -20px rgba(56, 189, 248, 0.36),
+    inset -20px 20px 34px -20px rgba(45, 212, 191, 0.34),
+    inset -20px -20px 36px -20px rgba(232, 121, 249, 0.42),
+    inset 20px -20px 34px -22px rgba(139, 92, 246, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+}
+html:not(.light) .sk-card:not(.sk-home-card):hover {
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.70),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.70),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.95),
+    inset 20px 20px 34px -20px rgba(56, 189, 248, 0.42),
+    inset -20px -20px 36px -20px rgba(232, 121, 249, 0.48),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07) !important;
+}
+
+/* ── Cabeçalhos de seção no padrão da imagem ── */
+html:not(.light) .sk-section-header__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background:
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(6, 8, 20, 0.30) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.9) 0%, rgba(190, 225, 255, 0.3) 42%, rgba(45, 212, 191, 0.7) 76%, rgba(240, 171, 252, 0.95) 100%) border-box;
+  border: 1.5px solid transparent;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.30), inset -14px -14px 24px -16px rgba(232, 121, 249, 0.40), 0 10px 24px rgba(0, 0, 0, 0.42);
+}
+html:not(.light) .sk-section-header__badge {
+  background:
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(6, 8, 20, 0.30) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.9) 0%, rgba(190, 225, 255, 0.3) 42%, rgba(45, 212, 191, 0.7) 76%, rgba(240, 171, 252, 0.95) 100%) border-box;
+  border: 1.5px solid transparent;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  color: rgba(226, 232, 255, 0.88);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.42rem 0.85rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html:not(.light) .page-title,
+html:not(.light) .section-title {
+  color: #ffffff;
+  letter-spacing: -0.015em;
+  text-shadow: 0 0 22px rgba(56, 189, 248, 0.30);
+}
+html:not(.light) .page-subtitle {
+  color: rgba(203, 213, 255, 0.72);
+}
+
+/* ── Botões nesse estilo ── */
+html:not(.light) .sk-btn-primary {
+  border-radius: 999px;
+  border: 1px solid rgba(45, 212, 191, 0.75);
+  background: linear-gradient(150deg, rgba(8, 80, 64, 0.92), rgba(6, 44, 52, 0.94));
+  color: #d9fff4;
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+html:not(.light) .sk-btn-outline {
+  border-radius: 999px;
+  background: linear-gradient(150deg, rgba(30, 41, 82, 0.72), rgba(10, 12, 36, 0.82));
+  border: 1px solid rgba(148, 197, 255, 0.36);
+  color: rgba(244, 247, 255, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* ── Navegação inferior em vidro — mesmo vidro fosco dos cards e
+   proporção da referência (Alex, 2026-12-12): barra flutuante menor,
+   respiro lateral maior, aro luminoso, reflexos de canto em harmonia,
+   sem glow colorido atrás. Ícones/rótulos originais. ── */
+.sk-bottom-nav {
+  position: relative;
+  margin: 0 1.55rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  border-radius: 24px;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.64) 0%, rgba(4, 6, 16, 0.56) 48%, rgba(7, 9, 22, 0.40) 80%, rgba(11, 12, 28, 0.36) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(5, 7, 18, 0.30) 30%, rgba(6, 8, 20, 0.26) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 10px 18px -14px rgba(210, 235, 255, 0.16),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.58),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 0 -20px 28px -18px rgba(192, 38, 211, 0.30),
+    inset 18px 18px 30px -18px rgba(56, 189, 248, 0.36),
+    inset -18px 18px 30px -18px rgba(45, 212, 191, 0.34),
+    inset -18px -18px 32px -18px rgba(232, 121, 249, 0.42),
+    inset 18px -18px 30px -20px rgba(139, 92, 246, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  isolation: isolate;
+}
+.sk-bottom-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(114deg,
+      transparent 54%,
+      rgba(170, 210, 255, 0.03) 64%,
+      rgba(230, 246, 255, 0.12) 69%,
+      rgba(255, 255, 255, 0.15) 70.5%,
+      rgba(160, 200, 255, 0.04) 75%,
+      transparent 84%),
+    radial-gradient(24% 60% at 0% 0%, rgba(125, 211, 252, 0.24) 0%, transparent 62%),
+    radial-gradient(22% 55% at 100% 100%, rgba(240, 171, 252, 0.26) 0%, transparent 62%),
+    radial-gradient(20% 50% at 100% 0%, rgba(94, 234, 212, 0.20) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 14%);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-bottom-nav__item {
+  position: relative;
+  z-index: 2;
+  color: rgba(203, 213, 255, 0.66);
+  padding-top: 0.55rem !important;
+  padding-bottom: 0.55rem !important;
+  font-size: 10.5px !important;
+}
+.sk-bottom-nav__item svg {
+  width: 22px;
+  height: 22px;
+}
+.sk-bottom-nav__item--active {
+  color: #22d3ee;
+  text-shadow: 0 0 14px rgba(34, 211, 238, 0.65);
+}
+.sk-bottom-nav__item--active svg {
+  filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.85));
+}
+.sk-bottom-nav__item--active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 3px;
+  border-radius: 999px;
+  background: #22d3ee;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.9);
+}
+
+/* Cabeçalho em vidro no mesmo padrão da imagem */
+html:not(.light) .sk-app-header {
+  background: linear-gradient(180deg, rgba(10, 14, 38, 0.72) 0%, rgba(10, 14, 38, 0.28) 78%, transparent 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+
+/* Menu inferior nunca cobre o fim do conteúdo: a rolagem reserva o
+   espaço do menu flutuante + respiro (Alex, 2026-12-12). */
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Botões do canto superior direito (tema, sair, menu) no MESMO vidro
+   fosco dos cards aprovados (Alex, 2026-12-12): corpo neutro
+   translúcido, aro luminoso em gradiente, reflexos de canto em
+   harmonia, proporções da referência (círculos de vidro). Ícones
+   exatamente os configurados — só a aparência do botão muda. */
+.sk-app-header .sk-header-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  color: rgba(244, 247, 255, 0.95);
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.64) 0%, rgba(4, 6, 16, 0.56) 48%, rgba(7, 9, 22, 0.40) 80%, rgba(11, 12, 28, 0.36) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(5, 7, 18, 0.30) 30%, rgba(6, 8, 20, 0.26) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.58),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 14px 14px 22px -16px rgba(56, 189, 248, 0.36),
+    inset -14px -14px 24px -16px rgba(232, 121, 249, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: box-shadow 0.18s ease, transform 0.12s ease;
+}
+.sk-app-header .sk-header-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(114deg,
+      transparent 46%,
+      rgba(170, 210, 255, 0.04) 60%,
+      rgba(230, 246, 255, 0.14) 67%,
+      rgba(255, 255, 255, 0.17) 68.5%,
+      rgba(160, 200, 255, 0.05) 74%,
+      transparent 84%),
+    radial-gradient(42% 42% at 12% 8%, rgba(125, 211, 252, 0.26) 0%, transparent 66%),
+    radial-gradient(42% 42% at 90% 94%, rgba(240, 171, 252, 0.28) 0%, transparent 66%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 22%);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-app-header .sk-header-btn > * {
+  position: relative;
+  z-index: 2;
+}
+.sk-app-header .sk-header-btn:hover {
+  color: #ffffff;
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(56, 189, 248, 0.30),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.38),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.72),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.72),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 1),
+    inset 14px 14px 22px -16px rgba(56, 189, 248, 0.44),
+    inset -14px -14px 24px -16px rgba(232, 121, 249, 0.50),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.sk-app-header .sk-header-btn:active {
+  transform: scale(0.96);
+}
+/* Sair com rótulo (telas maiores): pílula de vidro, mesma receita. */
+.sk-app-header .sk-header-btn--pill {
+  width: auto;
+  padding-inline: 0.9rem;
+}
+/* Tema claro: vidro claro discreto, sem neon. */
+.light .sk-app-header .sk-header-btn {
+  color: rgba(15, 23, 42, 0.88);
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.72) 0%, rgba(241, 245, 249, 0.55) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.65) 0%, rgba(190, 225, 255, 0.30) 45%, rgba(240, 171, 252, 0.60) 100%) border-box;
+  box-shadow:
+    0 10px 24px rgba(15, 23, 42, 0.16),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1.5px 0 rgba(148, 163, 184, 0.35);
+}
+
+/* ── Barra do topo da Home: "Todas as Modalidades" + seletor —
+   mesmo vidro fosco dos cards e tamanho/proporção da referência
+   (Alex, 2026-12-12): largura alinhada aos cards (86% da coluna no
+   celular), altura menor, aro luminoso e reflexos em harmonia. ── */
+.sk-topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  margin-inline: auto;
+}
+@media (max-width: 639px) {
+  .sk-topbar {
+    width: 86%;
+  }
+}
+.sk-topbar__main,
+.sk-topbar__selector {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.64) 0%, rgba(4, 6, 16, 0.56) 48%, rgba(7, 9, 22, 0.40) 80%, rgba(11, 12, 28, 0.36) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(5, 7, 18, 0.30) 30%, rgba(6, 8, 20, 0.26) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 10px 18px -14px rgba(210, 235, 255, 0.16),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.58),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 0 -20px 28px -18px rgba(192, 38, 211, 0.30),
+    inset 18px 18px 30px -18px rgba(56, 189, 248, 0.36),
+    inset -18px 18px 30px -18px rgba(45, 212, 191, 0.34),
+    inset -18px -18px 32px -18px rgba(232, 121, 249, 0.42),
+    inset 18px -18px 30px -20px rgba(139, 92, 246, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.sk-topbar__main::before,
+.sk-topbar__selector::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(114deg,
+      transparent 54%,
+      rgba(170, 210, 255, 0.03) 64%,
+      rgba(230, 246, 255, 0.12) 69%,
+      rgba(255, 255, 255, 0.15) 70.5%,
+      rgba(160, 200, 255, 0.04) 75%,
+      transparent 84%),
+    radial-gradient(24% 60% at 0% 0%, rgba(125, 211, 252, 0.24) 0%, transparent 62%),
+    radial-gradient(22% 55% at 100% 100%, rgba(240, 171, 252, 0.26) 0%, transparent 62%),
+    radial-gradient(20% 50% at 100% 0%, rgba(94, 234, 212, 0.20) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 14%);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-topbar__main > * {
+  position: relative;
+  z-index: 2;
+}
+.sk-topbar__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 18px;
+}
+.sk-topbar__main svg {
+  width: 24px;
+  height: 24px;
+}
+.sk-topbar__main h2 {
+  font-size: 0.92rem !important;
+}
+.sk-topbar__main p {
+  font-size: 0.68rem !important;
+}
+.sk-topbar__selector {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 999px;
+  color: rgba(244, 247, 255, 0.94);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Marca d'água: só o trevo, sem o tile/borda do ícone */
+.sk-home-card__watermark svg > rect { opacity: 0; }
+.sk-home-card__watermark { right: -22px; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   IDENTIDADE APROVADA — PROJETO INTEIRO (Alex aprovou cards/menu em
+   2026-12-12 e mandou replicar). Mesma receita dos cards da Home em
+   todas as telas: vidro fosco translúcido, corpo neutro, cor só nas
+   bordas/reflexos em harmonia, aro luminoso em gradiente, fundo escuro
+   com curvas neon suaves, proporções menores com respiro.
+   Só aparência: funcionalidades, dados, motor, gerador (modelo antigo)
+   e ícones configurados intactos. Tema claro preservado (.light fora).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Respiro lateral nas telas (proporções aprovadas) */
+@media (max-width: 639px) {
+  .container {
+    padding-left: 1.15rem;
+    padding-right: 1.15rem;
+  }
+}
+
+/* ── Inputs, textarea, selects: vidro fosco neutro, aro em gradiente ── */
+html:not(.light) input,
+html:not(.light) textarea,
+html:not(.light) select,
+html:not(.light) [role="combobox"] {
+  background:
+    linear-gradient(158deg, rgba(14, 18, 34, 0.52) 0%, rgba(5, 7, 18, 0.40) 55%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.65) 0%, rgba(190, 225, 255, 0.26) 38%, rgba(45, 212, 191, 0.55) 76%, rgba(240, 171, 252, 0.75) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  border-radius: 16px !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -14px 20px -14px rgba(0, 0, 0, 0.55),
+    inset 14px 14px 24px -18px rgba(56, 189, 248, 0.28),
+    inset -14px -14px 24px -18px rgba(232, 121, 249, 0.32),
+    0 10px 24px rgba(0, 0, 0, 0.38) !important;
+  color: rgba(244, 247, 255, 0.96) !important;
+  transition: box-shadow 0.18s ease;
+}
+html:not(.light) input:focus-visible,
+html:not(.light) textarea:focus-visible,
+html:not(.light) select:focus-visible,
+html:not(.light) [role="combobox"]:focus-visible {
+  outline: none !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -14px 20px -14px rgba(0, 0, 0, 0.55),
+    0 0 0 1.5px rgba(45, 212, 191, 0.75),
+    0 0 18px rgba(45, 212, 191, 0.35) !important;
+}
+html:not(.light) input::placeholder,
+html:not(.light) textarea::placeholder {
+  color: rgba(203, 213, 255, 0.48) !important;
+}
+html:not(.light) label {
+  color: rgba(226, 232, 255, 0.90);
+  font-weight: 600;
+}
+
+/* ── Botões (ui/button): pílula de vidro, cor só na borda/reflexo ── */
+html:not(.light) .sk-ui-btn {
+  border-radius: 999px !important;
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
+  transition: box-shadow 0.18s ease, transform 0.12s ease, background 0.18s ease;
+}
+html:not(.light) .sk-ui-btn--default {
+  background:
+    linear-gradient(150deg, rgba(8, 80, 64, 0.88), rgba(6, 44, 52, 0.90)) padding-box,
+    linear-gradient(135deg, rgba(110, 231, 183, 0.95) 0%, rgba(45, 212, 191, 0.80) 55%, rgba(240, 171, 252, 0.80) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  color: #d9fff4 !important;
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.26), inset -14px -14px 24px -18px rgba(232, 121, 249, 0.35);
+}
+html:not(.light) .sk-ui-btn--default:hover {
+  box-shadow: 0 0 24px rgba(45, 212, 191, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.32), inset -14px -14px 24px -18px rgba(232, 121, 249, 0.42);
+}
+html:not(.light) .sk-ui-btn--outline,
+html:not(.light) .sk-ui-btn--secondary {
+  background:
+    linear-gradient(158deg, rgba(14, 18, 34, 0.52) 0%, rgba(5, 7, 18, 0.40) 55%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.80) 0%, rgba(190, 225, 255, 0.30) 38%, rgba(45, 212, 191, 0.65) 76%, rgba(240, 171, 252, 0.90) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  color: rgba(244, 247, 255, 0.95) !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.22), inset 14px 14px 24px -18px rgba(56, 189, 248, 0.28), inset -14px -14px 24px -18px rgba(232, 121, 249, 0.34), 0 10px 24px rgba(0, 0, 0, 0.38);
+}
+html:not(.light) .sk-ui-btn--secondary {
+  color: #e9d5ff !important;
+}
+html:not(.light) .sk-ui-btn--outline:hover,
+html:not(.light) .sk-ui-btn--secondary:hover {
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.30), inset 14px 14px 24px -18px rgba(56, 189, 248, 0.38), inset -14px -14px 24px -18px rgba(232, 121, 249, 0.44), 0 0 18px rgba(56, 189, 248, 0.28);
+}
+html:not(.light) .sk-ui-btn--destructive {
+  background:
+    linear-gradient(158deg, rgba(34, 10, 16, 0.60) 0%, rgba(18, 5, 10, 0.48) 55%, rgba(25, 8, 18, 0.56) 100%) padding-box,
+    linear-gradient(135deg, rgba(252, 165, 165, 0.85) 0%, rgba(248, 113, 113, 0.55) 45%, rgba(240, 171, 252, 0.80) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  color: #fecaca !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.20), 0 10px 24px rgba(0, 0, 0, 0.38);
+}
+html:not(.light) .sk-ui-btn--ghost {
+  color: rgba(203, 213, 255, 0.82) !important;
+}
+html:not(.light) .sk-ui-btn--ghost:hover {
+  background: linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(6, 8, 20, 0.34) 100%) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+html:not(.light) .sk-ui-btn--link {
+  color: #5eead4 !important;
+}
+html:not(.light) .sk-ui-btn:active {
+  transform: scale(0.97);
+}
+
+/* ── Badge: pílula de vidro ── */
+html:not(.light) .sk-badge {
+  background:
+    linear-gradient(158deg, rgba(14, 18, 34, 0.52) 0%, rgba(5, 7, 18, 0.40) 55%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.75) 0%, rgba(190, 225, 255, 0.28) 38%, rgba(45, 212, 191, 0.60) 76%, rgba(240, 171, 252, 0.85) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  color: rgba(244, 247, 255, 0.95) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset -10px -10px 18px -14px rgba(232, 121, 249, 0.34);
+}
+
+/* ── Modais, diálogos, popovers, menus, listas suspensas, tooltip ── */
+html:not(.light) [role="dialog"],
+html:not(.light) [role="alertdialog"],
+html:not(.light) [role="menu"],
+html:not(.light) [role="listbox"],
+html:not(.light) [role="tooltip"],
+html:not(.light) [data-radix-popper-content-wrapper] > *,
+html:not(.light) [data-sonner-toast] {
+  background:
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.70) 0%, rgba(4, 6, 16, 0.62) 48%, rgba(7, 9, 22, 0.48) 80%, rgba(11, 12, 28, 0.44) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.52) 0%, rgba(5, 7, 18, 0.38) 30%, rgba(6, 8, 20, 0.34) 62%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  border-radius: 22px !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.55),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.58),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 20px 20px 34px -20px rgba(56, 189, 248, 0.36),
+    inset -20px -20px 36px -20px rgba(232, 121, 249, 0.42),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+  color: rgba(244, 247, 255, 0.96) !important;
+}
+html:not(.light) [role="menuitem"],
+html:not(.light) [role="option"],
+html:not(.light) [role="menuitemcheckbox"],
+html:not(.light) [role="menuitemradio"] {
+  border-radius: 12px;
+  color: rgba(226, 232, 255, 0.92);
+}
+html:not(.light) [role="menuitem"]:hover,
+html:not(.light) [role="option"]:hover,
+html:not(.light) [role="menuitem"][data-highlighted],
+html:not(.light) [role="option"][data-highlighted] {
+  background: linear-gradient(158deg, rgba(30, 41, 82, 0.55) 0%, rgba(10, 12, 36, 0.45) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset -12px -12px 20px -16px rgba(232, 121, 249, 0.36);
+  color: #ffffff;
+}
+
+/* ── Abas: trilho de vidro, aba ativa esmeralda como o badge PRÓXIMO ── */
+html:not(.light) [role="tablist"] {
+  background:
+    linear-gradient(158deg, rgba(14, 18, 34, 0.52) 0%, rgba(5, 7, 18, 0.40) 55%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.75) 0%, rgba(190, 225, 255, 0.28) 38%, rgba(45, 212, 191, 0.60) 76%, rgba(240, 171, 252, 0.85) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  border-radius: 999px !important;
+  padding: 4px !important;
+  height: auto !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.22), inset -16px -16px 26px -20px rgba(232, 121, 249, 0.36), 0 14px 28px rgba(0, 0, 0, 0.42);
+}
+html:not(.light) [role="tab"] {
+  border-radius: 999px !important;
+  color: rgba(203, 213, 255, 0.72) !important;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+html:not(.light) [role="tab"][data-state="active"] {
+  background:
+    linear-gradient(150deg, rgba(8, 80, 64, 0.88), rgba(6, 44, 52, 0.90)) padding-box,
+    linear-gradient(135deg, rgba(110, 231, 183, 0.95) 0%, rgba(45, 212, 191, 0.80) 55%, rgba(240, 171, 252, 0.80) 100%) border-box !important;
+  border: 1.5px solid transparent !important;
+  color: #d9fff4 !important;
+  box-shadow: 0 0 16px rgba(45, 212, 191, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+/* ── Tabelas e listas ── */
+html:not(.light) table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+html:not(.light) thead th {
+  background: linear-gradient(158deg, rgba(14, 18, 34, 0.55) 0%, rgba(6, 8, 20, 0.42) 100%);
+  color: rgba(226, 232, 255, 0.92);
+  border-bottom: 1px solid rgba(148, 197, 255, 0.28);
+}
+html:not(.light) tbody td {
+  border-bottom: 1px solid rgba(148, 197, 255, 0.12);
+  color: rgba(226, 232, 255, 0.90);
+}
+html:not(.light) tbody tr {
+  transition: background 0.15s ease;
+}
+html:not(.light) tbody tr:hover {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.08), rgba(232, 121, 249, 0.06));
+}
+html:not(.light) [role="separator"] {
+  background: linear-gradient(90deg, transparent, rgba(148, 197, 255, 0.35), rgba(240, 171, 252, 0.35), transparent) !important;
+  border: none !important;
+}
+
+/* ── Controles: switch, checkbox, slider, progresso ── */
+html:not(.light) [role="switch"] {
+  background: linear-gradient(158deg, rgba(14, 18, 34, 0.60) 0%, rgba(6, 8, 20, 0.48) 100%) !important;
+  border: 1.5px solid rgba(148, 197, 255, 0.40) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset -10px -10px 18px -14px rgba(232, 121, 249, 0.32);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
+}
+html:not(.light) [role="switch"][data-state="checked"] {
+  background: linear-gradient(150deg, rgba(8, 80, 64, 0.92), rgba(6, 44, 52, 0.94)) !important;
+  border-color: rgba(45, 212, 191, 0.80) !important;
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+html:not(.light) [role="checkbox"] {
+  background: linear-gradient(158deg, rgba(14, 18, 34, 0.58) 0%, rgba(6, 8, 20, 0.46) 100%) !important;
+  border: 1.5px solid rgba(148, 197, 255, 0.45) !important;
+  border-radius: 7px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+html:not(.light) [role="checkbox"][data-state="checked"] {
+  background: linear-gradient(150deg, rgba(8, 80, 64, 0.94), rgba(6, 44, 52, 0.96)) !important;
+  border-color: rgba(45, 212, 191, 0.85) !important;
+  color: #d9fff4 !important;
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.40);
+}
+html:not(.light) [role="slider"] {
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95), rgba(125, 211, 252, 0.85) 55%, rgba(45, 212, 191, 0.90)) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.55), 0 4px 10px rgba(0, 0, 0, 0.45) !important;
+}
+html:not(.light) [role="progressbar"] {
+  background: linear-gradient(158deg, rgba(14, 18, 34, 0.58) 0%, rgba(6, 8, 20, 0.46) 100%) !important;
+  border: 1px solid rgba(148, 197, 255, 0.30) !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+
+/* ── Painéis genéricos arredondados que escapavam do vidro ── */
+html:not(.light) .bg-white\/5,
+html:not(.light) .bg-white\/10,
+html:not(.light) .bg-slate-900\/50,
+html:not(.light) .bg-slate-900\/80,
+html:not(.light) .bg-slate-800\/30 {
+  background: linear-gradient(158deg, rgba(14, 18, 34, 0.50) 0%, rgba(5, 7, 18, 0.38) 55%, rgba(11, 10, 25, 0.48) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+  backdrop-filter: blur(20px) saturate(145%) !important;
+  border: 1px solid rgba(148, 197, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset -16px -16px 26px -20px rgba(232, 121, 249, 0.30);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   RESTO IGUAL À HOME APROVADA (Alex, 2026-12-12: "a página home está
+   top, mas o resto não está igual"). Diagnóstico comparando as capturas
+   com a Home aprovada: os painéis das outras telas (1) não tinham o
+   reflexo especular ::before/::after dos cards da Home — pareciam
+   vidro simples; (2) ocupavam a largura toda, sem o respiro lateral
+   dos cards aprovados (86% no celular); (3) paddings/títulos maiores,
+   cards de estatística inchados; (4) painéis internos planos, sem o
+   vidro-dentro-do-vidro do painel de prêmio; (5) títulos soltos sobre
+   o fundo, sem a barra de vidro do topo da Home.
+   Correção: MESMA receita exata do .sk-home-card nos painéis das
+   outras telas. Home aprovada intocada (main.z-40 fora; .sk-home-card
+   fora). Ícones/funcionalidades/dados/motor intactos. Só aparência.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* 1) Reflexo especular + refração idênticos aos do card da Home */
+html:not(.light) .sk-card:not(.sk-home-card),
+html:not(.light) .glass-card,
+html:not(.light) .glass-panel,
+html:not(.light) .analysis-card {
+  overflow: hidden;
+  isolation: isolate;
+}
+html:not(.light) .sk-card:not(.sk-home-card)::before,
+html:not(.light) .glass-card::before,
+html:not(.light) .glass-panel::before,
+html:not(.light) .analysis-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(114deg,
+      transparent 54%,
+      rgba(170, 210, 255, 0.03) 64%,
+      rgba(230, 246, 255, 0.12) 69%,
+      rgba(255, 255, 255, 0.15) 70.5%,
+      rgba(160, 200, 255, 0.04) 75%,
+      transparent 84%),
+    radial-gradient(34% 17% at 84% 0%, rgba(200, 230, 255, 0.09) 0%, transparent 68%),
+    radial-gradient(24% 14% at 0% 0%, rgba(125, 211, 252, 0.24) 0%, transparent 62%),
+    radial-gradient(22% 13% at 100% 100%, rgba(240, 171, 252, 0.28) 0%, transparent 62%),
+    radial-gradient(20% 12% at 100% 0%, rgba(94, 234, 212, 0.22) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 8%);
+  pointer-events: none;
+  z-index: 1;
+}
+html:not(.light) .sk-card:not(.sk-home-card)::after,
+html:not(.light) .glass-card::after,
+html:not(.light) .glass-panel::after,
+html:not(.light) .analysis-card::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 21px;
+  background:
+    radial-gradient(11% 7% at 0% 0%, rgba(186, 230, 253, 0.52) 0%, transparent 72%),
+    radial-gradient(30% 18% at 0% 0%, rgba(56, 189, 248, 0.32) 0%, transparent 70%),
+    radial-gradient(11% 7% at 100% 100%, rgba(250, 208, 255, 0.56) 0%, transparent 72%),
+    radial-gradient(30% 18% at 100% 100%, rgba(232, 121, 249, 0.36) 0%, transparent 70%),
+    radial-gradient(10% 6% at 100% 0%, rgba(204, 251, 241, 0.48) 0%, transparent 72%),
+    radial-gradient(25% 15% at 100% 0%, rgba(45, 212, 191, 0.30) 0%, transparent 70%),
+    radial-gradient(22% 13% at 0% 100%, rgba(167, 139, 250, 0.22) 0%, transparent 70%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 8px 16px -10px rgba(255, 255, 255, 0.12),
+    inset 0 -14px 20px -12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+html:not(.light) .sk-card:not(.sk-home-card) > *:not(.absolute):not(.fixed),
+html:not(.light) .glass-card > *:not(.absolute):not(.fixed),
+html:not(.light) .glass-panel > *:not(.absolute):not(.fixed),
+html:not(.light) .analysis-card > *:not(.absolute):not(.fixed) {
+  position: relative;
+  z-index: 2;
+}
+
+/* 2) Mesma largura/respiro dos cards aprovados (86% no celular),
+   só painéis de topo das outras telas — Home fora, aninhados fora */
+@media (max-width: 639px) {
+  html:not(.light) main:not(.z-40) :is(.sk-card, .glass-card, .analysis-card):not(.sk-home-card):not(:is(.sk-card, .glass-card, .analysis-card) :is(.sk-card, .glass-card, .analysis-card)) {
+    width: 86%;
+    margin-inline: auto;
+  }
+  /* Login/Cadastro: card central no mesmo respiro */
+  html:not(.light) .glass-card.max-w-md {
+    width: 86%;
+  }
+}
+
+/* 3) Proporções compactas iguais às dos cards da Home */
+html:not(.light) main:not(.z-40) .glass-card > div:first-child {
+  padding: 0.85rem 1rem 0.45rem;
+}
+html:not(.light) main:not(.z-40) .glass-card > div:not(:first-child) {
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-bottom: 0.9rem;
+}
+html:not(.light) main:not(.z-40) .glass-card h1,
+html:not(.light) main:not(.z-40) .glass-card h2,
+html:not(.light) main:not(.z-40) .glass-card h3 {
+  font-size: 1.08rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* 4) Painéis internos = mesmo vidro do painel de prêmio da Home */
+html:not(.light) main:not(.z-40) :is(.bg-white\/5, .bg-white\/10, .bg-muted\/40, .bg-slate-900\/50, .bg-slate-800\/30) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid transparent !important;
+  border-radius: 14px !important;
+  background:
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.66) 0%, rgba(4, 6, 16, 0.58) 48%, rgba(7, 9, 22, 0.42) 80%, rgba(11, 12, 28, 0.38) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.48) 0%, rgba(5, 7, 18, 0.32) 30%, rgba(6, 8, 20, 0.28) 62%, rgba(11, 10, 25, 0.44) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  box-shadow:
+    0 14px 28px rgba(0, 0, 0, 0.42),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 1.5px 0 0 rgba(56, 189, 248, 0.58),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 16px 16px 28px -18px rgba(56, 189, 248, 0.34),
+    inset -16px -16px 30px -18px rgba(232, 121, 249, 0.40),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+}
+
+/* 5) Títulos de página na barra de vidro, como o topo da Home */
+html:not(.light) main:not(.z-40) .section-title,
+html:not(.light) main:not(.z-40) .page-title {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.64) 0%, rgba(4, 6, 16, 0.56) 48%, rgba(7, 9, 22, 0.40) 80%, rgba(11, 12, 28, 0.36) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(5, 7, 18, 0.30) 30%, rgba(6, 8, 20, 0.26) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    0 18px 36px rgba(0, 0, 0, 0.48),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 18px 18px 30px -18px rgba(56, 189, 248, 0.34),
+    inset -18px -18px 32px -18px rgba(232, 121, 249, 0.40),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  font-size: 1.15rem;
+}
+
+/* Resto igual à Home (cont.): título sem .section-title e painéis
+   internos escuros (bg-black/30 etc.) no mesmo vidro aprovado */
+html:not(.light) main:not(.z-40) h2.neon-text {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.64) 0%, rgba(4, 6, 16, 0.56) 48%, rgba(7, 9, 22, 0.40) 80%, rgba(11, 12, 28, 0.36) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(5, 7, 18, 0.30) 30%, rgba(6, 8, 20, 0.26) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.95) 0%, rgba(56, 189, 248, 0.72) 18%, rgba(190, 225, 255, 0.34) 38%, rgba(120, 140, 255, 0.14) 54%, rgba(45, 212, 191, 0.78) 76%, rgba(240, 171, 252, 1) 93%, rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.30), inset 18px 18px 30px -18px rgba(56, 189, 248, 0.34), inset -18px -18px 32px -18px rgba(232, 121, 249, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  font-size: 1.15rem;
+  color: #ffffff;
+}
+html:not(.light) main:not(.z-40) :is(.bg-black\/30, .bg-black\/40, .bg-black\/20, .bg-muted\/30, .bg-card\/50) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid transparent !important;
+  border-radius: 14px !important;
+  background:
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.66) 0%, rgba(4, 6, 16, 0.58) 48%, rgba(7, 9, 22, 0.42) 80%, rgba(11, 12, 28, 0.38) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.48) 0%, rgba(5, 7, 18, 0.32) 30%, rgba(6, 8, 20, 0.28) 62%, rgba(11, 10, 25, 0.44) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.95) 0%, rgba(56, 189, 248, 0.72) 18%, rgba(190, 225, 255, 0.34) 38%, rgba(120, 140, 255, 0.14) 54%, rgba(45, 212, 191, 0.78) 76%, rgba(240, 171, 252, 1) 93%, rgba(240, 171, 252, 0.95) 100%) border-box !important;
+  -webkit-backdrop-filter: blur(24px) saturate(145%) !important;
+  backdrop-filter: blur(24px) saturate(145%) !important;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.42), inset 0 1.5px 0 rgba(255, 255, 255, 0.30), inset 1.5px 0 0 rgba(56, 189, 248, 0.58), inset -1.5px 0 0 rgba(45, 212, 191, 0.58), inset 0 -1.5px 0 rgba(232, 121, 249, 0.88), inset 16px 16px 28px -18px rgba(56, 189, 248, 0.34), inset -16px -16px 30px -18px rgba(232, 121, 249, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Resto igual à Home (cont.): telas sem <main> (Histórico) no mesmo padrão */
+@media (max-width: 639px) {
+  html:not(.light) .container > .glass-card,
+  html:not(.light) .container .grid > .sk-card:not(.sk-home-card) {
+    width: 86%;
+    margin-inline: auto;
+  }
+}
+html:not(.light) .container > .glass-card.min-h-\[400px\] {
+  min-height: 300px !important;
+}
+html:not(.light) .container .page-title {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.64) 0%, rgba(4, 6, 16, 0.56) 48%, rgba(7, 9, 22, 0.40) 80%, rgba(11, 12, 28, 0.36) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.46) 0%, rgba(5, 7, 18, 0.30) 30%, rgba(6, 8, 20, 0.26) 62%, rgba(11, 10, 25, 0.42) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.95) 0%, rgba(56, 189, 248, 0.72) 18%, rgba(190, 225, 255, 0.34) 38%, rgba(120, 140, 255, 0.14) 54%, rgba(45, 212, 191, 0.78) 76%, rgba(240, 171, 252, 1) 93%, rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.30), inset 18px 18px 30px -18px rgba(56, 189, 248, 0.34), inset -18px -18px 32px -18px rgba(232, 121, 249, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  font-size: 1.15rem;
 }

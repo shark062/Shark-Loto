@@ -25,8 +25,8 @@ const LOTTERY_CONFIG: Record<string, {
   prizeColor: string;
   glowColor: string;
 }> = {
-  megasena:   { prizeColor: "#34d399", glowColor: "rgba(52,211,153,0.3)"  },
-  lotofacil:  { prizeColor: "#c084fc", glowColor: "rgba(192,132,252,0.3)" },
+  megasena:   { prizeColor: "#00e67a", glowColor: "rgba(0,230,122,0.35)"  },
+  lotofacil:  { prizeColor: "#a855f7", glowColor: "rgba(168,85,247,0.35)" },
   quina:      { prizeColor: "#fbbf24", glowColor: "rgba(251,191,36,0.3)"  },
   lotomania:  { prizeColor: "#f472b6", glowColor: "rgba(244,114,182,0.3)" },
   duplasena:  { prizeColor: "#fb923c", glowColor: "rgba(251,146,60,0.3)"  },
@@ -91,7 +91,8 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
   return (
     <HomeLotteryCard
       testId={`lottery-card-${lottery.id}`}
-      icon={<LotteryIcon lotteryId={lottery.id} />}
+      icon={<LotteryIcon lotteryId={lottery.id} size={48} />}
+      watermark={<LotteryIcon lotteryId={lottery.id} size={72} />}
       title={lottery.displayName}
       titleTestId={`lottery-name-${lottery.id}`}
       subtitle={<>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
@@ -104,10 +105,14 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
         // Mesmo badge "PRÓXIMO" verde do card da Mega da Virada (foto do Alex)
         <div
           className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0"
-          style={{ background: "#34d39933", border: "1px solid #34d39980" }}
+          style={{
+            background: "linear-gradient(150deg, rgba(6,60,40,0.85), rgba(4,32,24,0.9))",
+            border: "1px solid #34d399",
+            boxShadow: "0 0 16px rgba(52,211,153,0.45), inset 0 1px 0 rgba(255,255,255,0.25)",
+          }}
         >
-          <Sparkles className="h-3 w-3" style={{ color: "#34d399" }} />
-          <span style={{ color: "#34d399", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>PRÓXIMO</span>
+          <Sparkles className="h-3.5 w-3.5" style={{ color: "#34d399" }} />
+          <span style={{ color: "#34d399", fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.08em" }}>PRÓXIMO</span>
         </div>
       )}
       prizeLabel={<>Prêmio Estimado{hasPrize ? " (dados da Caixa)" : ""}</>}
@@ -123,11 +128,12 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
       prizeTestId={`lottery-prize-${lottery.id}`}
       isLive={isLive}
       footerLeft={drawDate ? (
-        <div className="flex items-center gap-1.5 text-[13px] leading-snug text-muted-foreground">
-          <Calendar className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 text-[10.5px] leading-snug whitespace-nowrap" style={{ color: "rgba(244,247,255,0.92)" }}>
+          <Calendar className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
           <span>
             {nextDraw?.contestNumber ? `Concurso #${nextDraw.contestNumber} · ` : ""}
-            {nextDraw?.contestNumber ? "Sorteio " : "Sorteio previsto "}
+            {nextDraw?.contestNumber ? "Sorteio" : "Sorteio previsto"}
+            <br />
             {new Date(drawDate).toLocaleDateString("pt-BR", {
               day: "2-digit",
               month: "2-digit",
@@ -142,8 +148,8 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
         </span>
       ) : (
         <div className="flex items-center gap-1.5">
-          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="font-mono font-bold tabular-nums text-sm text-amber-400">
+          <Clock className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
+          <span className="font-extrabold tabular-nums text-[12px] tracking-wide text-amber-400">
             {hasCountdown && timeLeft
               ? formatCountdown(timeLeft)
               : countdownLabel(
@@ -155,9 +161,9 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
         </div>
       )}
       actions={[
-        { icon: <Zap className="h-4 w-4" />, label: "Gerar", path: `/generator?lottery=${lottery.id}`, testId: `quick-generate-${lottery.id}` },
-        { icon: <Target className="h-4 w-4" />, label: "Mapa", path: `/heat-map?lottery=${lottery.id}`, testId: `quick-heatmap-${lottery.id}` },
-        { icon: <ShoppingCart className="h-4 w-4" />, label: "Carrinho", path: `/manual-picker?lottery=${lottery.id}`, testId: `quick-cart-${lottery.id}` },
+        { icon: <Zap className="h-[19px] w-[19px]" />, label: "Gerar", path: `/generator?lottery=${lottery.id}`, testId: `quick-generate-${lottery.id}` },
+        { icon: <Target className="h-[19px] w-[19px]" />, label: "Mapa", path: `/heat-map?lottery=${lottery.id}`, testId: `quick-heatmap-${lottery.id}` },
+        { icon: <ShoppingCart className="h-[19px] w-[19px]" />, label: "Carrinho", path: `/manual-picker?lottery=${lottery.id}`, testId: `quick-cart-${lottery.id}` },
       ]}
     />
   );
@@ -188,7 +194,7 @@ export default function AllLotteriesCard() {
 
   if (lotteriesLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {[...Array(6)].map((_, i) => <SkeletonCard key={i} />)}
       </div>
     );
@@ -212,25 +218,23 @@ export default function AllLotteriesCard() {
   return (
     <div>
       {/* Cabeçalho da seção */}
-      <div className="flex items-center justify-between gap-2 mb-4 px-1">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="sk-section-header__icon shrink-0">
-            <Trophy className="h-4 w-4 text-amber-400" />
-          </div>
+      <div className="sk-topbar mb-5">
+        <div className="sk-topbar__main">
+          <Trophy className="h-7 w-7 shrink-0 text-amber-400" style={{ filter: "drop-shadow(0 0 10px rgba(251,191,36,0.65))" }} />
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-foreground truncate">Todas as Modalidades</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground truncate">
+            <h2 className="text-base font-bold text-white truncate leading-tight">Todas as Modalidades</h2>
+            <p className="mt-0.5 text-xs truncate" style={{ color: "rgba(203,213,255,0.75)" }}>
               Próximos sorteios · IA integrada
             </p>
           </div>
         </div>
-        <span className="sk-section-header__badge shrink-0">
+        <span className="sk-topbar__selector">
           {lotteryTypes.length} modalidades
         </span>
       </div>
 
       {/* Grid responsivo */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {lotteryTypes.map((lottery) => (
           <SingleLotteryCard key={lottery.id} lottery={lottery} reserve={reserveByLottery.get(lottery.id) ?? null} />
         ))}

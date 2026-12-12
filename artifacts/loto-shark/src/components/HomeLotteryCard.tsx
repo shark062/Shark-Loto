@@ -1,15 +1,21 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "wouter";
+import { Calendar } from "lucide-react";
 
 /**
  * Card visual ÚNICO da dashboard inicial (Home) — usado tanto pelos cards de
  * modalidade (AllLotteriesCard) quanto pelos concursos especiais
- * (SpecialContestsCard), parametrizado. É o padrão que o Alex definiu:
- * card escuro arredondado (sk-card), ícone em quadrado arredondado
- * (sk-avatar) à esquerda, nome em destaque + subtítulo, caixa interna de
- * prêmio com borda na cor da modalidade (rótulo pequeno + valor grande
- * colorido), linha concurso/data + contagem regressiva amarela e rodapé
- * com as três ações Gerar/Mapa/Carrinho. Nada de card com cara diferente.
+ * (SpecialContestsCard), parametrizado.
+ *
+ * Aparência exata da imagem de demonstração aprovada pelo Alex (2026-12-12):
+ * vidro escuro translúcido (glassmorphism) com reflexo diagonal, bordas
+ * arredondadas com glow neon na cor da modalidade e cantos com luz mais
+ * intensa; ícone trevo oficial 4D grande com glow; nome + subtítulo; badge
+ * PRÓXIMO verde com raio; caixa interna de prêmio com borda sutil, marca
+ * d'água do trevo à direita, calendário + rótulo, valor grande na cor da
+ * modalidade e linha de reserva; faixa inferior com concurso/data, divisor
+ * vertical e contagem regressiva amarela; rodapé Gerar/Mapa/Carrinho com
+ * fundo levemente mais claro. Nada de card com cara diferente.
  */
 
 // ─── Countdown hook (compartilhado) ──────────────────────────────────────────
@@ -69,6 +75,8 @@ export interface HomeLotteryCardProps {
   prizeTestId?: string;
   /** Informação secundária pequena sob o valor (ex.: reserva acumulada). */
   prizeNote?: ReactNode;
+  /** Marca d'água do trevo à direita da caixa de prêmio. */
+  watermark?: ReactNode;
   /** Linha inferior esquerda (concurso/data). */
   footerLeft?: ReactNode;
   /** Linha inferior direita (contagem regressiva / ao vivo). */
@@ -91,6 +99,7 @@ export default function HomeLotteryCard({
   glowColor,
   prizeTestId,
   prizeNote,
+  watermark,
   footerLeft,
   footerRight,
   actions,
@@ -101,86 +110,92 @@ export default function HomeLotteryCard({
 
   return (
     <div
-      className={`sk-card transition-all duration-200${isLive ? " sk-card--live" : ""}`}
+      className={`sk-card sk-home-card transition-all duration-200${isLive ? " sk-card--live" : ""}`}
       data-testid={testId}
+      style={
+        {
+          "--sk-accent": prizeColor,
+          "--sk-glow": glowColor,
+        } as CSSProperties
+      }
     >
-      {/* ── Topo: identidade ──────────────────────────────────────────── */}
-      <div className="p-4 pb-3">
-        <div className="flex items-center gap-3 mb-3">
-          {/* Ícone da modalidade */}
-          <div className="sk-avatar">
-            {icon}
+      <div className="sk-home-card__content">
+        {/* ── Topo: identidade ──────────────────────────────────────── */}
+        <div className="px-3.5 pt-3 pb-2.5">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            {/* Ícone trevo oficial 4D grande, com glow */}
+            <div className="sk-avatar sk-home-card__avatar">
+              {icon}
+            </div>
+
+            {/* Nome + subtítulo */}
+            <div className="flex-1 min-w-0">
+              <h3
+                className="sk-home-card__title"
+                data-testid={titleTestId}
+              >
+                {title}
+              </h3>
+              <p className="sk-home-card__subtitle">
+                {subtitle}
+              </p>
+            </div>
+
+            {badge}
           </div>
 
-          {/* Nome + subtítulo */}
-          <div className="flex-1 min-w-0">
-            <h3
-              className="text-base font-bold leading-tight truncate text-foreground"
-              data-testid={titleTestId}
+          {/* ── Prêmio ──────────────────────────────────────────────── */}
+          <div className="sk-home-card__prize rounded-[13px] px-3 py-2.5 mb-2">
+            {watermark ? (
+              <div className="sk-home-card__watermark" aria-hidden="true">
+                {watermark}
+              </div>
+            ) : null}
+            <p className="sk-home-card__prize-label">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span>{prizeLabel}</span>
+            </p>
+            <p
+              className="sk-home-card__prize-value"
+              style={{
+                color: hasPrize ? prizeColor : "rgba(226,232,255,0.55)",
+                fontSize: hasPrize ? "clamp(1.32rem, 6.3vw, 1.78rem)" : "1rem",
+                textShadow: hasPrize ? `0 0 26px ${glowColor}` : "none",
+              }}
+              data-testid={prizeTestId}
             >
-              {title}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {subtitle}
+              {hasPrize ? prizeValue : prizeFallback}
+            </p>
+            {/* Linha secundária sempre presente (reserva ou espaço reservado):
+                todos os cards — especiais e normais — com a mesma altura e o
+                mesmo conjunto de informações, sem inventar valor. */}
+            <p className="sk-home-card__prize-note">
+              {prizeNote ?? "\u00A0"}
             </p>
           </div>
 
-          {badge}
+          {/* ── Concurso/data + Countdown ───────────────────────────── */}
+          <div className="sk-home-card__strip">
+            <div className="min-w-0 flex-1">{footerLeft ?? null}</div>
+            <div className="sk-home-card__divider" aria-hidden="true" />
+            <div className="shrink-0">{footerRight ?? null}</div>
+          </div>
         </div>
 
-        {/* ── Prêmio ────────────────────────────────────────────────── */}
-        <div
-          className="rounded-xl px-4 py-3 mb-3"
-          style={{
-            background: hasPrize ? "color-mix(in srgb, var(--card) 70%, transparent)" : "color-mix(in srgb, var(--foreground) 5%, transparent)",
-            border: hasPrize ? `1px solid ${glowColor}` : "1px solid color-mix(in srgb, var(--foreground) 8%, transparent)",
-          }}
-        >
-          <p className="text-muted-foreground" style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "4px", fontWeight: 500 }}>
-            {prizeLabel}
-          </p>
-          <p
-            className="font-black tracking-tight leading-none"
-            style={{
-              color: hasPrize ? prizeColor : "var(--muted-foreground)",
-              fontSize: hasPrize ? "1.35rem" : "0.95rem",
-              textShadow: hasPrize ? `0 0 20px ${glowColor}` : "none",
-            }}
-            data-testid={prizeTestId}
-          >
-            {hasPrize ? prizeValue : prizeFallback}
-          </p>
-          {/* Linha secundária sempre presente (reserva ou espaço reservado):
-              todos os cards — especiais e normais — com a mesma altura e o
-              mesmo conjunto de informações, sem inventar valor. */}
-          <p className="text-muted-foreground" style={{ fontSize: "0.75rem", marginTop: "6px" }}>
-            {prizeNote ?? "\u00A0"}
-          </p>
+        {/* ── Ações ─────────────────────────────────────────────────── */}
+        <div className="sk-home-card__actions flex overflow-hidden">
+          {actions.map(({ icon, label, path, testId: actionTestId }) => (
+            <button
+              key={label}
+              className="sk-action-btn"
+              onClick={() => setLocation(path)}
+              data-testid={actionTestId}
+            >
+              {icon}
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
-
-        {/* ── Concurso/data + Countdown ─────────────────────────────── */}
-        <div className="flex items-center justify-between gap-2 min-h-[20px]">
-          <div className="min-w-0 flex-1">{footerLeft ?? null}</div>
-          <div className="shrink-0">{footerRight ?? null}</div>
-        </div>
-      </div>
-
-      {/* ── Ações ─────────────────────────────────────────────────────── */}
-      <div
-        className="flex overflow-hidden"
-        style={{ borderTop: "1px solid color-mix(in srgb, var(--foreground) 8%, transparent)", marginTop: "4px" }}
-      >
-        {actions.map(({ icon, label, path, testId: actionTestId }) => (
-          <button
-            key={label}
-            className="sk-action-btn"
-            onClick={() => setLocation(path)}
-            data-testid={actionTestId}
-          >
-            {icon}
-            <span>{label}</span>
-          </button>
-        ))}
       </div>
     </div>
   );

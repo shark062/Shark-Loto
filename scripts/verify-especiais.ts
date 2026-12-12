@@ -234,7 +234,7 @@ check("card especial usa o componente compartilhado da Home", card.includes("Hom
 check("cards de modalidade usam o mesmo componente compartilhado", allLotteries.includes("HomeLotteryCard"));
 check("componente compartilhado tem sk-card + sk-avatar", sharedCard.includes("sk-card") && sharedCard.includes("sk-avatar"));
 check("componente compartilhado tem caixa de prêmio e rodapé de ações",
-  sharedCard.includes("rounded-xl px-4 py-3") && sharedCard.includes("sk-action-btn"));
+  sharedCard.includes("sk-home-card__prize") && sharedCard.includes("sk-action-btn"));
 check("especial tem as três ações Gerar/Mapa/Carrinho",
   card.includes('label: "Gerar"') && card.includes('label: "Mapa"') && card.includes('label: "Carrinho"'));
 check("ações do especial vão para a modalidade base",
@@ -243,8 +243,8 @@ check("ações do especial vão para a modalidade base",
 check("cabeçalho da seção no padrão (ícone + badge)",
   card.includes("sk-section-header__icon") && card.includes("sk-section-header__badge"));
 check("grid igual ao de modalidades (lg:grid-cols-3)",
-  card.includes("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3") &&
-  allLotteries.includes("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"));
+  card.includes("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5") &&
+  allLotteries.includes("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"));
 check("contagem regressiva no mesmo formato dos cards normais",
   card.includes("formatCountdown") && allLotteries.includes("formatCountdown"));
 check("sem card próprio divergente no especial (sem sk-card direto)",
@@ -267,7 +267,7 @@ check("data do sorteio continua visível no card",
 // estimado (dados da Caixa), reserva acumulada quando a fonte traz,
 // concurso + data do sorteio e contagem regressiva sempre visível.
 check("card normal tem badge PRÓXIMO no padrão do especial",
-  allLotteries.includes("PRÓXIMO") && allLotteries.includes("Sparkles"));
+  allLotteries.includes("PRÓXIMO") && allLotteries.includes("Zap"));
 check("card normal rotula prêmio (dados da Caixa) como o especial",
   allLotteries.includes('(dados da Caixa)') && card.includes('(dados da Caixa)'));
 check("card normal mostra Reserva acumulada quando a fonte traz",
@@ -293,6 +293,94 @@ check("Mega da Virada sorteia 01/01/2027 (subtítulo 1º de janeiro)",
   viradaAtiva[0]?.drawDate.getDate() === 1 &&
   viradaAtiva[0]?.drawDate.getMonth() === 0 &&
   viradaAtiva[0]?.drawDate.getFullYear() === 2027);
+
+// Glassmorphism Premium (especificação do Alex, 2026-12-12): vidro fosco
+// translúcido de verdade — backdrop blur 24px + saturação 145%, fundo
+// RGBA translúcido, painel de prêmio com desfoque independente, marca
+// d'água do trevo, faixa concurso/contagem e rodapé de ações em vidro.
+// Ícones EXATAMENTE os configurados antes: badge Sparkles, Mapa Target,
+// nenhum ícone novo (sem Layers/Users/LayoutGrid).
+const indexCss = readFileSync("artifacts/loto-shark/src/index.css", "utf8");
+check("card em vidro escuro com glow neon na cor da modalidade",
+  indexCss.includes(".sk-home-card") && indexCss.includes("--sk-accent") &&
+  indexCss.includes("radial-gradient") && sharedCard.includes("sk-home-card"));
+check("caixa de prêmio com marca d'água do trevo",
+  sharedCard.includes("sk-home-card__watermark") &&
+  allLotteries.includes("watermark=") && card.includes("watermark="));
+check("vidro fosco real: blur 24px + saturação 145% com -webkit-",
+  indexCss.includes("backdrop-filter: blur(24px) saturate(145%)") &&
+  indexCss.includes("-webkit-backdrop-filter: blur(24px) saturate(145%)"));
+check("painéis internos com o MESMO vidro do card principal (Alex, 2026-12-12)",
+  indexCss.includes(".sk-home-card__prize,\n.sk-home-card__strip") &&
+  indexCss.includes(".sk-home-card__prize::before,\n.sk-home-card__strip::before") &&
+  indexCss.includes(".sk-home-card__prize::after,\n.sk-home-card__strip::after") &&
+  !indexCss.includes("blur(18px) saturate(135%)") &&
+  !indexCss.includes("blur(16px) saturate(135%)"));
+check("card mais translúcido e sem quadros coloridos atrás (Alex, 2026-12-12)",
+  indexCss.includes("rgba(14, 18, 34, 0.55)") &&
+  !indexCss.includes("-10px -8px 34px color-mix") &&
+  !indexCss.includes("12px 14px 38px rgba(192, 38, 211"));
+check("fundo com curvas neon visíveis (SVG próprio)",
+  indexCss.includes("bg-neon-curvas.svg"));
+check("ícones originais preservados (Sparkles/Target, sem troca)",
+  allLotteries.includes("Sparkles") && card.includes("Sparkles") &&
+  allLotteries.includes("Target") && card.includes("Target") &&
+  !allLotteries.includes("Layers") && !card.includes("Layers") &&
+  !allLotteries.includes("Users") && !card.includes("Users"));
+check("faixa concurso/contagem com divisor vertical",
+  sharedCard.includes("sk-home-card__strip") && sharedCard.includes("sk-home-card__divider"));
+check("menu/topbar/nav/painéis no mesmo vidro e proporção (Alex, 2026-12-12)",
+  indexCss.includes(".sk-topbar__main,\n.sk-topbar__selector") &&
+  indexCss.includes(".sk-bottom-nav::before") &&
+  indexCss.includes("margin: 0 1.55rem") &&
+  indexCss.includes(".sk-topbar {\n    width: 86%;") &&
+  !indexCss.includes("0 0 26px rgba(56, 189, 248, 0.20)"));
+
+// Identidade aprovada replicada no PROJETO INTEIRO (Alex aprovou os
+// cards/menu em 2026-12-12 e mandou replicar): mesma receita de vidro
+// fosco em inputs, botões, badges, modais, abas, listas e tabelas de
+// todas as telas — só aparência, tema claro preservado (.light fora).
+const uiButton = readFileSync("artifacts/loto-shark/src/components/ui/button.tsx", "utf8");
+const uiBadge = readFileSync("artifacts/loto-shark/src/components/ui/badge.tsx", "utf8");
+check("identidade no app inteiro: inputs/selects em vidro fosco",
+  indexCss.includes("IDENTIDADE APROVADA — PROJETO INTEIRO") &&
+  indexCss.includes('html:not(.light) [role="combobox"]') &&
+  indexCss.includes("html:not(.light) input:focus-visible"));
+check("identidade no app inteiro: botões e badges de vidro",
+  uiButton.includes("sk-ui-btn--default") && uiButton.includes("sk-ui-btn--outline") &&
+  uiBadge.includes("sk-badge") &&
+  indexCss.includes("html:not(.light) .sk-ui-btn--default") &&
+  indexCss.includes("html:not(.light) .sk-badge"));
+check("identidade no app inteiro: modais/menus/abas no mesmo vidro",
+  indexCss.includes('html:not(.light) [role="dialog"]') &&
+  indexCss.includes('html:not(.light) [role="tablist"]') &&
+  indexCss.includes('html:not(.light) [role="tab"][data-state="active"]') &&
+  indexCss.includes('html:not(.light) [role="menuitem"]:hover'));
+check("identidade no app inteiro: tabelas/controles no mesmo vidro",
+  indexCss.includes("html:not(.light) thead th") &&
+  indexCss.includes('html:not(.light) [role="switch"][data-state="checked"]') &&
+  indexCss.includes('html:not(.light) [role="checkbox"][data-state="checked"]'));
+check("tema claro preservado (identidade só fora do .light)",
+  indexCss.includes(".light {") &&
+  indexCss.includes('html:not(.light) [role="dialog"]') &&
+  !indexCss.includes(".light .sk-ui-btn") &&
+  !indexCss.includes(".light .sk-badge"));
+
+// Menu inferior sem cobrir os cards + botões do topo em vidro
+// (Alex, 2026-12-12): respiro inferior maior que o menu flutuante e
+// botões do canto superior direito no mesmo vidro fosco dos cards.
+const appTsx = readFileSync("artifacts/loto-shark/src/App.tsx", "utf8");
+const navigationTsx = readFileSync("artifacts/loto-shark/src/components/Navigation.tsx", "utf8");
+const themeToggleTsx = readFileSync("artifacts/loto-shark/src/components/ThemeToggle.tsx", "utf8");
+check("menu inferior não cobre o último card (respiro > altura do menu)",
+  appTsx.includes("pb-[calc(6rem+env(safe-area-inset-bottom,0px))]") &&
+  !appTsx.includes("pb-[calc(4rem+env(safe-area-inset-bottom,0px))]") &&
+  indexCss.includes("scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px))"));
+check("botões do topo no mesmo vidro fosco dos cards",
+  indexCss.includes(".sk-app-header .sk-header-btn") &&
+  indexCss.includes(".sk-app-header .sk-header-btn::before") &&
+  navigationTsx.includes("sk-header-btn") &&
+  themeToggleTsx.includes("sk-header-btn"));
 
 console.log(`\n${passed}/${passed + failed} PASS`);
 if (failed > 0) process.exit(1);

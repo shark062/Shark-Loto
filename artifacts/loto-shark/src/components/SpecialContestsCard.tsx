@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, Clock, Sparkles, ShoppingCart, Target, Zap } from "lucide-react";
+import { Calendar, Clock, Target, ShoppingCart, Sparkles, Zap } from "lucide-react";
 import { apiFetch } from "@/lib/queryClient";
 import type { LatestAllResponse } from "@/lib/liveResults";
 import {
@@ -38,7 +38,6 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
     prizeEstimate,
     reserveEstimate,
     drawTime,
-    sourceConfirmed,
     contestNumber,
     isNext,
   } = special;
@@ -62,10 +61,12 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
   return (
     <HomeLotteryCard
       testId={`special-${contest.id}`}
-      icon={<LotteryIcon lotteryId={contest.id === "mega-da-virada" ? "mega-da-virada" : contest.lotteryId} />}
+      icon={<LotteryIcon lotteryId={contest.id === "mega-da-virada" ? "mega-da-virada" : contest.lotteryId} size={48} />}
+      watermark={<LotteryIcon lotteryId={contest.id === "mega-da-virada" ? "mega-da-virada" : contest.lotteryId} size={72} />}
       title={contest.name}
       subtitle={
         <>
+          
           {contest.baseName}&nbsp;·&nbsp;
           {drawDate.getDate()}
           {drawDate.getDate() === 1 ? "º" : ""} de{" "}
@@ -76,18 +77,19 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
         <div
           className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0"
           style={{
-            background: "#34d39933",
-            border: "1px solid #34d39980",
+            background: "linear-gradient(150deg, rgba(6,60,40,0.85), rgba(4,32,24,0.9))",
+            border: "1px solid #34d399",
+            boxShadow: "0 0 16px rgba(52,211,153,0.45), inset 0 1px 0 rgba(255,255,255,0.25)",
           }}
         >
-          <Sparkles className="h-3 w-3" style={{ color: "#34d399" }} />
-          <span style={{ color: "#34d399", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>PRÓXIMO</span>
+          <Sparkles className="h-3.5 w-3.5" style={{ color: "#34d399" }} />
+          <span style={{ color: "#34d399", fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.08em" }}>PRÓXIMO</span>
         </div>
       ) : undefined}
       prizeLabel={
         <>
           {prizeLabel}
-          {sourceConfirmed && prizeEstimate ? " (dados da Caixa)" : ""}
+          {prizeEstimate ? " (dados da Caixa)" : ""}
         </>
       }
       prizeValue={prizeEstimate}
@@ -101,11 +103,12 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
       glowColor={`${contest.color}4d`}
       prizeTestId={`special-prize-${contest.id}`}
       footerLeft={
-        <div className="flex items-center gap-1.5 text-[13px] leading-snug text-muted-foreground">
-          <Calendar className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 text-[10.5px] leading-snug whitespace-nowrap" style={{ color: "rgba(244,247,255,0.92)" }}>
+          <Calendar className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
           <span>
             {contestNumber ? `Concurso #${contestNumber} · ` : ""}
-            {contestNumber ? "Sorteio " : "Sorteio previsto "}
+            {contestNumber ? "Sorteio" : "Sorteio previsto"}
+            <br />
             {drawDate.toLocaleDateString("pt-BR", {
               day: "2-digit",
               month: "2-digit",
@@ -116,16 +119,16 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
       }
       footerRight={
         <div className="flex items-center gap-1.5">
-          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="font-mono font-bold tabular-nums text-sm text-amber-400">
+          <Clock className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
+          <span className="font-extrabold tabular-nums text-[12px] tracking-wide text-amber-400">
             {hasCountdown && timeLeft ? formatCountdown(timeLeft) : countdownLabel(daysUntil)}
           </span>
         </div>
       }
       actions={[
-        { icon: <Zap className="h-4 w-4" />, label: "Gerar", path: `/generator?lottery=${contest.lotteryId}`, testId: `special-generate-${contest.id}` },
-        { icon: <Target className="h-4 w-4" />, label: "Mapa", path: `/heat-map?lottery=${contest.lotteryId}`, testId: `special-heatmap-${contest.id}` },
-        { icon: <ShoppingCart className="h-4 w-4" />, label: "Carrinho", path: `/manual-picker?lottery=${contest.lotteryId}`, testId: `special-cart-${contest.id}` },
+        { icon: <Zap className="h-[19px] w-[19px]" />, label: "Gerar", path: `/generator?lottery=${contest.lotteryId}`, testId: `special-generate-${contest.id}` },
+        { icon: <Target className="h-[19px] w-[19px]" />, label: "Mapa", path: `/heat-map?lottery=${contest.lotteryId}`, testId: `special-heatmap-${contest.id}` },
+        { icon: <ShoppingCart className="h-[19px] w-[19px]" />, label: "Carrinho", path: `/manual-picker?lottery=${contest.lotteryId}`, testId: `special-cart-${contest.id}` },
       ]}
     />
   );
@@ -168,7 +171,7 @@ export default function SpecialContestsCard() {
       </div>
 
       {/* Grid responsivo — mesmo do grid de modalidades */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {specials.map((special) => (
           <SpecialCard key={special.contest.id} special={special} />
         ))}

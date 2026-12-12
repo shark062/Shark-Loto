@@ -73,8 +73,8 @@ function AppContent() {
           selos, títulos e subtítulos perdem contraste e parecem sobrepostos à
           imagem. No tema claro ele some — o fundo já é suavizado. */}
       <div className="app-scrim" aria-hidden="true" />
-      {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. pb evita que o conteúdo fique atrás da barra fixa, somando a safe-area do aparelho. */}
-      <div style={{ position: 'relative', zIndex: 1 }} className="pb-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+      {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. O respiro inferior (6rem + safe-area) é maior que a altura total do menu flutuante (~4.5rem com a margem), para o último card de cada página aparecer inteiro acima do menu, sem ficar coberto (Alex, 2026-12-12). */}
+      <div style={{ position: 'relative', zIndex: 1 }} className="pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         <Toaster />
         {/* Cabeçalho global (Fase 5): antes cada página renderizava <Navigation />; agora o layout o renderiza uma única vez, então Dashboard, Histórico, Admin, Login e 404 também têm menu e troca de tema. */}
         <Navigation />

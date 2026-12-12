@@ -281,7 +281,7 @@ export default function Home() {
       {shouldUseCyberpunk && <CyberpunkEffects />}
 
 
-      <main className={`container mx-auto px-4 pt-3 pb-24 relative z-40 ${isMenuOpen ? 'hidden' : ''}`}>
+      <main className={`container mx-auto px-3 pt-3 pb-6 relative z-40 ${isMenuOpen ? 'hidden' : ''}`}>
 
         {/* All Lotteries - Complete Dashboard */}
         <section className="mb-2">
