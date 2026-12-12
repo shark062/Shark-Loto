@@ -36,6 +36,10 @@ export const userGamesTable = pgTable("user_games", {
   // a ele, limitado à premiação máxima da linha (suposição a confirmar).
   checkMode: text("check_mode").notNull().default("official"),
   ticketValue: numeric("ticket_value").notNull().default("1"),
+  // Valor realmente pago pelo bilhete, quando o usuário informa
+  // (conferência de bilhetes colados). NULL = sem valor conhecido —
+  // o histórico de gastos nunca inventa gasto para esses jogos.
+  paidValue: numeric("paid_value"),
   strategy: text("strategy").notNull().default("mixed"),
   confidence: numeric("confidence"),
   reasoning: text("reasoning"),

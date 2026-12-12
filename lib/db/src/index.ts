@@ -111,6 +111,7 @@ export async function runMigrations(): Promise<void> {
       -- do bilhete na alternativa (padrão R$ 1).
       ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "check_mode" text NOT NULL DEFAULT 'official';
       ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "ticket_value" numeric NOT NULL DEFAULT 1;
+      ALTER TABLE "user_games" ADD COLUMN IF NOT EXISTS "paid_value" numeric;
 
       -- Comemoração de premiação uma única vez (por usuário/jogo/prêmio):
       -- celebration_seen_at/celebration_seen_prize registram que o usuário

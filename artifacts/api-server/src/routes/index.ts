@@ -3,7 +3,7 @@ import healthRouter from "./health";
 import lotteryRouter from "./lottery";
 import simpleResultsRouter from "./simpleResults";
 import { Request, Response } from "express";
-import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
+import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, fetchDrawByContest, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
 import { gerarJogosAvancado } from "../core/advancedEngine";
@@ -41,6 +41,7 @@ import {
   type PrizeTier,
 } from "../lib/prize";
 import { pendingCelebrations } from "../lib/celebration";
+import { parseTickets, summarizeFinance } from "../lib/finance";
 import {
   parseBody,
   generateGamesSchema,
@@ -50,6 +51,7 @@ import {
   authLoginSchema,
   authRegisterSchema,
   MAX_GAMES_PER_REQUEST,
+  checkImportSchema,
 } from "../lib/validation";
 
 const router: IRouter = Router();
@@ -861,6 +863,136 @@ const STRATEGY_REASONING: Record<string, string> = {
   avancado: 'Motor Avançado Ensemble — correlação (co-ocorrência), decaimento exponencial, periodicidade e centralidade por autovetor (PCA-lite)',
   engine:   'Motor estatístico local — jogos montados a partir de padrões históricos dos 30 últimos sorteios; não prevê resultados nem aumenta a probabilidade de acerto',
 };
+
+
+// GET /api/user/finance — histórico de gastos e retorno do usuário.
+// Gasto só com valor real conhecido (paidValue informado ou bilhete da
+// alternativa); jogo sem valor não inventa gasto (lib/finance.ts).
+router.get("/user/finance", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const period = typeof req.query.period === "string" ? req.query.period : "all";
+    const periodDays = period === "30d" ? 30 : period === "90d" ? 90 : period === "365d" ? 365 : undefined;
+    const lotteryId = typeof req.query.lotteryId === "string" && req.query.lotteryId ? req.query.lotteryId : undefined;
+    const games = await db
+      .select()
+      .from(userGamesTable)
+      .where(eq(userGamesTable.userId, req.user!.id))
+      .orderBy(desc(userGamesTable.createdAt))
+      .limit(2000);
+    res.json({ period, lotteryId: lotteryId ?? null, ...summarizeFinance(games, { periodDays, lotteryId }) });
+  } catch (err) {
+    logger.error({ err }, "user/finance: falha ao resumir gastos e retorno");
+    res.status(500).json({ message: "Erro ao buscar histórico de gastos" });
+  }
+});
+
+// POST /api/user/games/check-import — conferência automática de bilhetes
+// colados (um jogo por linha, formato do "Copiar todos os jogos").
+// Confere contra o resultado real do concurso (ou o mais recente),
+// prêmio pela mesma tabela/rateio já implementados; salva no histórico
+// só se o usuário pedir.
+router.post("/user/games/check-import", requireAuth, async (req: Request, res: Response) => {
+  const body = parseBody(checkImportSchema, req, res);
+  if (!body) return;
+  try {
+    const rule = getLotteryRule(body.lotteryId);
+    if (!rule) {
+      res.status(400).json({ message: "Modalidade desconhecida" });
+      return;
+    }
+    const { games, errors } = parseTickets(body.text, {
+      minNumber: rule.startNumber,
+      maxNumber: rule.startNumber + rule.totalNumbers - 1,
+    });
+    if (games.length === 0) {
+      res.status(400).json({ message: "Nenhum jogo válido no texto colado", errors });
+      return;
+    }
+
+    // Resultado real: concurso pedido ou o mais recente (com rateio).
+    let drawNumbers: number[] | null = null;
+    let contestNumber = body.contestNumber ?? null;
+    let prizeTiers: PrizeTier[] = [];
+    let prizeExtras: Omit<PrizeExtras, "specialChoice"> = {};
+    const latest = await fetchLatestDraw(body.lotteryId);
+    const latestContest = latest?.numero || latest?.contestNumber || null;
+    if (!contestNumber || contestNumber === latestContest) {
+      if (latest) {
+        drawNumbers = latest.dezenas?.map(Number) || latest.listaDezenas?.map(Number) || [];
+        contestNumber = latestContest;
+        prizeTiers = parsePrizeTiers(latest);
+        prizeExtras = prizeExtrasFromDraw(body.lotteryId, latest);
+      }
+    } else {
+      drawNumbers = await fetchDrawByContest(body.lotteryId, contestNumber);
+      // Rateio de concurso antigo nem sempre vem na fonte: sem rateio,
+      // prêmio oficial fica 0 com aviso — valor nunca é inventado.
+    }
+    if (!drawNumbers || drawNumbers.length === 0 || !contestNumber) {
+      res.status(503).json({ message: "Resultado desse concurso indisponível no momento — tente de novo em instantes" });
+      return;
+    }
+
+    const results = [];
+    for (const numbers of games) {
+      const modeCheck = sanitizeCheckMode(body.lotteryId, numbers.length, body.checkMode, body.ticketValue);
+      if ("error" in modeCheck) {
+        results.push({ numbers, error: modeCheck.error });
+        continue;
+      }
+      const prize = calculateGamePrize({
+        lotteryId: body.lotteryId,
+        selectedNumbers: numbers,
+        drawNumbers,
+        tiers: prizeTiers,
+        extras: { ...prizeExtras, specialChoice: null },
+        checkMode: modeCheck.checkMode,
+        ticketValue: modeCheck.ticketValue,
+      });
+      let savedId: number | null = null;
+      if (body.save) {
+        const [inserted] = await db.insert(userGamesTable).values({
+          userId: req.user!.id,
+          lotteryId: body.lotteryId,
+          selectedNumbers: numbers,
+          strategy: "manual",
+          checkMode: modeCheck.checkMode,
+          ticketValue: String(modeCheck.ticketValue),
+          paidValue: body.paidValue != null ? String(body.paidValue) : null,
+          contestNumber,
+          matches: prize.hits,
+          hits: prize.hits,
+          prizeWon: prize.prizeWon,
+          status: prize.amount > 0 ? "won" : "lost",
+          dataSource: "Bilhete colado — conferência automática",
+        }).returning();
+        savedId = inserted.id;
+      }
+      results.push({
+        numbers,
+        hits: prize.hits,
+        prize: prize.amount,
+        prizeWon: prize.prizeWon,
+        checkMode: modeCheck.checkMode,
+        savedId,
+      });
+    }
+
+    const totalPrize = results.reduce((sum, r) => sum + ("prize" in r ? (r.prize ?? 0) : 0), 0);
+    res.json({
+      lotteryId: body.lotteryId,
+      contestNumber,
+      drawNumbers,
+      results,
+      errors,
+      totalPrize: Math.round(totalPrize * 100) / 100,
+      saved: body.save,
+    });
+  } catch (err) {
+    logger.error({ err }, "user/games/check-import: falha na conferência de bilhetes");
+    res.status(500).json({ message: "Erro ao conferir bilhetes" });
+  }
+});
 
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
   const body = parseBody(generateGamesSchema, req, res);

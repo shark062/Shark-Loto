@@ -96,7 +96,18 @@ export const saveGameSchema = z.object({
   specialChoice: specialChoiceSchema,
   checkMode: checkModeSchema,
   ticketValue: ticketValueSchema,
+  paidValue: z.number().min(0).max(100000).optional(),
   contestNumber: z.number().int().positive().optional(),
+});
+
+export const checkImportSchema = z.object({
+  lotteryId: lotteryIdSchema,
+  contestNumber: z.number().int().positive().optional(),
+  checkMode: checkModeSchema,
+  ticketValue: ticketValueSchema,
+  paidValue: z.number().min(0).max(100000).optional(),
+  text: z.string().min(1).max(20000),
+  save: z.boolean().optional().default(false),
 });
 
 export const desdobramentoSchema = z.object({
