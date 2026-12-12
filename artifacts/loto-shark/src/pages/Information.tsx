@@ -23,12 +23,12 @@ import {
 } from "lucide-react";
 import { useLotteryTypes, useLotteryPrizes } from "@/hooks/useLotteryData";
 import { RefreshCw, Trophy, TrendingUp } from "lucide-react";
+import LotteryIcon from "@/components/LotteryIcon";
 
 interface LotteryInfo {
   id: string;
   name: string;
   displayName: string;
-  icon: string;
   color: string;
   minNumbers: number;
   maxNumbers: number;
@@ -44,23 +44,6 @@ interface LotteryInfo {
     probability: string;
     avgPrize: string;
   }>;
-}
-
-// Helper functions para informações das loterias - movidas para antes do componente
-function getEmojiForLottery(lotteryId: string): string {
-  const emojiMap: Record<string, string> = {
-    'megasena': '💎',
-    'lotofacil': '⭐',
-    'quina': '🪙',
-    'lotomania': '♾️',
-    'duplasena': '👑',
-    'supersete': '🚀',
-    'maisMilionaria': '➕',
-    'timemania': '🎁',
-    'diadesorte': '🌟',
-    'loteca': '⚽'
-  };
-  return emojiMap[lotteryId] || '🎲';
 }
 
 const getPrizeColor = (id: string) => {
@@ -269,7 +252,7 @@ const getDrawDaysInPortuguese = (drawDays: string[]) => {
 
 // Componente que busca e exibe dados reais de premiação para cada loteria
 function LotteryGuideItem({ lottery, prizeColor }: {
-  lottery: { id: string; displayName: string; icon: string; minNumbers: number; maxNumbers: number; totalNumbers: number; drawDays: string; drawTime: string; description: string; minBet: string; categories: any[] };
+  lottery: { id: string; displayName: string; minNumbers: number; maxNumbers: number; totalNumbers: number; drawDays: string; drawTime: string; description: string; minBet: string; categories: any[] };
   prizeColor: string;
 }) {
   const [, setLocation] = useLocation();
@@ -285,7 +268,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
     <AccordionItem value={lottery.id} className="border border-white/10 rounded-xl overflow-hidden bg-black/20">
       <AccordionTrigger className="hover:no-underline px-4 py-3" data-testid={`lottery-accordion-${lottery.id}`}>
         <div className="flex items-center gap-3 w-full">
-          <span className="text-xl">{lottery.icon}</span>
+          <LotteryIcon lotteryId={lottery.id} size={32} />
           <div className="text-left flex-1 min-w-0">
             <h3 className={`text-sm font-bold ${prizeColor}`}>{lottery.displayName}</h3>
             <p className="text-xs text-muted-foreground truncate">
@@ -471,7 +454,6 @@ export default function Information() {
     id: lottery.id,
     name: lottery.name,
     displayName: lottery.displayName,
-    icon: getEmojiForLottery(lottery.id),
     color: getPrizeColor(lottery.id),
     minNumbers: lottery.minNumbers,
     maxNumbers: lottery.maxNumbers,
@@ -590,7 +572,7 @@ export default function Information() {
                 <AccordionItem key={lottery.id} value={lottery.id} className="border border-border/50 rounded-lg px-4">
                   <AccordionTrigger className="hover:no-underline" data-testid={`lottery-accordion-${lottery.id}`}>
                     <div className="flex items-center space-x-3">
-                      <span className="text-lg">{lottery.icon}</span>
+                      <LotteryIcon lotteryId={lottery.id} size={28} />
                       <div className="text-left">
                         <h3 className={`text-base font-bold ${getPrizeColor(lottery.id)} neon-text`}>
                           {lottery.displayName}

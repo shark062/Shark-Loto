@@ -215,6 +215,7 @@ router.get("/latest-all", async (req, res) => {
             lotteryId: l.id, displayName: l.displayName,
             contestNumber: null, drawnNumbers: [], drawDate: null,
             estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+            nextContestNumber: null, nextDrawDate: null, accumulated: false, specialPrizeReserve: null,
           };
         }
         const normalized = normalizeDrawData(data, l.id);
@@ -228,12 +229,26 @@ router.get("/latest-all", async (req, res) => {
           stale: data.stale ?? false,
           source: data.source ?? 'desconhecida',
           available: true,
+          // Próximo concurso segundo a fonte (dados da Caixa): quando um
+          // especial anual vira o próximo concurso da modalidade, é aqui que
+          // aparecem o número, a data e a estimativa reais dele — a Home usa
+          // para confirmar o especial ativo sem inventar prêmio.
+          nextContestNumber: normalized?.nextContestNumber ?? null,
+          nextDrawDate: data.dataProximoConcurso ?? null,
+          accumulated: normalized?.accumulated ?? false,
+          // Reserva acumulada para o concurso especial anual da modalidade
+          // (valorAcumuladoConcursoEspecial da Caixa — o valor que o app
+          // oficial exibe para a Mega da Virada etc. durante a temporada).
+          specialPrizeReserve: Number(data.valorAcumuladoConcursoEspecial) > 0
+            ? formatBRL(data.valorAcumuladoConcursoEspecial)
+            : null,
         };
       } catch {
         return {
           lotteryId: l.id, displayName: l.displayName,
           contestNumber: null, drawnNumbers: [], drawDate: null,
           estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+          nextContestNumber: null, nextDrawDate: null, accumulated: false, specialPrizeReserve: null,
         };
       }
     })

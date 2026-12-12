@@ -295,6 +295,13 @@ export function adaptSuperfacil(
     acumulado: raw.acumulou ?? false,
     valorArrecadado: raw.arrecadacao ?? 0,
     valorEstimadoProximoConcurso: raw.estimativa_proximo ?? 0,
+    // Reserva acumulada para o concurso especial anual (Mega da Virada etc.):
+    // a Caixa expõe como valorAcumuladoConcursoEspecial e o app oficial mostra
+    // esse valor crescendo durante o ano. Mapeia qualquer nome que a fonte use;
+    // ausente → undefined, nunca inventado.
+    valorAcumuladoConcursoEspecial:
+      raw.valorAcumuladoConcursoEspecial ?? raw.acumulado_especial ??
+      raw.valor_acumulado_concurso_especial ?? raw.reserva_especial ?? undefined,
     numeroConcursoProximo: proximo?.concurso ?? concurso + 1,
     dataProximoConcurso: proximo?.data ? (toBRDate(proximo.data) ?? undefined) : undefined,
     listaRateioPremio: Array.isArray(raw.rateio) ? raw.rateio : undefined,
@@ -325,9 +332,49 @@ export function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<s
     // rateio nem 2º sorteio/time/mês — ficam undefined, sem inventar).
     ...drawExtras(rule?.id, el),
     dataApuracao: data,
-    numeroConcursoProximo: concurso + 1,
-    dataProximoConcurso: rule && drawDate ? nextDrawDateStr(rule, drawDate) ?? undefined : undefined,
+    // Campos que este mirror traz e eram descartados (conferidos no payload
+    // bruto em 2026-12-11): estimativa do próximo concurso, acumulado e a
+    // RESERVA do concurso especial anual (valorAcumuladoConcursoEspecial —
+    // ex.: Mega-Sena 3097 trazia R$ 179.538.429,28 para a Mega da Virada,
+    // o mesmo valor que o app oficial Loterias Caixa exibe).
+    acumulado: el.acumulou ?? false,
+    valorArrecadado: el.valorArrecadado ?? 0,
+    valorEstimadoProximoConcurso: el.valorEstimadoProximoConcurso ?? 0,
+    valorAcumuladoProximoConcurso: el.valorAcumuladoProximoConcurso ?? undefined,
+    valorAcumuladoConcursoEspecial: el.valorAcumuladoConcursoEspecial ?? undefined,
+    concursoEspecial: el.concursoEspecial ?? undefined,
+    numeroConcursoProximo: Number(el.proximoConcurso) || concurso + 1,
+    dataProximoConcurso:
+      (typeof el.dataProximoConcurso === 'string' && el.dataProximoConcurso) ||
+      (rule && drawDate ? nextDrawDateStr(rule, drawDate) ?? undefined : undefined),
   };
+}
+
+// Reserva do concurso especial: nem toda fonte expõe
+// valorAcumuladoConcursoEspecial (o superfacil, fonte principal, não traz;
+// o mirror loteriascaixa/Heroku traz, direto dos dados da Caixa). Quando o
+// dado principal vem sem a reserva, busca SÓ esse campo no mirror, com cache
+// próprio — sem trocar a fonte do resultado. Falha → sem reserva (honesto).
+const specialReserveCache: Record<string, { value: number | null; fetchedAt: number }> = {};
+const SPECIAL_RESERVE_TTL = 10 * 60 * 1000;
+
+async function fetchSpecialReserve(lotteryId: string): Promise<number | null> {
+  const cached = specialReserveCache[lotteryId];
+  if (cached && Date.now() - cached.fetchedAt < SPECIAL_RESERVE_TTL) return cached.value;
+  let value: number | null = null;
+  try {
+    const resp = await fetch(`https://loteriascaixa-api.herokuapp.com/api/${lotteryId}/latest`, {
+      headers: CAIXA_HEADERS,
+      signal: AbortSignal.timeout(10000),
+    });
+    if (resp.ok) {
+      const raw = await resp.json() as Record<string, unknown>;
+      const n = Number(raw?.valorAcumuladoConcursoEspecial);
+      value = Number.isFinite(n) && n > 0 ? n : null;
+    }
+  } catch { /* sem reserva — card mostra "a definir" */ }
+  specialReserveCache[lotteryId] = { value, fetchedAt: Date.now() };
+  return value;
 }
 
 export async function fetchLatestDraw(
@@ -402,6 +449,10 @@ export async function fetchLatestDraw(
         stale = true;
         console.warn(`[Caixa] ${source} → desatualizado para ${lotteryId}: último concurso ${data.dataApuracao}, esperado ${expected.toISOString().slice(0, 10)}`);
       }
+    }
+    if (!Number(data.valorAcumuladoConcursoEspecial)) {
+      const reserve = await fetchSpecialReserve(lotteryId);
+      if (reserve) data.valorAcumuladoConcursoEspecial = reserve;
     }
     const fresh: LatestDraw = { ...data, stale, source };
     latestCache[lotteryId] = { data: fresh, fetchedAt: Date.now() };

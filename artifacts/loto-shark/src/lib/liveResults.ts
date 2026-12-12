@@ -11,6 +11,13 @@ export interface LatestResultItem {
   stale: boolean;
   source: string;
   available: boolean;
+  /** Próximo concurso segundo a fonte (dados da Caixa), quando informado. */
+  nextContestNumber?: number | null;
+  /** Data do próximo concurso "DD/MM/YYYY" segundo a fonte, quando informada. */
+  nextDrawDate?: string | null;
+  accumulated?: boolean;
+  /** Reserva acumulada p/ o concurso especial anual (dados da Caixa), formatada. */
+  specialPrizeReserve?: string | null;
 }
 
 export interface LatestAllResponse {

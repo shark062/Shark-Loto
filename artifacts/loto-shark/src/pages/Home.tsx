@@ -2,6 +2,7 @@ import { apiFetch } from "@/lib/queryClient";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import AllLotteriesCard from "@/components/AllLotteriesCard";
+import SpecialContestsCard from "@/components/SpecialContestsCard";
 import HeatMapGrid from "@/components/HeatMapGrid";
 import CelebrationAnimation from "@/components/CelebrationAnimation";
 import CyberpunkEffects, { useCyberpunkEffects } from "@/components/CyberpunkEffects";
@@ -285,6 +286,11 @@ export default function Home() {
         {/* All Lotteries - Complete Dashboard */}
         <section className="mb-2">
           <AllLotteriesCard />
+        </section>
+
+        {/* Concursos especiais anuais da Caixa */}
+        <section className="mt-6 mb-2">
+          <SpecialContestsCard />
         </section>
       </main>
 

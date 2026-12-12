@@ -1,35 +1,9 @@
-import { useLocation } from "wouter";
-import { useState, useEffect } from "react";
 import { useLotteryTypes, useNextDrawInfo } from "@/hooks/useLotteryData";
 import { getLocalDrawDate } from "@/lib/caixaApi";
 import { Trophy, Clock, Zap, Target, ShoppingCart, Radio, Calendar } from "lucide-react";
 import type { LotteryType } from "@/types/lottery";
-
-// ─── Countdown hook ──────────────────────────────────────────────────────────
-function useCountdown(drawDate?: string) {
-  const [timeLeft, setTimeLeft] = useState<{
-    days: number; hours: number; minutes: number; seconds: number;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!drawDate) return;
-    const target = new Date(drawDate).getTime();
-    const tick = () => {
-      const diff = Math.max(0, target - Date.now());
-      setTimeLeft({
-        days:    Math.floor(diff / 86400000),
-        hours:   Math.floor((diff % 86400000) / 3600000),
-        minutes: Math.floor((diff % 3600000) / 60000),
-        seconds: Math.floor((diff % 60000) / 1000),
-      });
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [drawDate]);
-
-  return timeLeft;
-}
+import HomeLotteryCard, { useCountdown, formatCountdown } from "@/components/HomeLotteryCard";
+import LotteryIcon from "@/components/LotteryIcon";
 
 // ─── Prize formatter ─────────────────────────────────────────────────────────
 function formatPrize(value: string | number | undefined): string {
@@ -44,23 +18,22 @@ function formatPrize(value: string | number | undefined): string {
 
 // ─── Lottery visual config ───────────────────────────────────────────────────
 const LOTTERY_CONFIG: Record<string, {
-  emoji: string;
   prizeColor: string;
   glowColor: string;
 }> = {
-  megasena:   { emoji: "💎", prizeColor: "#34d399", glowColor: "rgba(52,211,153,0.3)"  },
-  lotofacil:  { emoji: "⭐", prizeColor: "#c084fc", glowColor: "rgba(192,132,252,0.3)" },
-  quina:      { emoji: "🪙", prizeColor: "#fbbf24", glowColor: "rgba(251,191,36,0.3)"  },
-  lotomania:  { emoji: "♾️", prizeColor: "#f472b6", glowColor: "rgba(244,114,182,0.3)" },
-  duplasena:  { emoji: "👑", prizeColor: "#fb923c", glowColor: "rgba(251,146,60,0.3)"  },
-  timemania:  { emoji: "⚽", prizeColor: "#f87171", glowColor: "rgba(248,113,113,0.3)" },
-  diadesorte: { emoji: "🍀", prizeColor: "#4ade80", glowColor: "rgba(74,222,128,0.3)"  },
-  supersete:  { emoji: "7️⃣", prizeColor: "#ff6b6b", glowColor: "rgba(255,107,107,0.3)"},
+  megasena:   { prizeColor: "#34d399", glowColor: "rgba(52,211,153,0.3)"  },
+  lotofacil:  { prizeColor: "#c084fc", glowColor: "rgba(192,132,252,0.3)" },
+  quina:      { prizeColor: "#fbbf24", glowColor: "rgba(251,191,36,0.3)"  },
+  lotomania:  { prizeColor: "#f472b6", glowColor: "rgba(244,114,182,0.3)" },
+  duplasena:  { prizeColor: "#fb923c", glowColor: "rgba(251,146,60,0.3)"  },
+  timemania:  { prizeColor: "#f87171", glowColor: "rgba(248,113,113,0.3)" },
+  diadesorte: { prizeColor: "#4ade80", glowColor: "rgba(74,222,128,0.3)"  },
+  supersete:  { prizeColor: "#ff6b6b", glowColor: "rgba(255,107,107,0.3)"},
 };
 
 function getCfg(id: string) {
   return LOTTERY_CONFIG[id] ?? {
-    emoji: "🎰", prizeColor: "#a78bfa", glowColor: "rgba(167,139,250,0.3)",
+prizeColor: "#a78bfa", glowColor: "rgba(167,139,250,0.3)",
   };
 }
 
@@ -87,8 +60,9 @@ function SkeletonCard() {
 }
 
 // ─── Single lottery card ─────────────────────────────────────────────────────
+// Usa o card visual compartilhado da Home (HomeLotteryCard) — o mesmo que os
+// concursos especiais usam, parametrizado. Padrão único, sem divergência.
 function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
-  const [, setLocation] = useLocation();
   const { data: nextDraw, isLoading } = useNextDrawInfo(lottery.id);
   const cfg = getCfg(lottery.id);
 
@@ -111,116 +85,49 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
   if (isLoading) return <SkeletonCard />;
 
   return (
-    <div
-      className={`sk-card transition-all duration-200${isLive ? " sk-card--live" : ""}`}
-      data-testid={`lottery-card-${lottery.id}`}
-    >
-      {/* ── Topo: identidade ──────────────────────────────────────────── */}
-      <div className="p-4 pb-3">
-        <div className="flex items-center gap-3 mb-3">
-          {/* Emoji avatar */}
-          <div className="sk-avatar">
-            {cfg.emoji}
-          </div>
-
-          {/* Nome + regra */}
-          <div className="flex-1 min-w-0">
-            <h3
-              className="text-base font-bold leading-tight truncate text-foreground"
-              data-testid={`lottery-name-${lottery.id}`}
-            >
-              {lottery.displayName}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;
-              {lottery.totalNumbers} disponíveis
-            </p>
-          </div>
-
-          {/* Badge AO VIVO */}
-          {isLive && (
-            <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0 bg-red-500/20 border border-red-500/50">
-              <Radio className="h-3 w-3 animate-pulse text-red-400" />
-              <span className="text-red-400" style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>LIVE</span>
-            </div>
-          )}
+    <HomeLotteryCard
+      testId={`lottery-card-${lottery.id}`}
+      icon={<LotteryIcon lotteryId={lottery.id} />}
+      title={lottery.displayName}
+      titleTestId={`lottery-name-${lottery.id}`}
+      subtitle={<>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
+      badge={isLive ? (
+        <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0 bg-red-500/20 border border-red-500/50">
+          <Radio className="h-3 w-3 animate-pulse text-red-400" />
+          <span className="text-red-400" style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>LIVE</span>
         </div>
-
-        {/* ── Prêmio ────────────────────────────────────────────────── */}
-        <div
-          className="rounded-xl px-4 py-3 mb-3"
-          style={{
-            background: hasPrize ? "color-mix(in srgb, var(--card) 70%, transparent)" : "color-mix(in srgb, var(--foreground) 5%, transparent)",
-            border: hasPrize ? `1px solid ${cfg.glowColor}` : "1px solid color-mix(in srgb, var(--foreground) 8%, transparent)",
-          }}
-        >
-          <p className="text-muted-foreground" style={{ fontSize: "0.65rem", textTransform: "uppercase", letterSpacing: "0.12em", marginBottom: "4px", fontWeight: 500 }}>
-            Prêmio Estimado
-          </p>
-          <p
-            className="font-black tracking-tight leading-none"
-            style={{
-              color: hasPrize ? cfg.prizeColor : "var(--muted-foreground)",
-              fontSize: hasPrize ? "1.35rem" : "0.95rem",
-              textShadow: hasPrize ? `0 0 20px ${cfg.glowColor}` : "none",
-            }}
-            data-testid={`lottery-prize-${lottery.id}`}
-          >
-            {hasPrize ? prize : "Consulte a Caixa"}
-          </p>
+      ) : undefined}
+      prizeLabel="Prêmio Estimado"
+      prizeValue={hasPrize ? prize : null}
+      prizeFallback="Consulte a Caixa"
+      prizeColor={cfg.prizeColor}
+      glowColor={cfg.glowColor}
+      prizeTestId={`lottery-prize-${lottery.id}`}
+      isLive={isLive}
+      footerLeft={nextDraw?.contestNumber ? (
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Calendar className="h-3.5 w-3.5 shrink-0" />
+          <span>Concurso #{nextDraw.contestNumber}</span>
         </div>
-
-        {/* ── Concurso + Countdown ──────────────────────────────────── */}
-        <div className="flex items-center justify-between min-h-[20px]">
-          {nextDraw?.contestNumber ? (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5 shrink-0" />
-              <span>Concurso #{nextDraw.contestNumber}</span>
-            </div>
-          ) : (
-            <div />
-          )}
-
-          {isLive ? (
-            <span className="animate-pulse font-bold text-xs text-red-400">
-              ● Sorteando agora
-            </span>
-          ) : hasCountdown && timeLeft ? (
-            <div className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="font-mono font-bold tabular-nums text-xs text-amber-400">
-                {String(timeLeft.days).padStart(2, "0")}d&nbsp;
-                {String(timeLeft.hours).padStart(2, "0")}h&nbsp;
-                {String(timeLeft.minutes).padStart(2, "0")}m&nbsp;
-                {String(timeLeft.seconds).padStart(2, "0")}s
-              </span>
-            </div>
-          ) : null}
+      ) : undefined}
+      footerRight={isLive ? (
+        <span className="animate-pulse font-bold text-xs text-red-400">
+          ● Sorteando agora
+        </span>
+      ) : hasCountdown && timeLeft ? (
+        <div className="flex items-center gap-1.5">
+          <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className="font-mono font-bold tabular-nums text-xs text-amber-400">
+            {formatCountdown(timeLeft)}
+          </span>
         </div>
-      </div>
-
-      {/* ── Ações ─────────────────────────────────────────────────────── */}
-      <div
-        className="flex overflow-hidden"
-        style={{ borderTop: "1px solid color-mix(in srgb, var(--foreground) 8%, transparent)", marginTop: "4px" }}
-      >
-        {[
-          { icon: <Zap className="h-4 w-4" />, label: "Gerar",     path: `/generator?lottery=${lottery.id}`,     testId: `quick-generate-${lottery.id}` },
-          { icon: <Target className="h-4 w-4" />, label: "Mapa",   path: `/heat-map?lottery=${lottery.id}`,      testId: `quick-heatmap-${lottery.id}` },
-          { icon: <ShoppingCart className="h-4 w-4" />, label: "Carrinho", path: `/manual-picker?lottery=${lottery.id}`, testId: `quick-cart-${lottery.id}` },
-        ].map(({ icon, label, path, testId }) => (
-          <button
-            key={label}
-            className="sk-action-btn"
-            onClick={() => setLocation(path)}
-            data-testid={testId}
-          >
-            {icon}
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+      ) : undefined}
+      actions={[
+        { icon: <Zap className="h-4 w-4" />, label: "Gerar", path: `/generator?lottery=${lottery.id}`, testId: `quick-generate-${lottery.id}` },
+        { icon: <Target className="h-4 w-4" />, label: "Mapa", path: `/heat-map?lottery=${lottery.id}`, testId: `quick-heatmap-${lottery.id}` },
+        { icon: <ShoppingCart className="h-4 w-4" />, label: "Carrinho", path: `/manual-picker?lottery=${lottery.id}`, testId: `quick-cart-${lottery.id}` },
+      ]}
+    />
   );
 }
 

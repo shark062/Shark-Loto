@@ -16,6 +16,7 @@ import {
   type SequenceStudy,
 } from "@workspace/lottery-engine";
 import { Link2 } from "lucide-react";
+import LotteryIcon from "@/components/LotteryIcon";
 
 /**
  * Estudo de sequências (números colados) — painel da Análise.
@@ -124,7 +125,7 @@ export default function SequenceStudyCard() {
             <SelectContent>
               {(lotteryTypes ?? []).map((l) => (
                 <SelectItem key={l.id} value={l.id}>
-                  {l.emoji} {l.displayName}
+                  <span className="flex items-center gap-2"><LotteryIcon lotteryId={l.id} size={18} />{l.displayName}</span>
                 </SelectItem>
               ))}
             </SelectContent>
