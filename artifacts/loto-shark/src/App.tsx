@@ -6,26 +6,25 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
-import HeatMap from "@/pages/HeatMap";
-import Generator from "@/pages/Generator";
-import Results from "@/pages/Results";
-import AIAnalysis from "@/pages/AIAnalysis";
-import AIAssistant from "@/pages/AIAssistant";
-import AIMetrics from "@/pages/AIMetrics";
-import Information from "@/pages/Information";
-import AdvancedDashboard from "@/components/AdvancedDashboard";
-import Dashboard from "@/pages/Dashboard";
-import History from "@/pages/History";
-import ManualPicker from "@/pages/ManualPicker";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import AIProviders from "@/pages/AIProviders";
-import Premium from "@/pages/Premium";
-import Sobre from "@/pages/Sobre";
-import Admin from "@/pages/Admin";
 import { useAutoCheckGames } from "@/hooks/useAutoCheckGames";
-import BottomNav from "@/components/BottomNav";
 import Navigation from "@/components/Navigation";
+const HeatMap = React.lazy(() => import("@/pages/HeatMap"));
+const Generator = React.lazy(() => import("@/pages/Generator"));
+const Results = React.lazy(() => import("@/pages/Results"));
+const AIAnalysis = React.lazy(() => import("@/pages/AIAnalysis"));
+const AIAssistant = React.lazy(() => import("@/pages/AIAssistant"));
+const AIMetrics = React.lazy(() => import("@/pages/AIMetrics"));
+const Information = React.lazy(() => import("@/pages/Information"));
+const Dashboard = React.lazy(() => import("@/pages/Dashboard"));
+const History = React.lazy(() => import("@/pages/History"));
+const ManualPicker = React.lazy(() => import("@/pages/ManualPicker"));
+const Login = React.lazy(() => import("@/pages/Login"));
+const Register = React.lazy(() => import("@/pages/Register"));
+const AIProviders = React.lazy(() => import("@/pages/AIProviders"));
+const Premium = React.lazy(() => import("@/pages/Premium"));
+const Sobre = React.lazy(() => import("@/pages/Sobre"));
+const Admin = React.lazy(() => import("@/pages/Admin"));
+const AdvancedDashboard = React.lazy(() => import("@/components/AdvancedDashboard"));
 function Router() {
   return (
     <Switch>
@@ -73,13 +72,15 @@ function AppContent() {
           selos, títulos e subtítulos perdem contraste e parecem sobrepostos à
           imagem. No tema claro ele some — o fundo já é suavizado. */}
       <div className="app-scrim" aria-hidden="true" />
-      {/* (3.1) Navegação inferior mobile — BottomNav era código morto; agora é renderizado no layout. O respiro inferior (6rem + safe-area) é maior que a altura total do menu flutuante (~4.5rem com a margem), para o último card de cada página aparecer inteiro acima do menu, sem ficar coberto (Alex, 2026-12-12). */}
-      <div style={{ position: 'relative', zIndex: 1 }} className="pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
+      {/* Menu inferior removido (Alex, 2026-12-12): navegação, tema e
+          sair ficam dentro do menu hambúrguer à esquerda. */}
+      <div style={{ position: 'relative', zIndex: 1 }} className="pb-[env(safe-area-inset-bottom,0px)]">
         <Toaster />
         {/* Cabeçalho global (Fase 5): antes cada página renderizava <Navigation />; agora o layout o renderiza uma única vez, então Dashboard, Histórico, Admin, Login e 404 também têm menu e troca de tema. */}
         <Navigation />
-        <Router />
-        <BottomNav />
+        <React.Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Carregando…</div>}>
+          <Router />
+        </React.Suspense>
       </div>
     </div>
   );

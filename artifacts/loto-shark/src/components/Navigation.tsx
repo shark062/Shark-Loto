@@ -132,8 +132,21 @@ export default function Navigation() {
       {/* Header */}
       <header className="sk-app-header relative z-50 bg-transparent text-foreground pt-safe">
         <div className="container mx-auto px-6 py-2 relative">
-          <div className="flex items-center justify-between">
-            {/* Logo Esquerda */}
+          <div className="flex items-center gap-3">
+            {/* Menu hambúrguer à esquerda (Alex, 2026-12-12): tudo dentro
+                dele — navegação inferior, tema e sair. Topo limpo. */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="sk-header-btn shrink-0"
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              data-testid="menu-toggle"
+              aria-label="Abrir menu"
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+
+            {/* Logo */}
             <div className="flex items-center">
               <Link href="/" className="flex items-center">
                 <img src="/logo.png" alt="Loto Shark" style={{height:'44px',width:'auto',objectFit:'contain'}} />
@@ -141,7 +154,7 @@ export default function Navigation() {
             </div>
 
             {/* Navigation Buttons - Desktop */}
-            <div className="hidden lg:flex items-center space-x-6">
+            <div className="hidden lg:flex items-center space-x-6 ml-auto">
               <Button
                 variant="ghost"
                 className="text-foreground hover:bg-foreground/10 font-medium px-6 py-3 text-sm"
@@ -165,33 +178,6 @@ export default function Navigation() {
                 data-testid="nav-results"
               >
                 RESULTADOS
-              </Button>
-            </div>
-
-            {/* Menu Button - Top Right */}
-            <div className="flex items-center gap-2">
-              <ThemeToggle />
-              {isAuthed && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="sk-header-btn sk-header-btn--pill"
-                  onClick={handleLogout}
-                  data-testid="logout-button"
-                  title="Sair da conta"
-                >
-                  <LogOut className="h-5 w-5" />
-                  <span className="hidden sm:inline ml-2 text-sm">Sair</span>
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="sk-header-btn"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                data-testid="menu-toggle"
-              >
-                <Menu className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -223,11 +209,14 @@ export default function Navigation() {
 
       {/* Full Screen Menu Overlay */}
       {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-card/90 z-[60] backdrop-blur-xl"
-          data-testid="menu-overlay"
-        >
-          <div className="container mx-auto px-4 py-8 pt-safe h-full overflow-y-auto">
+        <div className="fixed inset-0 z-[60]" data-testid="menu-overlay">
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            className="absolute inset-0 bg-black/55"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          <div className="sk-menu-drawer absolute left-0 top-0 h-full w-[86%] max-w-[360px] overflow-y-auto px-4 py-8 pt-safe">
             {/* Menu Header */}
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center space-x-3">
@@ -289,6 +278,11 @@ export default function Navigation() {
                 );
               })}
             </nav>
+
+            {/* Tema dentro do menu (saiu do topo) */}
+            <div className="mt-4">
+              <ThemeToggle variant="menu" />
+            </div>
 
             {/* Logout no menu mobile */}
             {isAuthed && (

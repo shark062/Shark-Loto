@@ -372,10 +372,11 @@ check("tema claro preservado (identidade só fora do .light)",
 const appTsx = readFileSync("artifacts/loto-shark/src/App.tsx", "utf8");
 const navigationTsx = readFileSync("artifacts/loto-shark/src/components/Navigation.tsx", "utf8");
 const themeToggleTsx = readFileSync("artifacts/loto-shark/src/components/ThemeToggle.tsx", "utf8");
-check("menu inferior não cobre o último card (respiro > altura do menu)",
-  appTsx.includes("pb-[calc(6rem+env(safe-area-inset-bottom,0px))]") &&
-  !appTsx.includes("pb-[calc(4rem+env(safe-area-inset-bottom,0px))]") &&
-  indexCss.includes("scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px))"));
+check("sem menu inferior; hambúrguer à esquerda com tema e sair dentro",
+  !appTsx.includes("BottomNav") &&
+  navigationTsx.includes('data-testid="menu-toggle"') &&
+  navigationTsx.includes('variant="menu"') &&
+  navigationTsx.includes("sk-menu-drawer"));
 check("botões do topo no mesmo vidro fosco dos cards",
   indexCss.includes(".sk-app-header .sk-header-btn") &&
   indexCss.includes(".sk-app-header .sk-header-btn::before") &&

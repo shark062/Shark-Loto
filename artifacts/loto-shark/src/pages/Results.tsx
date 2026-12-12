@@ -787,7 +787,7 @@ export default function Results() {
                     {item.available && !item.stale && item.drawnNumbers.length > 0 ? (
                       <div className="flex flex-wrap gap-1 mt-2">
                         {item.drawnNumbers.map((n) => (
-                          <img key={n} src={`/dezenas/dezena_${n.toString().padStart(2, '0')}.svg`} alt={n.toString().padStart(2,'0')} draggable={false} className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />
+                          <img key={n} src={`/dezenas/dezena_${n.toString().padStart(2, '0')}.svg`} alt={n.toString().padStart(2,'0')} draggable={false} loading="lazy" decoding="async" className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />
                         ))}
                       </div>
                     ) : item.available && item.stale ? (
@@ -820,12 +820,11 @@ export default function Results() {
           </div>
         </Card>
 
-        {/* Histórico */}
-        <Card className="sk-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-primary text-base">Histórico de Jogos</CardTitle>
-          </CardHeader>
-          <CardContent>
+        {/* Histórico — sem card grande atrás da lista (Alex, 2026-12-12):
+            os cards dos jogos ficam direto sobre o fundo. */}
+        <section>
+          <h2 className="section-title text-primary mb-3">Histórico de Jogos</h2>
+          <div>
             {gamesLoading ? (
               <div className="animate-pulse text-sm text-muted-foreground py-4 text-center">Carregando...</div>
             ) : (
@@ -867,7 +866,7 @@ export default function Results() {
                       )}
                       <div className="flex flex-wrap gap-1">
                         {game.selectedNumbers.map((num: number) => (
-                          <img key={num} src={`/dezenas/dezena_${num.toString().padStart(2, '0')}.svg`} alt={num.toString().padStart(2,'0')} draggable={false} className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />
+                          <img key={num} src={`/dezenas/dezena_${num.toString().padStart(2, '0')}.svg`} alt={num.toString().padStart(2,'0')} draggable={false} loading="lazy" decoding="async" className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />
                         ))}
                       </div>
                     </CardContent>
@@ -879,8 +878,8 @@ export default function Results() {
                 )}
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </main>
       <CelebrationAnimation isVisible={false} prizeAmount={undefined} onComplete={() => {}} />
     </div>

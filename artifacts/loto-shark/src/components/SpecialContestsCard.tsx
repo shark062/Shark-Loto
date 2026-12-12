@@ -103,9 +103,9 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
       glowColor={`${contest.color}4d`}
       prizeTestId={`special-prize-${contest.id}`}
       footerLeft={
-        <div className="flex items-center gap-2 text-[10.5px] leading-snug whitespace-nowrap" style={{ color: "rgba(244,247,255,0.92)" }}>
+        <div className="flex items-center gap-2 text-[10.5px] leading-snug min-w-0" style={{ color: "rgba(244,247,255,0.92)" }}>
           <Calendar className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
-          <span>
+          <span className="min-w-0">
             {contestNumber ? `Concurso #${contestNumber} · ` : ""}
             {contestNumber ? "Sorteio" : "Sorteio previsto"}
             <br />
@@ -118,7 +118,7 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
         </div>
       }
       footerRight={
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
           <Clock className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
           <span className="font-extrabold tabular-nums text-[12px] tracking-wide text-amber-400">
             {hasCountdown && timeLeft ? formatCountdown(timeLeft) : countdownLabel(daysUntil)}
