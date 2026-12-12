@@ -406,8 +406,11 @@ export function listProviders(): {
   // providers registrados e 0 chaves `stats.active` era 6 e todas as rotas
   // pulavam o fallback estatístico e quebravam com 500 no runEnsemble.
   const active = list.filter(p => p.enabled && !!getProviderApiKey(p)).length;
-  const avgSuccessRate = list.length > 0
-    ? list.reduce((s, p) => s + p.successRate, 0) / list.length
+  // Taxa média só de quem já foi testado de verdade; provider sem chamada
+  // não tem taxa (o 0.7 inicial é peso interno de seleção, não medição).
+  const tested = list.filter(p => p.totalCalls > 0);
+  const avgSuccessRate = tested.length > 0
+    ? tested.reduce((s, p) => s + p.successCalls / p.totalCalls, 0) / tested.length
     : 0;
   const masked = list.map(p => {
     const effectiveKey = getProviderApiKey(p);
@@ -415,9 +418,13 @@ export function listProviders(): {
     const { baseUrl: _baseUrl, ...safe } = p;
     return {
       ...safe,
+      // Sem chamada real não existe taxa de sucesso medida.
+      successRate: p.totalCalls > 0 ? p.successCalls / p.totalCalls : 0,
       apiKey: effectiveKey ? "configurada" : "não configurada",
       hasEnvKey: !!effectiveKey,
-      healthStatus: health.status,
+      // Sem chave o provider não está "funcionando": está não configurado.
+      // ONLINE só com chave presente (e saúde real após chamadas).
+      healthStatus: !effectiveKey ? "NOT_CONFIGURED" : health.status,
     };
   });
   return { providers: masked, stats: { total: list.length, active, avgSuccessRate } };

@@ -95,7 +95,9 @@ const indexRoute = read("artifacts/api-server/src/routes/index.ts");
 check("registro sem enumeração de e-mail", !indexRoute.includes("Já existe uma conta com este e-mail"));
 
 const chatRoute = read("artifacts/api-server/src/routes/chat.ts");
-check("chat visitante sem gasto de IA", chatRoute.includes("Para conversar com a IA, faça login"));
+// Visitante/sem chave usa a IA local estatística (sem custo de provider);
+// IA externa continua exigindo login + chave (2026-12-12, IA local).
+check("chat visitante sem gasto de IA", chatRoute.includes('provider: "ia-local"') && chatRoute.includes("countActiveProvidersForUser"));
 
 const adminFront = read("artifacts/loto-shark/src/pages/Admin.tsx");
 check("tela de setup pede o segredo de instalação", adminFront.includes("setupSecret"));

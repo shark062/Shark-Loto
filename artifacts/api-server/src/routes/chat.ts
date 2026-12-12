@@ -4,6 +4,7 @@ import { countActiveProvidersForUser } from "../lib/aiProviders";
 import { getOptionalUserId } from "../lib/auth";
 import { LOTTERIES, fetchHistoricalDraws, computeFrequencies, generateSmartNumbers } from "../lib/lotteryData";
 import { parseBody, chatMessageSchema } from "../lib/validation";
+import { localStatisticalReply } from "../lib/localAi";
 
 const router = Router();
 
@@ -169,31 +170,29 @@ router.post("/", async (req, res) => {
       }); return;
     }
 
-    // Conversa livre com IA gasta chave (do usuário ou de env): só com
-    // login. Visitante mantém os comandos estruturados acima (gerar jogos,
-    // mapa, análise — sem custo de IA), então a experiência pública segue
-    // funcionando sem consumir crédito do servidor (auditoria 2026-12-12).
+    // Conversa livre com IA externa gasta chave (do usuário ou de env):
+    // só com login e provider configurado. Sem login ou sem chave, quem
+    // responde é a IA local estatística (sem custo, dados reais) — nunca
+    // "nenhuma IA disponível".
     const userId = getOptionalUserId(req);
-    if (userId == null) {
+    if (userId == null || (await countActiveProvidersForUser(userId)) === 0) {
       res.json({
-        reply: "Para conversar com a IA, faça login na sua conta. Sem login você já pode pedir comandos como \"Gerar jogos mega-sena\", \"Mapa de calor lotofácil\" ou \"Analisar quina\".",
+        reply: await localStatisticalReply(message),
         visualizations: [],
         suggestions: ["Gerar jogos mega-sena", "Mapa de calor lotofácil", "Analisar quina"],
-        persona: "normal",
-        provider: "sistema",
-      }); return;
-    }
-    if ((await countActiveProvidersForUser(userId)) === 0) {
-      res.json({
-        reply: "⚠️ Nenhuma IA disponível no momento. Configure suas chaves de API na página de Provedores.",
-        visualizations: [],
-        suggestions: ["Gerar jogos mega-sena", "Mapa de calor lotofácil", "Analisar quina"],
-        persona: "normal",
-        provider: "sistema",
+        persona,
+        provider: "ia-local",
       }); return;
     }
 
-    const { text, provider } = await callWithFallback(message, systemPrompt, undefined, userId);
+    let text: string; let provider: string;
+    try {
+      ({ text, provider } = await callWithFallback(message, systemPrompt, undefined, userId));
+    } catch {
+      // Provider configurado mas falhando: IA local assume, sem erro na cara.
+      text = await localStatisticalReply(message);
+      provider = "ia-local";
+    }
 
     // Extract suggestions from response
     const suggestions = getSuggestionsFromText(text);
