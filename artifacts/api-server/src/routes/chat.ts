@@ -169,9 +169,20 @@ router.post("/", async (req, res) => {
       }); return;
     }
 
-    // Use AI for free-form conversation. Rota pública: sem token, só chave
-    // de env; com token válido, a chave salva do usuário tem prioridade.
+    // Conversa livre com IA gasta chave (do usuário ou de env): só com
+    // login. Visitante mantém os comandos estruturados acima (gerar jogos,
+    // mapa, análise — sem custo de IA), então a experiência pública segue
+    // funcionando sem consumir crédito do servidor (auditoria 2026-12-12).
     const userId = getOptionalUserId(req);
+    if (userId == null) {
+      res.json({
+        reply: "Para conversar com a IA, faça login na sua conta. Sem login você já pode pedir comandos como \"Gerar jogos mega-sena\", \"Mapa de calor lotofácil\" ou \"Analisar quina\".",
+        visualizations: [],
+        suggestions: ["Gerar jogos mega-sena", "Mapa de calor lotofácil", "Analisar quina"],
+        persona: "normal",
+        provider: "sistema",
+      }); return;
+    }
     if ((await countActiveProvidersForUser(userId)) === 0) {
       res.json({
         reply: "⚠️ Nenhuma IA disponível no momento. Configure suas chaves de API na página de Provedores.",

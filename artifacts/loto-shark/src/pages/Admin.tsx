@@ -58,6 +58,7 @@ function authHeaders() {
 function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm]   = useState("");
+  const [setupSecret, setSetupSecret] = useState("");
   const [show, setShow]         = useState(false);
   const [error, setError]       = useState("");
   const [loading, setLoading]   = useState(false);
@@ -71,7 +72,7 @@ function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
       const res = await apiFetch("/api/admin/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, setupSecret }),
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Erro"); return; }
@@ -92,7 +93,8 @@ function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
             <h1 className="text-2xl font-bold text-primary">Configuração Inicial</h1>
             <p className="text-muted-foreground text-sm mt-2">
               Defina a senha de acesso ao painel administrativo.<br/>
-              Esta senha será armazenada com segurança no banco de dados.
+              É preciso o segredo de instalação configurado no servidor
+              (ADMIN_SETUP_SECRET) — sem ele o setup fica fechado.
             </p>
           </div>
 
@@ -123,6 +125,18 @@ function SetupScreen({ onDone }: { onDone: (token: string) => void }) {
                 className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground focus:border-primary outline-none"
                 placeholder="••••••••"
                 onKeyDown={e => e.key === "Enter" && handleSetup()}
+              />
+            </div>
+
+            <div>
+              <label className="text-xs text-muted-foreground mb-1 block">Segredo de instalação (ADMIN_SETUP_SECRET)</label>
+              <input
+                type={show ? "text" : "password"}
+                value={setupSecret}
+                onChange={e => setSetupSecret(e.target.value)}
+                className="w-full bg-input border border-border rounded-lg px-4 py-3 text-foreground focus:border-primary outline-none"
+                placeholder="Segredo configurado no servidor"
+                autoComplete="off"
               />
             </div>
 

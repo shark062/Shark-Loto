@@ -14,6 +14,25 @@ import {
   withRetry,
 } from "./aiHealthManager";
 import { getUserAiKey, getUserAiKeysMap } from "./userAiKeys";
+import { isAllowedProviderBaseUrl } from "./security";
+
+/** Erro de validação de provider (tipo/baseUrl fora da allowlist) → HTTP 400. */
+export class ProviderValidationError extends Error {}
+
+/**
+ * Valida tipo + baseUrl contra a allowlist de hosts oficiais.
+ * Sem baseUrl informado, o padrão do tipo é usado (sempre permitido).
+ */
+export function assertAllowedProviderTarget(type: string, baseUrl?: string): void {
+  if (!PROVIDER_TYPES.includes(type)) {
+    throw new ProviderValidationError(`Tipo de provider não suportado: ${type}`);
+  }
+  if (baseUrl !== undefined && !isAllowedProviderBaseUrl(type, baseUrl)) {
+    throw new ProviderValidationError(
+      "baseUrl fora da allowlist: a chave só pode ser enviada ao host oficial do provider.",
+    );
+  }
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -263,14 +282,6 @@ export const DEFAULT_MODELS: Record<string, string> = {
   qwen:       "qwen-plus",
 };
 
-// ─── Mascaramento de chave ────────────────────────────────────────────────────
-
-function maskApiKey(key: string): string {
-  if (!key) return "não configurada";
-  if (key.length <= 8) return "****";
-  return `${key.slice(0, 4)}${"*".repeat(Math.min(8, key.length - 6))}${key.slice(-2)}`;
-}
-
 // ─── DB row → ProviderConfig ──────────────────────────────────────────────────
 
 function rowToConfig(row: AiProvider): ProviderConfig {
@@ -299,7 +310,17 @@ export async function loadProvidersFromDB(): Promise<void> {
     const rows = await db.select().from(aiProvidersTable);
     providers.clear();
     for (const row of rows) {
-      providers.set(row.id, rowToConfig(row));
+      const config = rowToConfig(row);
+      // Defesa: baseUrl gravada fora da allowlist (versão antiga/ataque)
+      // volta para o host oficial — a chave nunca sai para host estranho.
+      if (!isAllowedProviderBaseUrl(config.type, config.baseUrl)) {
+        logger.warn(
+          { id: config.id, type: config.type },
+          "Provider com baseUrl fora da allowlist no banco — restaurada para o host oficial",
+        );
+        config.baseUrl = DEFAULT_URLS[config.type] || "https://api.openai.com/v1";
+      }
+      providers.set(row.id, config);
     }
     // (2.9) Scrub: apaga do banco qualquer chave real gravada por versões
     // antigas — a coluna api_key passa a guardar só o marcador "__env__".
@@ -374,7 +395,9 @@ async function persistProvider(p: ProviderConfig): Promise<boolean> {
 // ─── CRUD ─────────────────────────────────────────────────────────────────────
 
 export function listProviders(): {
-  providers: (Omit<ProviderConfig, "apiKey"> & { apiKey: string; hasEnvKey: boolean; healthStatus: string })[];
+  // Listagem segura para rotas públicas: sem baseUrl e sem máscara de chave
+  // (auditoria 2026-12-12) — só se há chave configurada.
+  providers: (Omit<ProviderConfig, "apiKey" | "baseUrl"> & { apiKey: string; hasEnvKey: boolean; healthStatus: string })[];
   stats: { total: number; active: number; avgSuccessRate: number };
 } {
   const list = [...providers.values()];
@@ -389,9 +412,10 @@ export function listProviders(): {
   const masked = list.map(p => {
     const effectiveKey = getProviderApiKey(p);
     const health = getHealth(p.id, p.name);
+    const { baseUrl: _baseUrl, ...safe } = p;
     return {
-      ...p,
-      apiKey: maskApiKey(effectiveKey ?? ""),
+      ...safe,
+      apiKey: effectiveKey ? "configurada" : "não configurada",
       hasEnvKey: !!effectiveKey,
       healthStatus: health.status,
     };
@@ -406,6 +430,7 @@ export async function addProvider(input: {
   model?: string;
   baseUrl?: string;
 }): Promise<{ provider: ProviderConfig; persisted: boolean }> {
+  assertAllowedProviderTarget(input.type, input.baseUrl);
   const id = randomUUID();
   const provider: ProviderConfig = {
     id,
@@ -433,8 +458,12 @@ export async function addProvider(input: {
 export async function updateProvider(id: string, updates: Partial<ProviderConfig>): Promise<ProviderConfig | null> {
   const provider = providers.get(id);
   if (!provider) return null;
+  // Tipo é imutável por aqui; baseUrl nova só dentro da allowlist do tipo.
+  if (updates.baseUrl !== undefined) {
+    assertAllowedProviderTarget(provider.type, updates.baseUrl);
+  }
   // (2.9) apiKey e contadores nunca mudam por aqui — chave só via env.
-  const immutable = ["id", "apiKey", "totalCalls", "successCalls", "successRate"];
+  const immutable = ["id", "type", "apiKey", "totalCalls", "successCalls", "successRate"];
   for (const [key, value] of Object.entries(updates)) {
     if (!immutable.includes(key)) {
       (provider as unknown as Record<string, unknown>)[key] = value;
@@ -472,6 +501,13 @@ async function executeProviderCall(
   maxTokens = 512,
   timeoutMs = 10000,
 ): Promise<string> {
+  // Guarda final: a chave (env ou do usuário) nunca é enviada para host
+  // fora da allowlist oficial do provider (SSRF/exfiltração).
+  if (!isAllowedProviderBaseUrl(provider.type, provider.baseUrl)) {
+    throw new ProviderValidationError(
+      "baseUrl fora da allowlist: chamada bloqueada antes de enviar a chave.",
+    );
+  }
   const start = Date.now();
 
   if (provider.type === "anthropic") {

@@ -1131,7 +1131,12 @@ router.post("/auth/register", async (req: Request, res: Response) => {
       .where(eq(usersTable.email, normalizedEmail))
       .limit(1);
     if (existing.length > 0) {
-      res.status(409).json({ message: "Já existe uma conta com este e-mail" });
+      // Resposta genérica: não confirma que o e-mail está cadastrado
+      // (enumeração — auditoria 2026-12-12). O rate limit próprio da rota
+      // (app.ts) limita tentativas em massa.
+      res.status(409).json({
+        message: "Não foi possível criar a conta com esses dados. Se você já tiver uma conta, faça login.",
+      });
       return;
     }
     const [inserted] = await db

@@ -22,9 +22,16 @@ import { LOTTERIES, fetchHistoricalDraws, computeFrequencies } from "./lib/lotte
 import { runEnsemble } from "./lib/aiEnsemble";
 import type { LotteryContext } from "./lib/aiEnsemble";
 import { getOptionalUserId, logAuthConfigStatus } from "./lib/auth";
+import { isAllowedCorsOrigin } from "./lib/security";
 import { startLearningLoop } from "./lib/learningLoop";
 
 const app: Express = express();
+
+// Atrás do proxy do Render: sem trust proxy o rate limit enxerga o IP do
+// proxy e compartilha os baldes entre todos os visitantes (auditoria
+// 2026-12-12). 1 = só o primeiro proxy (o do Render), sem confiar em
+// X-Forwarded-For forjado além dele.
+app.set("trust proxy", 1);
 
 // ── Segurança: cabeçalhos HTTP ─────────────────────────────────
 // CSP restritiva (2.7). A API só serve JSON — nada de scripts, frames ou
@@ -63,32 +70,18 @@ app.use(
   }),
 );
 
-// ── CORS (2.5) ─────────────────────────────────────────────────────────────
-// Só domínios do projeto: localhost (dev), *.onrender.com / *.render.com
-// (o app roda no Render) e origens extras via CORS_ORIGIN. Os curingas de
-// plataformas genéricas (*.vercel.app, *.netlify.app) foram removidos —
-// qualquer app nessas plataformas podia chamar a API com credenciais.
-const allowedOrigins: Array<string | RegExp> = [
-  /^https?:\/\/localhost(:\d+)?$/,
-  /\.onrender\.com$/,
-  /\.render\.com$/,
-];
-
-// Origem extra via variável de ambiente CORS_ORIGIN
-if (process.env.CORS_ORIGIN) {
-  process.env.CORS_ORIGIN.split(',').forEach(origin => {
-    const trimmed = origin.trim();
-    if (trimmed) allowedOrigins.push(trimmed);
-  });
-}
+// ── CORS ───────────────────────────────────────────────────────────────────
+// Origens exatas do app (frontend no Render) + localhost (dev) + extras via
+// CORS_ORIGIN. Nada de curinga *.onrender.com: qualquer app de terceiro no
+// Render era origem confiável com credentials (auditoria 2026-12-12).
+const extraCorsOrigins: string[] = (process.env.CORS_ORIGIN ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    const allowed = allowedOrigins.some(pattern =>
-      typeof pattern === "string" ? pattern === origin : pattern.test(origin)
-    );
-    callback(null, allowed ? origin : false);
+    callback(null, isAllowedCorsOrigin(origin, extraCorsOrigins) ? origin : false);
   },
   credentials: true,
 }));
@@ -159,6 +152,16 @@ app.use("/api/user/ai-keys", aiLimiter);
 app.use("/api/analysis",    gameLimiter);
 // (2.8) Antes dos routers: o limiter por caminho só casa o prefixo exato.
 app.use("/api/auth/login",  bruteForceLimiter);
+// Cadastro: teto próprio contra criação em massa/enumeração de e-mail.
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Muitas tentativas de cadastro. Aguarde um pouco e tente de novo." },
+});
+app.use("/api/auth/register", registerLimiter);
+app.use("/api/ai-providers", aiLimiter);
 app.use("/api/admin/login", bruteForceLimiter);
 app.use("/api/admin/setup", bruteForceLimiter);
 

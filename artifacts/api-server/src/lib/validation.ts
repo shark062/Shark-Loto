@@ -134,6 +134,9 @@ export const chatMessageSchema = z.object({
 
 export const adminSetupSchema = z.object({
   password: z.string().min(8, "Senha deve ter no mínimo 8 caracteres."),
+  // Segredo de instalação (ADMIN_SETUP_SECRET do servidor). Também aceito
+  // via header x-admin-setup-secret. Sem ele o setup é recusado.
+  setupSecret: z.string().max(500).optional(),
 });
 
 export const adminLoginSchema = z.object({
@@ -169,7 +172,9 @@ export const aiProviderUpdateSchema = z
     enabled: z.boolean().optional(),
     priority: z.number().int().min(0).max(100).optional(),
   })
-  .passthrough();
+  // Sem passthrough: campos desconhecidos (type, apiKey, contadores) são
+  // descartados — mutação de provider é só admin + allowlist de baseUrl.
+  .strip();
 
 export const predictionSchema = z.object({
   lotteryId: lotteryIdSchema.default("megasena"),

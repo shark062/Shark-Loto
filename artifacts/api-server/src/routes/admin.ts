@@ -1,8 +1,5 @@
-import { Router, Request, Response, NextFunction } from "express";
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
-import { db } from "@workspace/db";
-import { appSettingsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { Router, Request, Response } from "express";
+import { randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import {
   providers,
   getProviderApiKey,
@@ -13,32 +10,18 @@ import {
 } from "../lib/aiProviders";
 import { logger } from "../lib/logger";
 import { parseBody, adminSetupSchema, adminLoginSchema, adminPasswordSchema } from "../lib/validation";
+import {
+  getAdminSetting as getSetting,
+  setAdminSetting as setSetting,
+  getAdminJwtSecret as getJwtSecret,
+  makeAdminToken as makeToken,
+  requireAdminAuth as requireAuth,
+} from "../lib/adminAuth";
+import { isAdminSetupConfigured, verifyAdminSetupSecret } from "../lib/security";
 
 const router = Router();
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const TOKEN_EXPIRY_MS = 8 * 60 * 60 * 1000; // 8h
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, dkLen: 64 };
-
-async function getSetting(key: string): Promise<string | null> {
-  try {
-    const rows = await db
-      .select()
-      .from(appSettingsTable)
-      .where(eq(appSettingsTable.key, key));
-    return rows[0]?.value ?? null;
-  } catch {
-    return null;
-  }
-}
-
-async function setSetting(key: string, value: string): Promise<void> {
-  await db
-    .insert(appSettingsTable)
-    .values({ key, value })
-    .onConflictDoUpdate({ target: appSettingsTable.key, set: { value, updatedAt: new Date() } });
-}
 
 function hashPassword(password: string, salt: string): string {
   const derived = scryptSync(password, salt, SCRYPT_PARAMS.dkLen, {
@@ -47,53 +30,7 @@ function hashPassword(password: string, salt: string): string {
   return derived.toString("hex");
 }
 
-async function getJwtSecret(): Promise<string> {
-  let secret = await getSetting("admin_jwt_secret");
-  if (!secret) {
-    secret = randomBytes(48).toString("hex");
-    await setSetting("admin_jwt_secret", secret);
-  }
-  return secret;
-}
-
-function makeToken(secret: string): string {
-  const payload = Buffer.from(
-    JSON.stringify({ iat: Date.now(), exp: Date.now() + TOKEN_EXPIRY_MS })
-  ).toString("base64url");
-  const sig = createHmac("sha256", secret).update(payload).digest("base64url");
-  return `${payload}.${sig}`;
-}
-
-function verifyToken(token: string, secret: string): boolean {
-  const parts = token.split(".");
-  if (parts.length !== 2) return false;
-  const [payload, sig] = parts;
-  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
-  try {
-    if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return false;
-    const { exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
-    return Date.now() < exp;
-  } catch {
-    return false;
-  }
-}
-
-// ── Auth middleware ───────────────────────────────────────────────────────────
-
-async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const auth = req.headers.authorization;
-  if (!auth?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Token de autenticação necessário" });
-    return;
-  }
-  const token = auth.slice(7);
-  const secret = await getJwtSecret();
-  if (!verifyToken(token, secret)) {
-    res.status(401).json({ error: "Token inválido ou expirado" });
-    return;
-  }
-  next();
-}
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 // ── GET /api/admin/status — verifica se o painel já foi configurado ───────────
 
@@ -101,6 +38,8 @@ router.get("/status", async (_req: Request, res: Response) => {
   const hash = await getSetting("admin_password_hash");
   res.json({
     setup_needed: !hash,
+    // Setup só abre com ADMIN_SETUP_SECRET no servidor (auditoria 2026-12-12).
+    setup_available: !hash && isAdminSetupConfigured(),
     version: "1.0.0",
   });
 });
@@ -110,10 +49,24 @@ router.get("/status", async (_req: Request, res: Response) => {
 router.post("/setup", async (req: Request, res: Response) => {
   const body = parseBody(adminSetupSchema, req, res);
   if (!body) return;
-  const { password } = body;
+  const { password, setupSecret } = body;
   const existing = await getSetting("admin_password_hash");
   if (existing) {
     res.status(409).json({ error: "Painel já configurado. Use /api/admin/login." });
+    return;
+  }
+  // Sem ADMIN_SETUP_SECRET no servidor o setup fica fechado: ninguém vira
+  // admin só por chegar primeiro (auditoria 2026-12-12).
+  if (!isAdminSetupConfigured()) {
+    res.status(503).json({
+      error: "Setup fechado: configure ADMIN_SETUP_SECRET (mín. 16 caracteres) no servidor e reinicie a API.",
+    });
+    return;
+  }
+  const providedSecret = setupSecret ?? req.headers["x-admin-setup-secret"];
+  if (!verifyAdminSetupSecret(providedSecret)) {
+    logger.warn("Tentativa de setup do admin com segredo de instalação inválido");
+    res.status(403).json({ error: "Segredo de instalação inválido." });
     return;
   }
   const salt = randomBytes(32).toString("hex");
