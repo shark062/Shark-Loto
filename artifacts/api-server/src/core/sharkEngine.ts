@@ -5,11 +5,11 @@
 //  Backward-compatible: todas as exportações anteriores mantidas.
 // ============================================================
 
+import { overlapCap } from '@workspace/lottery-engine';
 import {
   buildStatisticalContext,
   evolvePopulation,
   computeMasterScore,
-  filterByDiversity,
   maximizeCoverage,
   buildNucleusVariation,
   getLotteryConfig,
@@ -586,17 +586,19 @@ export function gerarJogosMaster(
 
   pontuados.sort((a, b) => b.score - a.score);
 
-  // ── PASSO 6: Filtro de diversidade (Jaccard) ─────────────
-  const density     = minNumbers / totalNumbers;
-  const minDistance = density > 0.40 ? 0.15 : 0.30;
-
-  const diversificados = filterByDiversity(pontuados, minDistance, qtd * 4);
-
-  // ── PASSO 7: Maximização de cobertura ────────────────────
-  const comCobertura = maximizeCoverage(diversificados, totalNumbers, qtd * 2);
-
-  // ── PASSO 8: Entrega os N melhores ───────────────────────
-  const melhores = comCobertura.slice(0, qtd);
+  // ── PASSO 6: Diversificação + cobertura equilibrada da leva ──
+  // O filtro Jaccard antigo (distância mínima 0,15) permitia
+  // sobreposição de até 13 dezenas entre jogos de 15 — não diversificava
+  // nada — e a cobertura antiga parava quando o volante era tocado uma
+  // vez, completando por score (mesmo núcleo repetido). Agora a seleção
+  // equilibra o uso de cada dezena ao longo da leva inteira, com teto
+  // de sobreposição par a par do motor (overlapCap, sem folga).
+  const melhores = maximizeCoverage(
+    pontuados,
+    totalNumbers,
+    qtd,
+    overlapCap(totalNumbers, minNumbers),
+  );
 
   if (melhores.length < qtd) {
     const melhoresKeys = new Set(melhores.map(m => m.jogo.join(',')));

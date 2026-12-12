@@ -197,14 +197,26 @@ export function recommendedRange(
 
 /**
  * Teto de interseção par a par entre dois jogos do mesmo tamanho:
- * ceil(gameSize² / totalNumbers) + 1, limitado ao tamanho do jogo.
- * É a interseção esperada entre dois jogos aleatórios (gameSize²/universo)
- * mais uma folga de 1 — diversificar é não ficar acima do acaso.
- * Ex.: Lotofácil 15/25 → 10; 19/25 → 16; Mega-Sena 6/60 → 2.
+ * ceil(gameSize² / totalNumbers), limitado ao tamanho do jogo e nunca
+ * abaixo da interseção mínima geometricamente possível
+ * (max(0, 2·gameSize − totalNumbers)).
+ *
+ * É a interseção esperada entre dois jogos aleatórios
+ * (gameSize²/universo) arredondada para cima, SEM folga extra: a versão
+ * anterior somava +1 e o teto virava enfeite — numa leva de 10 jogos de
+ * 15 dezenas da Lotofácil a sobreposição média medida era 9,3 (quase o
+ * acaso puro, 9,0) com o mesmo núcleo repetido em quase todos os jogos.
+ * Diversificar de verdade é ficar ABAIXO do acaso, equilibrando o uso
+ * de cada dezena ao longo da leva (ver selectDiversified e o motor).
+ * Quando o teto é inviável para a leva pedida (muitos jogos grandes),
+ * quem seleciona relaxa de 1 em 1 — nunca trava.
+ * Ex.: Lotofácil 15/25 → 9; 19/25 → 15; Mega-Sena 6/60 → 1.
  */
 export function overlapCap(totalNumbers: number, gameSize: number): number {
   if (totalNumbers <= 0 || gameSize <= 0) return Math.max(0, gameSize);
-  return Math.min(gameSize, Math.ceil((gameSize * gameSize) / totalNumbers) + 1);
+  const expected = Math.ceil((gameSize * gameSize) / totalNumbers);
+  const minPossible = Math.max(0, 2 * gameSize - totalNumbers);
+  return Math.min(gameSize, Math.max(minPossible, expected));
 }
 
 /** Interseção entre dois jogos (dezenas distintas em comum). */
@@ -216,16 +228,24 @@ export function gameOverlap(a: number[], b: number[]): number {
 }
 
 /**
- * Seleção gulosa diversificada: percorre os candidatos NA ORDEM recebida
- * (preserva o ranking/score de quem gerou) aceitando quem respeita o teto
- * de sobreposição contra os já escolhidos. Se não preencher `count`,
- * relaxa o teto de 1 em 1 (cap+1, cap+2, …) e repete — nunca trava e
- * nunca devolve duplicata exata havendo alternativa (duplicatas só entram
- * como último recurso, se não houver candidatos distintos suficientes).
+ * Seleção diversificada com EQUILÍBRIO DE COBERTURA da leva.
  *
- * Diversificar NÃO muda a probabilidade de cada jogo; só evita que vários
- * jogos sejam quase o mesmo jogo (o que desperdiçaria a cobertura do
- * conjunto).
+ * A versão anterior percorria os candidatos na ordem do ranking e aceitava
+ * quem respeitasse o teto — e o ranking por fitness concentra: os jogos
+ * "mais bem construídos" compartilham o mesmo núcleo de dezenas fortes,
+ * então a leva saía com as mesmas dezenas repetidas (medido: 16 e 23 em
+ * 9 de 10 jogos, dezena 09 em 1 só). Agora, a cada vaga da leva, vence o
+ * candidato com melhor equilíbrio entre:
+ * - posição no ranking recebido (construção continua contando);
+ * - ganho de cobertura: dezenas ainda pouco usadas na leva valem mais
+ *   (utilidade marginal 1/(1+uso) — dezena abandonada puxa o jogo);
+ * - sobreposição média contra os já escolhidos (penalizada).
+ * O teto de sobreposição par a par continua valendo; se nenhum candidato
+ * restante respeitar o teto, ele relaxa de 1 em 1 — nunca trava e nunca
+ * devolve duplicata exata havendo alternativa.
+ *
+ * Diversificar NÃO muda a probabilidade de cada jogo; só organiza a
+ * cobertura do conjunto para não apostar várias vezes no mesmo núcleo.
  */
 export function selectDiversified<T>(
   items: T[],
@@ -234,25 +254,62 @@ export function selectDiversified<T>(
   cap: number,
 ): T[] {
   if (count <= 0 || items.length === 0) return [];
+  const candidates = items.map((item, index) => {
+    const numbers = [...new Set(getNumbers(item))];
+    return {
+      item,
+      index,
+      numbers,
+      key: [...numbers].sort((a, b) => a - b).join(","),
+    };
+  });
   const selected: T[] = [];
   const selectedNumbers: number[][] = [];
   const usedKeys = new Set<string>();
-  const maxOverlap = Math.max(...items.map((it) => getNumbers(it).length), 0);
+  const usage = new Map<number, number>();
+  const universeSize = new Set(candidates.flatMap((c) => c.numbers)).size;
+  const avgGameSize =
+    candidates.reduce((s, c) => s + c.numbers.length, 0) /
+    Math.max(candidates.length, 1);
+  const avgFinalUsage = (count * avgGameSize) / Math.max(universeSize, 1);
+  const maxOverlap = Math.max(...candidates.map((c) => c.numbers.length), 0);
 
-  for (let effectiveCap = cap; effectiveCap <= maxOverlap && selected.length < count; effectiveCap++) {
-    for (const item of items) {
-      if (selected.length >= count) break;
-      const numbers = getNumbers(item);
-      const key = [...numbers].sort((a, b) => a - b).join(",");
-      if (usedKeys.has(key)) continue;
-      const tooClose = selectedNumbers.some(
-        (sel) => gameOverlap(sel, numbers) > effectiveCap,
-      );
-      if (tooClose) continue;
-      selected.push(item);
-      selectedNumbers.push(numbers);
-      usedKeys.add(key);
+  while (selected.length < count) {
+    let best: (typeof candidates)[number] | null = null;
+    let bestScore = -Infinity;
+    // Teto vigente; relaxa de 1 em 1 só quando ninguém mais cabe nele.
+    for (let effectiveCap = cap; effectiveCap <= maxOverlap && !best; effectiveCap++) {
+      for (const cand of candidates) {
+        if (usedKeys.has(cand.key)) continue;
+        const overlaps = selectedNumbers.map((sel) => gameOverlap(sel, cand.numbers));
+        if (overlaps.some((ov) => ov > effectiveCap)) continue;
+        const rankScore = 1 - cand.index / Math.max(candidates.length, 1);
+        const coverageGain =
+          cand.numbers.length === 0
+            ? 0
+            : -cand.numbers.reduce((s, n) => s + (usage.get(n) ?? 0), 0) /
+              cand.numbers.length /
+              Math.max(avgFinalUsage, 1);
+        const meanOverlapRatio =
+          overlaps.length === 0 || cand.numbers.length === 0
+            ? 0
+            : overlaps.reduce((a, b) => a + b, 0) /
+              overlaps.length /
+              cand.numbers.length;
+        const score =
+          0.2 * rankScore + 1.2 * coverageGain - 0.5 * meanOverlapRatio -
+          0.6 * (overlaps.length ? Math.max(...overlaps) / Math.max(cand.numbers.length, 1) : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
     }
+    if (!best) break;
+    selected.push(best.item);
+    selectedNumbers.push(best.numbers);
+    usedKeys.add(best.key);
+    for (const n of best.numbers) usage.set(n, (usage.get(n) ?? 0) + 1);
   }
 
   // Último recurso: só duplicatas exatas restaram e ainda falta jogo.

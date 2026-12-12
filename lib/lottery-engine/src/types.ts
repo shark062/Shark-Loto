@@ -229,9 +229,10 @@ export interface EngineOptions {
    */
   objective?: GameObjective;
   /**
-   * Diversificação entre os jogos sugeridos: cada jogo novo respeita o
-   * teto de sobreposição par a par (overlapCap) contra os já escolhidos,
-   * com relaxamento progressivo nas tentativas finais para nunca travar.
+   * Diversificação entre os jogos sugeridos: teto de sobreposição par a
+   * par (overlapCap, sem folga) contra os já escolhidos, com relaxamento
+   * pelo menor excesso para nunca travar. O equilíbrio de frequência da
+   * leva (cobertura de todo o volante) vale para qualquer leva > 1.
    */
   diversify?: boolean;
   /** Perfil de sinais extras (padrão "equilibrado"; ver SignalProfile). */

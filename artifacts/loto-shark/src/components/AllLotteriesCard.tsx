@@ -1,6 +1,10 @@
 import { useLotteryTypes, useNextDrawInfo } from "@/hooks/useLotteryData";
 import { getLocalDrawDate } from "@/lib/caixaApi";
-import { Trophy, Clock, Zap, Target, ShoppingCart, Radio, Calendar } from "lucide-react";
+import { Trophy, Clock, Zap, Target, ShoppingCart, Radio, Calendar, Sparkles } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/queryClient";
+import type { LatestAllResponse } from "@/lib/liveResults";
+import { countdownLabel } from "@/lib/specialContests";
 import type { LotteryType } from "@/types/lottery";
 import HomeLotteryCard, { useCountdown, formatCountdown } from "@/components/HomeLotteryCard";
 import LotteryIcon from "@/components/LotteryIcon";
@@ -62,7 +66,7 @@ function SkeletonCard() {
 // ─── Single lottery card ─────────────────────────────────────────────────────
 // Usa o card visual compartilhado da Home (HomeLotteryCard) — o mesmo que os
 // concursos especiais usam, parametrizado. Padrão único, sem divergência.
-function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
+function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve?: string | null }) {
   const { data: nextDraw, isLoading } = useNextDrawInfo(lottery.id);
   const cfg = getCfg(lottery.id);
 
@@ -96,32 +100,60 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
           <Radio className="h-3 w-3 animate-pulse text-red-400" />
           <span className="text-red-400" style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>LIVE</span>
         </div>
-      ) : undefined}
-      prizeLabel="Prêmio Estimado"
+      ) : (
+        // Mesmo badge "PRÓXIMO" verde do card da Mega da Virada (foto do Alex)
+        <div
+          className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0"
+          style={{ background: "#34d39933", border: "1px solid #34d39980" }}
+        >
+          <Sparkles className="h-3 w-3" style={{ color: "#34d399" }} />
+          <span style={{ color: "#34d399", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>PRÓXIMO</span>
+        </div>
+      )}
+      prizeLabel={<>Prêmio Estimado{hasPrize ? " (dados da Caixa)" : ""}</>}
       prizeValue={hasPrize ? prize : null}
       prizeFallback="Consulte a Caixa"
       prizeColor={cfg.prizeColor}
       glowColor={cfg.glowColor}
+      prizeNote={
+        reserve ? (
+          <>Reserva acumulada: {reserve} (dados da Caixa)</>
+        ) : undefined
+      }
       prizeTestId={`lottery-prize-${lottery.id}`}
       isLive={isLive}
-      footerLeft={nextDraw?.contestNumber ? (
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Calendar className="h-3.5 w-3.5 shrink-0" />
-          <span>Concurso #{nextDraw.contestNumber}</span>
+      footerLeft={drawDate ? (
+        <div className="flex items-center gap-1.5 text-[13px] leading-snug text-muted-foreground">
+          <Calendar className="h-4 w-4 shrink-0" />
+          <span>
+            {nextDraw?.contestNumber ? `Concurso #${nextDraw.contestNumber} · ` : ""}
+            {nextDraw?.contestNumber ? "Sorteio " : "Sorteio previsto "}
+            {new Date(drawDate).toLocaleDateString("pt-BR", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+            })}
+          </span>
         </div>
       ) : undefined}
       footerRight={isLive ? (
         <span className="animate-pulse font-bold text-xs text-red-400">
           ● Sorteando agora
         </span>
-      ) : hasCountdown && timeLeft ? (
+      ) : (
         <div className="flex items-center gap-1.5">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="font-mono font-bold tabular-nums text-xs text-amber-400">
-            {formatCountdown(timeLeft)}
+          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="font-mono font-bold tabular-nums text-sm text-amber-400">
+            {hasCountdown && timeLeft
+              ? formatCountdown(timeLeft)
+              : countdownLabel(
+                  drawDate
+                    ? Math.ceil((new Date(drawDate).getTime() - Date.now()) / 86400000)
+                    : 0,
+                )}
           </span>
         </div>
-      ) : undefined}
+      )}
       actions={[
         { icon: <Zap className="h-4 w-4" />, label: "Gerar", path: `/generator?lottery=${lottery.id}`, testId: `quick-generate-${lottery.id}` },
         { icon: <Target className="h-4 w-4" />, label: "Mapa", path: `/heat-map?lottery=${lottery.id}`, testId: `quick-heatmap-${lottery.id}` },
@@ -134,6 +166,25 @@ function SingleLotteryCard({ lottery }: { lottery: LotteryType }) {
 // ─── Main export ─────────────────────────────────────────────────────────────
 export default function AllLotteriesCard() {
   const { data: lotteryTypes, isLoading: lotteriesLoading } = useLotteryTypes();
+  // Mesma fonte em tempo real do card especial (dados da Caixa), mesma
+  // queryKey — cache compartilhado. Traz a reserva acumulada do especial
+  // anual de cada modalidade, exibida como informação secundária no mesmo
+  // padrão da Mega da Virada; fonte stale/indisponível nunca exibe reserva.
+  const { data: latestAll } = useQuery({
+    queryKey: ["/api/lotteries/latest-all"],
+    queryFn: async (): Promise<LatestAllResponse> => {
+      const r = await apiFetch("/api/lotteries/latest-all");
+      if (!r.ok) return { lotteries: [], fetchedAt: new Date().toISOString(), inWindow: false };
+      return r.json();
+    },
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+  });
+  const reserveByLottery = new Map(
+    (latestAll?.lotteries ?? [])
+      .filter((l) => l.available && !l.stale && l.specialPrizeReserve)
+      .map((l) => [l.lotteryId, l.specialPrizeReserve as string]),
+  );
 
   if (lotteriesLoading) {
     return (
@@ -181,7 +232,7 @@ export default function AllLotteriesCard() {
       {/* Grid responsivo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {lotteryTypes.map((lottery) => (
-          <SingleLotteryCard key={lottery.id} lottery={lottery} />
+          <SingleLotteryCard key={lottery.id} lottery={lottery} reserve={reserveByLottery.get(lottery.id) ?? null} />
         ))}
       </div>
     </div>

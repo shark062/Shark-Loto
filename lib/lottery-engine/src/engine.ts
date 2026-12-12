@@ -829,10 +829,14 @@ function buildSuggestedGames(
         ? " Objetivo: cobrir todas as sorteadas dentro do jogo — pesos achatados para cobrir o universo e jogos menos sobrepostos; isso não muda a probabilidade, que depende só da quantidade de dezenas."
         : "";
 
+  const coverageNote =
+    (options.gamesCount ?? 3) > 1 && !allowRepeats
+      ? " Na leva, o uso das dezenas é equilibrado entre os jogos para cobrir todo o volante sem repetir o mesmo núcleo — isso organiza a cobertura, não aumenta a chance de um jogo específico ser sorteado."
+      : "";
   const explanations: Record<GameLogic, string> = {
-    balanced: `Mistura números com frequência perto da média histórica, alguns quentes recentes e poucos atrasados, com soma e paridade dentro das faixas observadas nos últimos ${analysis.drawsAnalyzed} concursos.${objectiveNote}`,
-    hot: `Prioriza as dezenas com maior frequência recente nos últimos concursos, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}`,
-    cold: `Prioriza as dezenas há mais concursos sem sair, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}`,
+    balanced: `Mistura números com frequência perto da média histórica, alguns quentes recentes e poucos atrasados, com soma e paridade dentro das faixas observadas nos últimos ${analysis.drawsAnalyzed} concursos.${objectiveNote}${coverageNote}`,
+    hot: `Prioriza as dezenas com maior frequência recente nos últimos concursos, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}${coverageNote}`,
+    cold: `Prioriza as dezenas há mais concursos sem sair, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}${coverageNote}`,
   };
 
   function evensOf(game: number[]): number {
@@ -876,36 +880,72 @@ function buildSuggestedGames(
     return sum >= sumMin && sum <= sumMax && ev >= 0 && ev <= size;
   }
 
-  // Diversificação: teto de sobreposição par a par contra os jogos já
-  // escolhidos (overlapCap; cravar aperta 1 a mais). O teto relaxa nas
-  // tentativas finais para nunca travar nem devolver jogo inválido —
-  // diversificar evita jogos quase iguais, não muda probabilidade.
+  // Diversificação + cobertura de TODO o volante na leva.
+  //
+  // Falha corrigida: antes, cada jogo era sorteado dos pesos da lógica e
+  // o PRIMEIRO candidato dentro das faixas e do teto era aceito. Como os
+  // pesos concentram nas dezenas fortes, a leva repetia o mesmo núcleo
+  // (medido numa leva real de 10 jogos de 15 dezenas: sobreposição média
+  // 9,3 entre pares, dezena em 9 de 10 jogos e outra em 1 só).
+  //
+  // Agora a leva é tratada como conjunto:
+  // 1. Equilíbrio de frequência — dezena já muito usada nos jogos
+  //    anteriores da leva perde força nos pesos dos próximos; dezena
+  //    pouco usada ganha espaço. Meta: uso equilibrado de todo o
+  //    volante (10 jogos × 15 dezenas = 150 vagas p/ 25 dezenas, média
+  //    6 por dezena — nenhuma abandonada nem onipresente).
+  // 2. Escolha do candidato — em vez do primeiro válido, avalia vários
+  //    candidatos e fica com o melhor equilíbrio entre construção
+  //    (fitScore), ganho de cobertura e sobreposição com a leva.
+  // 3. Teto de sobreposição par a par (overlapCap, sem folga; cravar
+  //    aperta 1 a mais). Se nenhum candidato respeitar o teto, relaxa
+  //    pelo menor excesso — nunca trava nem devolve jogo inválido.
+  // Cobertura organiza a aposta e cobre cenários; NÃO aumenta a chance
+  // de um jogo específico ser sorteado.
   const baseCap = overlapCap(rule.totalNumbers, size);
   const cap = objective === "cravar" ? Math.max(0, baseCap - 1) : baseCap;
   const diversify = options.diversify === true;
+  const batchCount = options.gamesCount ?? 3;
+  const coverageActive = batchCount > 1 && !allowRepeats;
+  const usage = new Map<number, number>(numbers.map((n) => [n, 0]));
+  const avgFinalUsage = (batchCount * size) / Math.max(rule.totalNumbers, 1);
+
+  function adjustedPool(logic: GameLogic) {
+    if (!coverageActive) return pools[logic];
+    return pools[logic].map((p) => ({
+      number: p.number,
+      weight:
+        p.weight *
+        Math.pow((avgFinalUsage + 1) / ((usage.get(p.number) ?? 0) + 1), 1.5),
+    }));
+  }
+
+  function coverageGain(game: number[]): number {
+    if (!coverageActive || game.length === 0) return 0;
+    // Penalidade linear no uso médio: candidato cheio de dezenas já
+    // onipresentes na leva perde feio para um que cobre as abandonadas.
+    const meanUsage =
+      game.reduce((s, n) => s + (usage.get(n) ?? 0), 0) / game.length;
+    return -meanUsage / Math.max(avgFinalUsage, 1);
+  }
 
   function makeGame(logic: GameLogic, chosenSoFar: number[][]): SuggestedGame {
-    let best: number[] | null = null;
-    let bestFit = -1;
-    let bestWithinCap: number[] | null = null;
-    let bestWithinCapFit = -1;
     const seenKeys = new Set(chosenSoFar.map((g) => g.join(",")));
-    for (let attempt = 0; attempt < 200; attempt++) {
-      const strict = attempt < 120;
-      // Relaxamento progressivo do teto: cap até a tentativa 159,
-      // cap+1 até 179, cap+2 depois (sempre respeitando duplicata exata
-      // enquanto houver alternativa no universo).
-      const effectiveCap = !diversify
-        ? size
-        : attempt < 160
-          ? cap
-          : attempt < 180
-            ? cap + 1
-            : cap + 2;
+    const pool = adjustedPool(logic);
+    let bestStrict: number[] | null = null;
+    let bestStrictScore = -Infinity;
+    let bestWithinCap: number[] | null = null;
+    let bestWithinCapScore = -Infinity;
+    let bestOverall: number[] | null = null;
+    let bestOverallScore = -Infinity;
+
+    // Avalia um lote de candidatos e escolhe o melhor do conjunto —
+    // não o primeiro que passa. 160 candidatos por jogo é barato e muda
+    // o resultado: é onde a cobertura da leva é decidida.
+    for (let attempt = 0; attempt < 160; attempt++) {
       let candidate: number[];
       if (allowRepeats) {
         // Super Sete: cada coluna é independente — dígitos podem repetir.
-        const pool = pools[logic];
         const total = pool.reduce((s, p) => s + p.weight, 0);
         candidate = [];
         for (let i = 0; i < size; i++) {
@@ -922,37 +962,52 @@ function buildSuggestedGames(
         }
         candidate.sort((a, b) => a - b);
       } else {
-        candidate = weightedSample(pools[logic], size, random);
-      }
-      // Antes de relaxar o teto (tentativa 160), prefere o melhor
-      // candidato já visto DENTRO do teto — relaxar é último recurso.
-      if (diversify && attempt === 160 && bestWithinCap) {
-        return {
-          numbers: bestWithinCap,
-          logic,
-          explanation: explanations[logic],
-          fitScore: fitScore(bestWithinCap),
-        };
+        candidate = weightedSample(pool, size, random);
       }
       if (candidate.length !== size) continue;
-      const isDuplicate = seenKeys.has(candidate.join(","));
-      const withinCap =
-        !diversify ||
-        chosenSoFar.every((sel) => gameOverlap(sel, candidate) <= effectiveCap);
-      if (!isDuplicate && withinCap && inObservedRanges(candidate, strict)) {
-        return { numbers: candidate, logic, explanation: explanations[logic], fitScore: fitScore(candidate) };
+      if (seenKeys.has(candidate.join(","))) continue;
+
+      const overlaps = chosenSoFar.map((sel) => gameOverlap(sel, candidate));
+      const maxOverlap = overlaps.length ? Math.max(...overlaps) : 0;
+      const meanOverlapRatio =
+        overlaps.length === 0
+          ? 0
+          : overlaps.reduce((a, b) => a + b, 0) / overlaps.length / size;
+      const withinCap = !diversify || maxOverlap <= cap;
+      const score =
+        fitScore(candidate) +
+        1.2 * coverageGain(candidate) -
+        0.3 * meanOverlapRatio -
+        0.6 * (maxOverlap / size);
+
+      if (withinCap && inObservedRanges(candidate, true) && score > bestStrictScore) {
+        bestStrictScore = score;
+        bestStrict = candidate;
       }
-      const fit = fitScore(candidate);
-      if (!isDuplicate && withinCap && fit > bestWithinCapFit) {
-        bestWithinCapFit = fit;
+      if (withinCap && score > bestWithinCapScore) {
+        bestWithinCapScore = score;
         bestWithinCap = candidate;
       }
-      if (fit > bestFit) {
-        bestFit = fit;
-        best = candidate;
+      // Fora do teto só entra como último recurso, penalizado pelo
+      // excesso — relaxamento progressivo pelo menor excesso possível.
+      const overallScore = score - Math.max(0, maxOverlap - cap) * 0.1;
+      if (overallScore > bestOverallScore) {
+        bestOverallScore = overallScore;
+        bestOverall = candidate;
       }
     }
-    const fallback = bestWithinCap ?? best ?? weightedSample(pools[logic], size, random);
+
+    const chosen = bestStrict ?? bestWithinCap;
+    if (chosen) {
+      return {
+        numbers: chosen,
+        logic,
+        explanation: explanations[logic],
+        fitScore: fitScore(chosen),
+      };
+    }
+    const fallback =
+      bestOverall ?? weightedSample(pools[logic], size, random);
     return {
       numbers: fallback,
       logic,
@@ -977,10 +1032,15 @@ function buildSuggestedGames(
           ? logics.slice(0, count)
           : [...logics, ...Array.from({ length: count - 3 }, (_, i) => logics[i % 3])];
   // Geração sequencial: cada jogo enxerga os anteriores (dedupe sempre;
-  // teto de sobreposição quando diversify está ligado).
+  // teto de sobreposição quando diversify está ligado) e alimenta o
+  // equilíbrio de cobertura da leva.
   const games: SuggestedGame[] = [];
   for (const logic of picked) {
-    games.push(makeGame(logic, games.map((g) => g.numbers)));
+    const game = makeGame(logic, games.map((g) => g.numbers));
+    games.push(game);
+    for (const n of new Set(game.numbers)) {
+      usage.set(n, (usage.get(n) ?? 0) + 1);
+    }
   }
   return games;
 }

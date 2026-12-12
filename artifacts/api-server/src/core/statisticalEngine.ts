@@ -669,38 +669,84 @@ export function evolvePopulation(
 //  18. MAXIMIZAÇÃO DE COBERTURA
 // ============================================================
 
+/**
+ * Cobertura EQUILIBRADA de todo o volante ao longo da leva.
+ *
+ * A versão anterior só contava dezena NOVA: assim que o volante inteiro
+ * tinha sido tocado uma vez (2–3 jogos), ela parava de cobrir e
+ * completava a leva com os maiores scores — que compartilham o mesmo
+ * núcleo. Resultado medido: sobreposição média 9,1 e frequência de 2,4
+ * a 8,8 numa leva de 10 jogos de 15 dezenas.
+ *
+ * Agora cada vaga escolhe o candidato com melhor equilíbrio entre
+ * posição no ranking (score continua contando), uso médio das dezenas
+ * na leva (dezena onipresente penaliza, abandonada puxa) e sobreposição
+ * com os já escolhidos, respeitando o teto par a par quando informado
+ * (relaxa de 1 em 1 só se ninguém mais couber). Cobertura organiza a
+ * aposta; não aumenta a chance de um jogo específico ser sorteado.
+ */
 export function maximizeCoverage<T extends { jogo: number[] }>(
   candidates: T[],
   totalNumbers: number,
   targetGames: number,
+  overlapCapValue?: number,
 ): T[] {
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0 || targetGames <= 0) return [];
+
+  const pool = candidates.map((cand, index) => ({
+    cand,
+    index,
+    numbers: [...new Set(cand.jogo)],
+    key: [...new Set(cand.jogo)].sort((a, b) => a - b).join(','),
+  }));
+  const avgGameSize =
+    pool.reduce((s, c) => s + c.numbers.length, 0) / Math.max(pool.length, 1);
+  const avgFinalUsage = (targetGames * avgGameSize) / Math.max(totalNumbers, 1);
+  const maxOverlap = Math.max(...pool.map(c => c.numbers.length), 0);
+  const cap = overlapCapValue ?? maxOverlap;
 
   const selected: T[] = [];
-  const covered = new Set<number>();
+  const selectedNumbers: number[][] = [];
+  const usedKeys = new Set<string>();
+  const usage = new Map<number, number>();
 
-  const remaining = [...candidates];
-
-  while (selected.length < targetGames && remaining.length > 0) {
-    let bestIdx = 0;
-    let bestNew = -1;
-
-    for (let i = 0; i < remaining.length; i++) {
-      const newNums = remaining[i].jogo.filter(n => !covered.has(n)).length;
-      if (newNums > bestNew) { bestNew = newNums; bestIdx = i; }
+  while (selected.length < targetGames) {
+    let best: (typeof pool)[number] | null = null;
+    let bestScore = -Infinity;
+    for (let effectiveCap = cap; effectiveCap <= maxOverlap && !best; effectiveCap++) {
+      for (const cand of pool) {
+        if (usedKeys.has(cand.key)) continue;
+        const overlaps = selectedNumbers.map(sel => {
+          const set = new Set(sel);
+          return cand.numbers.filter(n => set.has(n)).length;
+        });
+        if (overlaps.some(ov => ov > effectiveCap)) continue;
+        const rankScore = 1 - cand.index / Math.max(pool.length, 1);
+        const meanUsage = cand.numbers.length === 0
+          ? 0
+          : cand.numbers.reduce((s, n) => s + (usage.get(n) ?? 0), 0) / cand.numbers.length;
+        const meanOverlapRatio = overlaps.length === 0 || cand.numbers.length === 0
+          ? 0
+          : overlaps.reduce((a, b) => a + b, 0) / overlaps.length / cand.numbers.length;
+        const maxOverlapRatio = overlaps.length === 0 || cand.numbers.length === 0
+          ? 0
+          : Math.max(...overlaps) / cand.numbers.length;
+        const score =
+          0.2 * rankScore -
+          1.2 * (meanUsage / Math.max(avgFinalUsage, 1)) -
+          0.5 * meanOverlapRatio -
+          0.6 * maxOverlapRatio;
+        if (score > bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
     }
-
-    const winner = remaining.splice(bestIdx, 1)[0];
-    selected.push(winner);
-    winner.jogo.forEach(n => covered.add(n));
-
-    if (covered.size >= totalNumbers) break;
-  }
-
-  // Complementa com os de maior score se necessário
-  for (const c of candidates) {
-    if (selected.length >= targetGames) break;
-    if (!selected.includes(c)) selected.push(c);
+    if (!best) break;
+    selected.push(best.cand);
+    selectedNumbers.push(best.numbers);
+    usedKeys.add(best.key);
+    for (const n of best.numbers) usage.set(n, (usage.get(n) ?? 0) + 1);
   }
 
   return selected;

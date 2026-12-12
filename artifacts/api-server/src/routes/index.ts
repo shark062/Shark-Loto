@@ -294,10 +294,11 @@ function ajustarPesosPorObjetivo(
 
 /**
  * Diversificação do conjunto entregue: gera-se 3× candidatos (teto 60) e
- * seleciona-se `count` respeitando o teto de sobreposição par a par
- * (overlapCap; cravar aperta 1 a mais), preservando a ordem/score do
- * motor. Só os selecionados são persistidos/devolvidos. Jogo único e
- * estratégia manual não passam por aqui (intactos).
+ * seleciona-se `count` equilibrando a cobertura de todo o volante na
+ * leva (uso de cada dezena), com teto de sobreposição par a par
+ * (overlapCap; cravar aperta 1 a mais). Só os selecionados são
+ * persistidos/devolvidos. Jogo único e estratégia manual não passam
+ * por aqui (intactos).
  */
 const CANDIDATE_FACTOR = 3;
 const MAX_CANDIDATES = 60;

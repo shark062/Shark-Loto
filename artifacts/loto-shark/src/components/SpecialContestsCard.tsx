@@ -64,17 +64,24 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
       testId={`special-${contest.id}`}
       icon={<LotteryIcon lotteryId={contest.id === "mega-da-virada" ? "mega-da-virada" : contest.lotteryId} />}
       title={contest.name}
-      subtitle={<>{contest.baseName}&nbsp;·&nbsp;{contest.seasonLabel}</>}
+      subtitle={
+        <>
+          {contest.baseName}&nbsp;·&nbsp;
+          {drawDate.getDate()}
+          {drawDate.getDate() === 1 ? "º" : ""} de{" "}
+          {drawDate.toLocaleDateString("pt-BR", { month: "long" })}
+        </>
+      }
       badge={isNext ? (
         <div
           className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0"
           style={{
-            background: `${contest.color}33`,
-            border: `1px solid ${contest.color}80`,
+            background: "#34d39933",
+            border: "1px solid #34d39980",
           }}
         >
-          <Sparkles className="h-3 w-3" style={{ color: contest.color }} />
-          <span style={{ color: contest.color, fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>PRÓXIMO</span>
+          <Sparkles className="h-3 w-3" style={{ color: "#34d399" }} />
+          <span style={{ color: "#34d399", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.08em" }}>PRÓXIMO</span>
         </div>
       ) : undefined}
       prizeLabel={
@@ -94,8 +101,8 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
       glowColor={`${contest.color}4d`}
       prizeTestId={`special-prize-${contest.id}`}
       footerLeft={
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Calendar className="h-3.5 w-3.5 shrink-0" />
+        <div className="flex items-center gap-1.5 text-[13px] leading-snug text-muted-foreground">
+          <Calendar className="h-4 w-4 shrink-0" />
           <span>
             {contestNumber ? `Concurso #${contestNumber} · ` : ""}
             {contestNumber ? "Sorteio " : "Sorteio previsto "}
@@ -109,8 +116,8 @@ function SpecialCard({ special }: { special: UpcomingSpecial }) {
       }
       footerRight={
         <div className="flex items-center gap-1.5">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="font-mono font-bold tabular-nums text-xs text-amber-400">
+          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="font-mono font-bold tabular-nums text-sm text-amber-400">
             {hasCountdown && timeLeft ? formatCountdown(timeLeft) : countdownLabel(daysUntil)}
           </span>
         </div>

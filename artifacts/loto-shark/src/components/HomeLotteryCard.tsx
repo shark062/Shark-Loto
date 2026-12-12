@@ -150,17 +150,18 @@ export default function HomeLotteryCard({
           >
             {hasPrize ? prizeValue : prizeFallback}
           </p>
-          {prizeNote ? (
-            <p className="text-muted-foreground" style={{ fontSize: "0.65rem", marginTop: "4px" }}>
-              {prizeNote}
-            </p>
-          ) : null}
+          {/* Linha secundária sempre presente (reserva ou espaço reservado):
+              todos os cards — especiais e normais — com a mesma altura e o
+              mesmo conjunto de informações, sem inventar valor. */}
+          <p className="text-muted-foreground" style={{ fontSize: "0.75rem", marginTop: "6px" }}>
+            {prizeNote ?? "\u00A0"}
+          </p>
         </div>
 
         {/* ── Concurso/data + Countdown ─────────────────────────────── */}
-        <div className="flex items-center justify-between min-h-[20px]">
-          {footerLeft ?? <div />}
-          {footerRight ?? null}
+        <div className="flex items-center justify-between gap-2 min-h-[20px]">
+          <div className="min-w-0 flex-1">{footerLeft ?? null}</div>
+          <div className="shrink-0">{footerRight ?? null}</div>
         </div>
       </div>
 

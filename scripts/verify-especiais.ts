@@ -261,5 +261,38 @@ check("nenhum nome de especial carrega ano",
 check("data do sorteio continua visível no card",
   card.includes("Sorteio ") && card.includes('year: "numeric"'));
 
+
+// ── Cards normais no padrão do card da Mega da Virada (pedido do Alex) ────
+// Mesmo conjunto de informações, formato e posição: badge PRÓXIMO, prêmio
+// estimado (dados da Caixa), reserva acumulada quando a fonte traz,
+// concurso + data do sorteio e contagem regressiva sempre visível.
+check("card normal tem badge PRÓXIMO no padrão do especial",
+  allLotteries.includes("PRÓXIMO") && allLotteries.includes("Sparkles"));
+check("card normal rotula prêmio (dados da Caixa) como o especial",
+  allLotteries.includes('(dados da Caixa)') && card.includes('(dados da Caixa)'));
+check("card normal mostra Reserva acumulada quando a fonte traz",
+  allLotteries.includes("Reserva acumulada: {reserve} (dados da Caixa)"));
+check("reserva do card normal vem da mesma fonte latest-all, sem stale",
+  allLotteries.includes('"/api/lotteries/latest-all"') &&
+  allLotteries.includes("!l.stale") && allLotteries.includes("specialPrizeReserve"));
+check("card normal mostra concurso + data do sorteio como o especial",
+  allLotteries.includes("Sorteio ") && allLotteries.includes('year: "numeric"'));
+check("contagem do card normal sempre visível (countdownLabel de reserva)",
+  allLotteries.includes("countdownLabel"));
+check("linha secundária sempre presente no card compartilhado (mesma altura)",
+  sharedCard.includes("prizeNote ??"));
+// Formato exato da foto do Alex (card da Mega da Virada): badge PRÓXIMO
+// verde nos dois, subtítulo do especial com a data real do sorteio
+// (01/01/2027 → "1º de janeiro", nunca "31 de dezembro").
+check("badge PRÓXIMO verde idêntico nos cards normal e especial",
+  allLotteries.includes('"#34d399"') && card.includes('"#34d399"'));
+check("subtítulo do especial deriva da data real do sorteio",
+  card.includes("drawDate.getDate()") && !card.includes("contest.seasonLabel"));
+const viradaAtiva = activeSpecialContests(new Date(2026, 11, 11), []);
+check("Mega da Virada sorteia 01/01/2027 (subtítulo 1º de janeiro)",
+  viradaAtiva[0]?.drawDate.getDate() === 1 &&
+  viradaAtiva[0]?.drawDate.getMonth() === 0 &&
+  viradaAtiva[0]?.drawDate.getFullYear() === 2027);
+
 console.log(`\n${passed}/${passed + failed} PASS`);
 if (failed > 0) process.exit(1);
