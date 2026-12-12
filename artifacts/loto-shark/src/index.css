@@ -1495,11 +1495,10 @@ html:not(.light) .sk-app-header {
   backdrop-filter: blur(16px) saturate(160%);
 }
 
-/* Menu inferior nunca cobre o fim do conteúdo: a rolagem reserva o
-   espaço do menu flutuante + respiro (Alex, 2026-12-12). */
+/* Sem menu inferior (Alex, 2026-12-12): rolagem só com safe-area. */
 @media (max-width: 1023px) {
   html {
-    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
@@ -2216,4 +2215,186 @@ html:not(.light) .container .page-title {
   backdrop-filter: blur(24px) saturate(145%);
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.30), inset 18px 18px 30px -18px rgba(56, 189, 248, 0.34), inset -18px -18px 32px -18px rgba(232, 121, 249, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   font-size: 1.15rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CORREÇÕES ALEX 2026-12-12 (prints do aparelho)
+   1) Concurso/data e contagem grudados na faixa do card: respiro maior
+      entre os blocos, texto da esquerda pode quebrar sem sobrepor.
+   2) Borrão/travamento ao rolar: a causa era backdrop-filter aninhado
+      (card 24px + painéis internos 24px + rodapé 20px + inputs/botões/
+      badges 20-24px em toda a tela). Painéis internos ficam sobre o
+      corpo do card, que já desfoca o fundo — tirar o blur deles mantém
+      a aparência de vidro e corta a maior parte do custo de rolagem.
+      Cards principais mantêm vidro fosco real, blur 18px.
+   3) Gaveta do menu hambúrguer à esquerda.
+   ═══════════════════════════════════════════════════════════════════════ */
+.sk-home-card__strip {
+  gap: 0.85rem;
+  padding: 0.55rem 0.8rem;
+}
+.sk-home-card__strip > div:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.sk-home-card__divider {
+  margin-inline: 0.1rem;
+}
+
+/* Vidro real só na camada principal */
+.sk-home-card {
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+}
+html:not(.light) .sk-card:not(.sk-home-card),
+html:not(.light) .glass-card,
+html:not(.light) .glass-panel,
+html:not(.light) .analysis-card {
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+}
+/* Camadas internas/controles: sem backdrop (fundo translúcido + aro
+   luminoso continuam — aparência preservada, rolagem leve) */
+.sk-home-card__prize,
+.sk-home-card__strip,
+.sk-home-card__actions,
+html:not(.light) input,
+html:not(.light) textarea,
+html:not(.light) select,
+html:not(.light) [role="combobox"],
+html:not(.light) .sk-ui-btn,
+html:not(.light) .sk-badge,
+html:not(.light) [role="tablist"],
+html:not(.light) [role="switch"],
+html:not(.light) .bg-white\/5,
+html:not(.light) .bg-white\/10,
+html:not(.light) .bg-slate-900\/50,
+html:not(.light) .bg-slate-900\/80,
+html:not(.light) .bg-slate-800\/30,
+html:not(.light) main:not(.z-40) :is(.bg-white\/5, .bg-white\/10, .bg-muted\/40, .bg-slate-900\/50, .bg-slate-800\/30),
+html:not(.light) main:not(.z-40) :is(.bg-black\/30, .bg-black\/40, .bg-black\/20, .bg-muted\/30, .bg-card\/50) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* Fundo fixo em camada própria do compositor: não repinta na rolagem */
+.app-bg,
+.app-scrim {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+}
+/* Cards fora da tela não custam pintura durante a rolagem */
+.sk-home-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+
+/* Gaveta do menu à esquerda: MESMA receita glass dos cards da Home
+   (Alex, 2026-12-12: "o menu hambúrguer tem que ter a mesma aparência
+   dos cards"). Corpo neutro translúcido (centro quase preto azulado,
+   fundo neon atravessa desfocado), aro luminoso em gradiente
+   (border-box), reflexo diagonal + hot spots de canto (::before/
+   ::after), blur 18px/saturate 140% igual ao card principal — uma
+   camada de vidro só, itens internos sem blur próprio (rolagem leve). */
+.sk-menu-drawer {
+  isolation: isolate;
+  border: 1.5px solid transparent;
+  border-left: none;
+  border-radius: 0 22px 22px 0;
+  background:
+    radial-gradient(118% 88% at 50% 40%, rgba(2, 4, 12, 0.72) 0%, rgba(4, 6, 16, 0.65) 48%, rgba(7, 9, 22, 0.48) 80%, rgba(11, 12, 28, 0.44) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.55) 0%, rgba(5, 7, 18, 0.38) 30%, rgba(6, 8, 20, 0.34) 62%, rgba(11, 10, 25, 0.50) 100%) padding-box,
+    linear-gradient(135deg,
+      rgba(125, 211, 252, 0.95) 0%,
+      rgba(56, 189, 248, 0.72) 18%,
+      rgba(190, 225, 255, 0.34) 38%,
+      rgba(120, 140, 255, 0.14) 54%,
+      rgba(45, 212, 191, 0.78) 76%,
+      rgba(240, 171, 252, 1) 93%,
+      rgba(240, 171, 252, 0.95) 100%) border-box;
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    24px 0 48px rgba(0, 0, 0, 0.55),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 10px 18px -14px rgba(210, 235, 255, 0.16),
+    inset -1.5px 0 0 rgba(45, 212, 191, 0.58),
+    inset 0 -1.5px 0 rgba(232, 121, 249, 0.88),
+    inset 20px 20px 34px -20px rgba(56, 189, 248, 0.40),
+    inset -20px 20px 34px -20px rgba(45, 212, 191, 0.38),
+    inset -20px -20px 36px -20px rgba(232, 121, 249, 0.46),
+    inset 20px -20px 34px -22px rgba(139, 92, 246, 0.26),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  color: #f4f7ff;
+}
+.sk-menu-drawer::before {
+  /* Reflexo especular diagonal, igual ao ::before do card */
+  content: "";
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(86%, 360px);
+  border-radius: 0 22px 22px 0;
+  background:
+    linear-gradient(114deg,
+      transparent 54%,
+      rgba(170, 210, 255, 0.03) 64%,
+      rgba(230, 246, 255, 0.12) 69%,
+      rgba(255, 255, 255, 0.15) 70.5%,
+      rgba(160, 200, 255, 0.04) 75%,
+      transparent 84%),
+    radial-gradient(34% 17% at 84% 0%, rgba(200, 230, 255, 0.09) 0%, transparent 68%),
+    radial-gradient(24% 14% at 0% 0%, rgba(125, 211, 252, 0.30) 0%, transparent 62%),
+    radial-gradient(22% 13% at 100% 100%, rgba(240, 171, 252, 0.28) 0%, transparent 62%),
+    radial-gradient(20% 12% at 100% 0%, rgba(94, 234, 212, 0.22) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 8%);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-menu-drawer::after {
+  /* Hot spots de canto + linha interna de refração, igual ao card */
+  content: "";
+  position: fixed;
+  inset: 1px auto 1px 0;
+  width: calc(min(86%, 360px) - 1px);
+  border-radius: 0 21px 21px 0;
+  background:
+    radial-gradient(11% 7% at 0% 0%, rgba(186, 230, 253, 0.58) 0%, transparent 72%),
+    radial-gradient(30% 18% at 0% 0%, rgba(56, 189, 248, 0.36) 0%, transparent 70%),
+    radial-gradient(11% 7% at 100% 100%, rgba(250, 208, 255, 0.60) 0%, transparent 72%),
+    radial-gradient(30% 18% at 100% 100%, rgba(232, 121, 249, 0.38) 0%, transparent 70%),
+    radial-gradient(10% 6% at 100% 0%, rgba(204, 251, 241, 0.52) 0%, transparent 72%),
+    radial-gradient(25% 15% at 100% 0%, rgba(45, 212, 191, 0.32) 0%, transparent 70%),
+    radial-gradient(22% 13% at 0% 100%, rgba(167, 139, 250, 0.24) 0%, transparent 70%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 8px 16px -10px rgba(255, 255, 255, 0.12),
+    inset 0 -14px 20px -12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+.sk-menu-drawer > * {
+  position: relative;
+  z-index: 2;
+}
+/* Itens do menu: vidro dentro do vidro, como o painel de prêmio do
+   card — fundo translúcido + aro luminoso, sem blur próprio. */
+html:not(.light) .sk-menu-drawer nav a,
+html:not(.light) .sk-menu-drawer [data-testid="theme-toggle"] {
+  border: 1px solid transparent !important;
+  background:
+    radial-gradient(118% 120% at 50% 40%, rgba(2, 4, 12, 0.58) 0%, rgba(4, 6, 16, 0.50) 48%, rgba(7, 9, 22, 0.36) 80%, rgba(11, 12, 28, 0.32) 100%) padding-box,
+    linear-gradient(158deg, rgba(14, 18, 34, 0.42) 0%, rgba(5, 7, 18, 0.26) 30%, rgba(6, 8, 20, 0.22) 62%, rgba(11, 10, 25, 0.38) 100%) padding-box,
+    linear-gradient(135deg, rgba(125, 211, 252, 0.80) 0%, rgba(56, 189, 248, 0.55) 18%, rgba(190, 225, 255, 0.26) 38%, rgba(120, 140, 255, 0.12) 54%, rgba(45, 212, 191, 0.62) 76%, rgba(240, 171, 252, 0.85) 93%, rgba(240, 171, 252, 0.80) 100%) border-box !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 14px 14px 24px -18px rgba(56, 189, 248, 0.30),
+    inset -14px -14px 26px -18px rgba(232, 121, 249, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.light .sk-menu-drawer {
+  background: rgba(255, 255, 255, 0.96);
+  border-right: 1px solid rgba(0, 0, 0, 0.12);
+}
+.light .sk-menu-drawer::before,
+.light .sk-menu-drawer::after {
+  display: none;
 }
