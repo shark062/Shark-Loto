@@ -196,7 +196,7 @@ router.get("/live-status", async (req, res) => {
 // stale/source: dado desatualizado ou indisponível é marcado, nunca
 // apresentado como resultado novo.
 router.get("/latest-all", async (req, res) => {
-  const inWindow = LOTTERIES.some(l => l.isActive && getIsLive(l.drawDays, l.drawTime));
+  const inWindow = LOTTERIES.some(l => l.isActive && getIsLive(l.drawDays, l.drawTime, l.sundayDrawTime));
   const fetchedAt = new Date().toISOString();
 
   const results = await Promise.all(
