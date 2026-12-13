@@ -15,13 +15,14 @@ import { db, userGamesTable } from "@workspace/db";
 import {
   analyzeDraws,
   getLotteryRule,
+  ALL_LOTTERY_RULES,
   hitRateRatio,
   HONESTY_NOTE,
   type GameLogic,
   type GameObjective,
 } from "@workspace/lottery-engine";
 import { runStrategyComparison, runWalkForwardBacktest } from "../lib/backtest";
-import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "../lib/lotteryData";
+import { fetchAnalysisHistoricalDraws as fetchHistoricalDraws, fetchAnalysisLatestDraw as fetchLatestDraw } from "../lib/alternativeAnalysisData";
 import { getOptionalUserId, requireAuth } from "../lib/auth";
 import { parseBody, analysisGamesSchema, learningRunSchema, MAX_GAMES_PER_REQUEST } from "../lib/validation";
 import { runAnalysisPipeline } from "../lib/orchestrator";
@@ -40,7 +41,7 @@ const router = Router();
 router.get("/learning", async (req: Request, res: Response) => {
   const lotteryId = typeof req.query.lotteryId === "string" ? req.query.lotteryId : undefined;
   try {
-    const ids = lotteryId ? [lotteryId] : LOTTERIES.map((l) => l.id);
+    const ids = lotteryId ? [lotteryId] : ALL_LOTTERY_RULES.map((l) => l.id);
     const states = [];
     for (const id of ids) {
       if (!getLotteryRule(id)) {
