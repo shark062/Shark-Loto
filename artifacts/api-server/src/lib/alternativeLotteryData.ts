@@ -29,8 +29,8 @@ const CACHE_TTL_MS = 60_000;
 
 function decodeText(html: string): string {
   return html
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -38,12 +38,12 @@ function decodeText(html: string): string {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function parseMoney(value: string): number {
-  const normalized = value.replace(/[^0-9,.-]/g, "").replace(/\\./g, "").replace(",", ".");
+  const normalized = value.replace(/[^0-9,.-]/g, "").replace(/\./g, "").replace(",", ".");
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -57,8 +57,8 @@ function formatBRL(value: number): string {
 }
 
 function parseContestDate(date: string, time: string): string | null {
-  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(date);
-  if (!match || !/^\\d{2}:\\d{2}:\\d{2}$/.test(time)) return null;
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
+  if (!match || !/^\d{2}:\d{2}:\d{2}$/.test(time)) return null;
   const [, day, month, year] = match;
   const iso = `${year}-${month}-${day}T${time}-03:00`;
   const parsed = new Date(iso);
@@ -69,9 +69,9 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   const source = SOURCES[lotteryId];
   const text = decodeText(html);
 
-  const table = /Tipo\\s+Concurso\\s+Data do Sorteio\\s+(.{0,260}?)\\s+Escolha seus números/i.exec(text)?.[1] ?? "";
+  const table = /Tipo\s+Concurso\s+Data do Sorteio\s+(.{0,260}?)\s+Escolha seus números/i.exec(text)?.[1] ?? "";
   const contestPattern = new RegExp(
-    `\\\\b(${source.contestPrefix}\\\\d+[A-Z]?)\\\\s+(\\\\d{2}/\\\\d{2}/\\\\d{4})\\\\s+(\\\\d{2}:\\\\d{2}:\\\\d{2})`,
+    `\\b(${source.contestPrefix}\\d+[A-Z]?)\\s+(\\d{2}/\\d{2}/\\d{4})\\s+(\\d{2}:\\d{2}:\\d{2})`,
     "i",
   );
   const contest = contestPattern.exec(table);
@@ -79,15 +79,15 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
     throw new Error(`A fonte não apresentou o próximo concurso de ${source.name}.`);
   }
 
-  const maxPrizeMatch = /Prêmio máximo[^.]{0,100}?R\\$\\s*([0-9.]+(?:,[0-9]{2})?)/i.exec(text);
+  const maxPrizeMatch = /Prêmio máximo[^.]{0,100}?R\$\s*([0-9.]+(?:,[0-9]{2})?)/i.exec(text);
   const maxPrize = maxPrizeMatch ? parseMoney(maxPrizeMatch[1]) : 0;
   if (maxPrize <= 0) {
     throw new Error(`A cotação de prêmio de ${source.name} não foi encontrada na fonte.`);
   }
 
-  const minBetMatch = /APOSTAS?\\s+A PARTIR DE\\s+R\\$\\s*([0-9.,]+)/i.exec(text);
+  const minBetMatch = /APOSTAS?\s+A PARTIR DE\s+R\$\s*([0-9.,]+)/i.exec(text);
   const minBet = minBetMatch ? parseMoney(minBetMatch[1]) : null;
-  const rulesMatch = /Escolha de\\s*(\\d+)\\s*a\\s*(\\d+)\\s*números\\s*\\(de\\s*0?1\\s*até\\s*(\\d+)\\)/i.exec(text);
+  const rulesMatch = /Escolha de\s*(\d+)\s*a\s*(\d+)\s*números\s*\(de\s*0?1\s*até\s*(\d+)\)/i.exec(text);
   const drawDate = parseContestDate(contest[2], contest[3]);
   const stale = !drawDate || new Date(drawDate).getTime() <= Date.now();
 
