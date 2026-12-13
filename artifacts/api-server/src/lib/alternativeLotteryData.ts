@@ -157,7 +157,7 @@ export async function fetchAlternativeDrawInfo(
     if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate || !rule?.drawTime) {
       throw new Error(`A CAIXA não informou o próximo concurso e calendário de ${source.name}.`);
     }
-    const dateMatch = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(nextDate);
+    const dateMatch = /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})$/.exec(nextDate);
     if (!dateMatch) throw new Error(`Data oficial inválida para ${source.name}.`);
     const [, day, month, year] = dateMatch;
     const nextDraw = new Date(`${year}-${month}-${day}T${rule.drawTime}:00-03:00`);
