@@ -117,7 +117,7 @@ export async function getNextDraw(lotteryId: string) {
     return {
       contestNumber:  data.contestNumber,
       drawDate:       data.drawDate,
-      drawTime:       data.drawTime ?? "20:50",
+      drawTime:       data.drawTime ?? "21:00",
       timeRemaining:  data.timeRemaining,
       estimatedPrize: data.estimatedPrize,
       isLive:         data.isLive ?? false,
