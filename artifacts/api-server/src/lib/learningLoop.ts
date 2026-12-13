@@ -5,8 +5,8 @@
  * LEARNING_LOOP_MINUTES (padrão 5; 0 desliga) e uma vez ~30s após o boot
  * (catch-up), para cada modalidade:
  *
- *  1. Busca o último resultado (sem cache dentro da janela de sorteio
- *     19:50–22:00 America/Sao_Paulo; sorteio oficial às 20:50).
+ *  1. Busca o último resultado sem cache nas janelas de publicação em
+ *     America/Sao_Paulo: 20:00–22:10 nos dias regulares e 10:00–12:10 aos domingos.
  *     Resultado fresco é persistido.
  *  2. Catch-up: concursos pendentes em draw_history (instância dormiu e
  *     perdeu o sorteio) são aprendidos em ordem; concursos com sondas ou
@@ -77,7 +77,7 @@ const PROBE_LOGICS: GameLogic[] = [
   "balanced", "balanced", "balanced",
 ];
 
-/** Janela de sorteio 19:50–22:00 em America/Sao_Paulo (sorteio às 20:50). */
+/** Janelas de publicação: 20:00–22:10 nos dias regulares e 10:00–12:10 aos domingos. */
 export function isInDrawWindow(now: Date): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Sao_Paulo",
@@ -87,8 +87,14 @@ export function isInDrawWindow(now: Date): boolean {
   }).formatToParts(now);
   const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "short",
+  }).format(now);
   const minutes = hour * 60 + minute;
-  return minutes >= 19 * 60 + 50 && minutes <= 22 * 60;
+  const regularDrawWindow = minutes >= 20 * 60 && minutes <= 22 * 60 + 10;
+  const sundayDrawWindow = weekday === "Sun" && minutes >= 10 * 60 && minutes <= 12 * 60 + 10;
+  return regularDrawWindow || sundayDrawWindow;
 }
 
 function drawNumbers(latest: LatestDraw): number[] {
