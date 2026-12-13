@@ -1,3 +1,4 @@
+import { fetchLatestDraw, LOTTERIES } from "./lotteryData";
 export type AlternativeLotteryId = "super6" | "super5" | "lotinha" | "chispaloto";
 
 export interface AlternativeDrawInfo {
@@ -26,6 +27,15 @@ const SOURCES: Record<AlternativeLotteryId, { name: string; pageId: number; cont
 
 const cache = new Map<AlternativeLotteryId, { value: AlternativeDrawInfo; expiresAt: number }>();
 const CACHE_TTL_MS = 60_000;
+
+// As extrações oficiais da CAIXA determinam concurso e calendário destas
+// modalidades. A premiação máxima permanece separada, vinda do SuperJogo.
+const CAIXA_SOURCE: Partial<Record<AlternativeLotteryId, string>> = {
+  lotinha: "lotofacil",
+  super6: "megasena",
+  super5: "quina",
+};
+
 
 function decodeText(html: string): string {
   return html
@@ -135,6 +145,31 @@ export async function fetchAlternativeDrawInfo(
   if (!html || html.length < 1000) throw new Error(`Resposta inválida da fonte de ${source.name}.`);
 
   const value = extractInfo(html, id);
+  const caixaLotteryId = CAIXA_SOURCE[id];
+  if (caixaLotteryId) {
+    const official = await fetchLatestDraw(caixaLotteryId);
+    if (!official || official.stale) {
+      throw new Error(`Resultado oficial da CAIXA indisponível ou desatualizado para ${source.name}.`);
+    }
+    const nextContest = Number(official.numeroConcursoProximo);
+    const nextDate = official.dataProximoConcurso;
+    const rule = LOTTERIES.find((item) => item.id === caixaLotteryId);
+    if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate || !rule?.drawTime) {
+      throw new Error(`A CAIXA não informou o próximo concurso e calendário de ${source.name}.`);
+    }
+    const dateMatch = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(nextDate);
+    if (!dateMatch) throw new Error(`Data oficial inválida para ${source.name}.`);
+    const [, day, month, year] = dateMatch;
+    const nextDraw = new Date(`${year}-${month}-${day}T${rule.drawTime}:00-03:00`);
+    if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
+      throw new Error(`A data oficial do próximo sorteio de ${source.name} precisa ser atualizada.`);
+    }
+    value.contestNumber = String(nextContest);
+    value.drawDate = nextDraw.toISOString();
+    value.drawTime = rule.drawTime;
+    value.stale = false;
+    value.sourceUrl = `https://loterias.caixa.gov.br/Paginas/${caixaLotteryId === "megasena" ? "mega-sena" : caixaLotteryId}.aspx`;
+  }
   cache.set(id, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   return value;
 }
