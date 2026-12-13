@@ -26,30 +26,33 @@ export interface LotteryRule {
   drawCount: number;
   drawDays: string[];
   drawTime: string;
+  /** Horário de Brasília aplicável aos sorteios de domingo, quando diferente. */
+  sundayDrawTime?: string;
   isActive: boolean;
   gridCols: number;
   minHits: number;
 }
 
-// Calendário de sorteio conferido em 09/12/2026 contra a fonte superfacil
-// (último/próximo concurso de cada modalidade) + fontes concordantes:
-// sem sorteio aos sábados — o concurso de sábado passou para domingo.
-// drawTime 20:50 em todos os dias por definição do Alex (fontes citam o
-// sorteio de domingo às 11h — incerteza sinalizada, horário NÃO alterado).
-// Cópias no frontend (caixaApi.ts, lotteryConstants.ts) devem manter os
-// mesmos drawDays.
+// Horários regulares em Brasília: 21h nos dias úteis e 11h aos domingos
+// para as modalidades que possuem sessão dominical. Datas especiais devem
+// respeitar o cronograma mensal publicado pela CAIXA.
 export const LOTTERIES: LotteryRule[] = [
-  { id: "megasena", displayName: "Mega-Sena", emoji: "💎", minNumbers: 6, maxNumbers: 15, totalNumbers: 60, startNumber: 1, drawCount: 6, drawDays: ["Ter", "Qui", "Dom"], drawTime: "20:50", isActive: true, gridCols: 10, minHits: 4 },
-  { id: "lotofacil", displayName: "Lotofácil", emoji: "⭐", minNumbers: 15, maxNumbers: 20, totalNumbers: 25, startNumber: 1, drawCount: 15, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "20:50", isActive: true, gridCols: 5, minHits: 11 },
-  { id: "quina", displayName: "Quina", emoji: "🪙", minNumbers: 5, maxNumbers: 15, totalNumbers: 80, startNumber: 1, drawCount: 5, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "20:50", isActive: true, gridCols: 10, minHits: 2 },
-  { id: "lotomania", displayName: "Lotomania", emoji: "♾️", minNumbers: 50, maxNumbers: 50, totalNumbers: 100, startNumber: 0, drawCount: 20, drawDays: ["Seg", "Qua", "Sex"], drawTime: "20:50", isActive: true, gridCols: 10, minHits: 15 },
-  { id: "duplasena", displayName: "Dupla Sena", emoji: "👑", minNumbers: 6, maxNumbers: 15, totalNumbers: 50, startNumber: 1, drawCount: 6, drawDays: ["Seg", "Qua", "Sex"], drawTime: "20:50", isActive: true, gridCols: 10, minHits: 3 },
-  { id: "timemania", displayName: "Timemania", emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80, startNumber: 1, drawCount: 7, drawDays: ["Ter", "Qui", "Dom"], drawTime: "20:50", isActive: true, gridCols: 10, minHits: 3 },
-  { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7, maxNumbers: 15, totalNumbers: 31, startNumber: 1, drawCount: 7, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "20:50", isActive: true, gridCols: 5, minHits: 4 },
-  { id: "supersete", displayName: "Super Sete", emoji: "7️⃣", minNumbers: 7, maxNumbers: 7, totalNumbers: 10, startNumber: 0, drawCount: 7, drawDays: ["Seg", "Qua", "Sex"], drawTime: "20:50", isActive: true, gridCols: 5, minHits: 3 },
+  { id: "megasena", displayName: "Mega-Sena", emoji: "💎", minNumbers: 6, maxNumbers: 15, totalNumbers: 60, startNumber: 1, drawCount: 6, drawDays: ["Ter", "Qui", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 10, minHits: 4 },
+  { id: "lotofacil", displayName: "Lotofácil", emoji: "⭐", minNumbers: 15, maxNumbers: 20, totalNumbers: 25, startNumber: 1, drawCount: 15, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 5, minHits: 11 },
+  { id: "quina", displayName: "Quina", emoji: "🪙", minNumbers: 5, maxNumbers: 15, totalNumbers: 80, startNumber: 1, drawCount: 5, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 10, minHits: 2 },
+  { id: "lotomania", displayName: "Lotomania", emoji: "♾️", minNumbers: 50, maxNumbers: 50, totalNumbers: 100, startNumber: 0, drawCount: 20, drawDays: ["Seg", "Qua", "Sex"], drawTime: "21:00", isActive: true, gridCols: 10, minHits: 15 },
+  { id: "duplasena", displayName: "Dupla Sena", emoji: "👑", minNumbers: 6, maxNumbers: 15, totalNumbers: 50, startNumber: 1, drawCount: 6, drawDays: ["Seg", "Qua", "Sex"], drawTime: "21:00", isActive: true, gridCols: 10, minHits: 3 },
+  { id: "timemania", displayName: "Timemania", emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80, startNumber: 1, drawCount: 7, drawDays: ["Ter", "Qui", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 10, minHits: 3 },
+  { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7, maxNumbers: 15, totalNumbers: 31, startNumber: 1, drawCount: 7, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 5, minHits: 4 },
+  { id: "supersete", displayName: "Super Sete", emoji: "7️⃣", minNumbers: 7, maxNumbers: 7, totalNumbers: 10, startNumber: 0, drawCount: 7, drawDays: ["Seg", "Qua", "Sex"], drawTime: "21:00", isActive: true, gridCols: 5, minHits: 3 },
 ];
 
 export const LOTTERY_IDS = LOTTERIES.map((l) => l.id);
+
+/** Horário correto para um dia da semana (0=domingo), sempre em Brasília. */
+export function getDrawTimeForWeekday(rule: LotteryRule, weekday: number): string {
+  return weekday === 0 && rule.sundayDrawTime ? rule.sundayDrawTime : rule.drawTime;
+}
 
 export function getLotteryRule(lotteryId: string): LotteryRule | undefined {
   return LOTTERIES.find((l) => l.id === lotteryId);
