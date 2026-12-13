@@ -242,8 +242,10 @@ export const LOTTERY_CONFIGS: Record<string, LotteryConfig> = {
     maxNumbers: 14,
     totalNumbers: 3,
     startNumber: 1,
-    drawDays: ['Segunda'],
-    drawTime: '21:00',
+    // Loteca não possui horário fixo de sorteio: depende dos jogos da grade.
+    // A CAIXA informa encerramento das apostas às 14h de sábado.
+    drawDays: [],
+    drawTime: 'Variável',
     isActive: true,
     apiEndpoint: 'loteca',
     prizeCategories: [
