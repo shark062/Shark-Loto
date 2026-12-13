@@ -75,6 +75,26 @@ function parseContestDate(date: string, time: string): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
+function scheduledDrawTime(text: string, date: string): string | null {
+  const dateMatch = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(date);
+  if (!dateMatch) return null;
+  const [, day, month, year] = dateMatch;
+  const weekday = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay();
+
+  // Chispaloto tem grade independente, todos os dias às 18h.
+  const daily = /Sorteios:\\s*Todos os dias,?\\s*às\\s*(\\d{1,2})h(\\d{2})?/i.exec(text);
+  if (daily) return `${daily[1].padStart(2, "0")}:${(daily[2] ?? "00").padStart(2, "0")}`;
+
+  // Nas outras três modalidades, a página separa o horário normal do domingo.
+  if (weekday === 0) {
+    const sunday = /Encerramento aos domingos[\\s\\S]{0,180}?Horário do sorteio:\\s*(\\d{1,2})h(\\d{2})?/i.exec(text);
+    if (sunday) return `${sunday[1].padStart(2, "0")}:${(sunday[2] ?? "00").padStart(2, "0")}`;
+  }
+  const regular = /Horário do sorteio:\\s*(\\d{1,2})h(\\d{2})?/i.exec(text);
+  if (regular) return `${regular[1].padStart(2, "0")}:${(regular[2] ?? "00").padStart(2, "0")}`;
+  return null;
+}
+
 function extractInfo(html: string, lotteryId: AlternativeLotteryId): AlternativeDrawInfo {
   const source = SOURCES[lotteryId];
   const text = decodeText(html);
@@ -98,7 +118,9 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   const minBetMatch = /APOSTAS?\s+A PARTIR DE\s+R\$\s*([0-9.,]+)/i.exec(text);
   const minBet = minBetMatch ? parseMoney(minBetMatch[1]) : null;
   const rulesMatch = /Escolha de\s*(\d+)\s*a\s*(\d+)\s*números\s*\(de\s*0?1\s*até\s*(\d+)\)/i.exec(text);
-  const drawDate = parseContestDate(contest[2], contest[3]);
+  const scheduleTime = scheduledDrawTime(text, contest[2]);
+  if (!scheduleTime) throw new Error(`O horário efetivo do sorteio de ${source.name} não foi encontrado na descrição oficial da plataforma.`);
+  const drawDate = parseContestDate(contest[2], scheduleTime);
   const stale = !drawDate || new Date(drawDate).getTime() <= Date.now();
 
   return {
@@ -106,7 +128,7 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
     displayName: source.name,
     contestNumber: contest[1].toUpperCase(),
     drawDate: stale ? null : drawDate,
-    drawTime: contest[3].slice(0, 5),
+    drawTime: scheduleTime,
     prizeDisplay: `Até ${formatBRL(maxPrize)}`,
     maxPrize,
     minimumBet: minBet,
@@ -162,7 +184,7 @@ export async function fetchAlternativeDrawInfo(
     }
     const nextContest = Number(official.numeroConcursoProximo);
     const nextDate = official.dataProximoConcurso;
-    if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate || !value.drawTime) {
+    if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate) {
       throw new Error(`A CAIXA não informou o próximo concurso/data ou a plataforma não informou o horário de ${source.name}.`);
     }
     const dateMatch = /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})$/.exec(nextDate);
@@ -172,7 +194,8 @@ export async function fetchAlternativeDrawInfo(
     // específica da modalidade na plataforma. Não usar rule.drawTime fixo:
     // Lotinha/Super 5/Super 6 podem ter sessão dominical às 11h e sessões
     // regulares às 21h, conforme o calendário publicado.
-    const scheduleTime = value.drawTime;
+    const scheduleTime = scheduledDrawTime(text, nextDate);
+    if (!scheduleTime) throw new Error(`O horário efetivo do próximo sorteio de ${source.name} não foi encontrado para a data oficial.`);
     const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
     if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
       throw new Error(`A data/horário do próximo sorteio de ${source.name} precisa ser atualizada.`);
