@@ -301,7 +301,39 @@ router.get("/:id/draws/:extra", drawsHandler);
 
 // GET /api/lotteries/:id/next-draw
 router.get("/:id/next-draw", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lotteryId = req.params.id;
+  const lottery = LOTTERIES.find(l => l.id === lotteryId);
+  if (!lottery && getLotteryRule(lotteryId)) {
+    try {
+      const info = await fetchAlternativeDrawInfo(lotteryId);
+      if (!info.drawDate || info.stale) {
+        res.status(503).json({ message: "Próximo sorteio indisponível ou desatualizado.", stale: info.stale, source: info.sourceUrl });
+        return;
+      }
+      const drawDate = new Date(info.drawDate);
+      const diff = Math.max(0, drawDate.getTime() - Date.now());
+      res.json({
+        contestNumber: info.contestNumber.replace(/^[A-Z]+/i, ""),
+        drawDate: info.drawDate,
+        drawTime: info.drawTime,
+        timeRemaining: {
+          days: Math.floor(diff / 86400000),
+          hours: Math.floor((diff % 86400000) / 3600000),
+          minutes: Math.floor((diff % 3600000) / 60000),
+          seconds: Math.floor((diff % 60000) / 1000),
+        },
+        estimatedPrize: "—",
+        platformMaxPrize: info.prizeDisplay,
+        isLive: diff === 0,
+        accumulated: false,
+        source: info.sourceUrl,
+        stale: info.stale,
+      });
+    } catch (error) {
+      res.status(503).json({ message: error instanceof Error ? error.message : "Dados da modalidade indisponíveis." });
+    }
+    return;
+  }
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
 
   try {
