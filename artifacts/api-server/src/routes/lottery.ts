@@ -341,7 +341,7 @@ router.get("/:id/next-draw", async (req, res) => {
     res.json({
       contestNumber,
       drawDate: nextDrawDate.toISOString(),
-      drawTime: lottery.drawTime,
+      drawTime: (() => { const weekday = new Date(nextDrawDate.getTime() - 3 * 60 * 60 * 1000).getUTCDay(); return timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday); })(),
       timeRemaining: { days, hours, minutes, seconds },
       estimatedPrize,
       isLive,
@@ -364,7 +364,7 @@ router.get("/:id/next-draw", async (req, res) => {
       // `nextDraw?.contestNumber || "---"`).
       contestNumber: null,
       drawDate: nextDrawDate.toISOString(),
-      drawTime: lottery.drawTime,
+      drawTime: (() => { const weekday = new Date(nextDrawDate.getTime() - 3 * 60 * 60 * 1000).getUTCDay(); return timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday); })(),
       timeRemaining: { days, hours, minutes, seconds },
       estimatedPrize: 'R$ 0,00',
       isLive,
