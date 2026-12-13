@@ -148,8 +148,17 @@ export async function fetchAlternativeDrawInfo(
   const caixaLotteryId = CAIXA_SOURCE[id];
   if (caixaLotteryId) {
     const official = await fetchLatestDraw(caixaLotteryId);
-    if (!official || official.stale || official.source !== "caixa-principal") {
-      throw new Error(`Resultado oficial da CAIXA indisponível ou desatualizado para ${source.name}.`);
+    // A API principal da CAIXA pode bloquear requisições do Render (HTTP 403).
+    // fetchLatestDraw usa mirrors que reproduzem os concursos da CAIXA e valida
+    // a atualidade pelo calendário. Aceitamos esses mirrors somente quando
+    // o dado está fresco; nunca usamos cache expirado nem fallback estático.
+    if (
+      !official ||
+      official.stale ||
+      official.source === "static-fallback" ||
+      official.source === "cache-expirado"
+    ) {
+      throw new Error(`Resultado da CAIXA indisponível ou desatualizado para ${source.name}.`);
     }
     const nextContest = Number(official.numeroConcursoProximo);
     const nextDate = official.dataProximoConcurso;
