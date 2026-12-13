@@ -148,7 +148,7 @@ export async function fetchAlternativeDrawInfo(
   const caixaLotteryId = CAIXA_SOURCE[id];
   if (caixaLotteryId) {
     const official = await fetchLatestDraw(caixaLotteryId);
-    if (!official || official.stale) {
+    if (!official || official.stale || official.source !== "caixa-principal") {
       throw new Error(`Resultado oficial da CAIXA indisponível ou desatualizado para ${source.name}.`);
     }
     const nextContest = Number(official.numeroConcursoProximo);
