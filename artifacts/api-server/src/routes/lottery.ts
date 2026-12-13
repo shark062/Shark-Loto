@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
+import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
 
 const router = Router();
 
@@ -255,6 +256,23 @@ router.get("/latest-all", async (req, res) => {
   );
 
   res.json({ lotteries: results, fetchedAt, inWindow });
+});
+
+// GET /api/lotteries/alternativas/:id/info — dados atuais das quatro modalidades
+// independentes, raspados da página pública da plataforma de resultados.
+// O cache é curto e a fonte nunca é substituída por valores simulados.
+router.get("/alternativas/:id/info", async (req, res) => {
+  try {
+    const info = await fetchAlternativeDrawInfo(
+      req.params.id,
+      { bypassCache: req.query.refresh === "1" },
+    );
+    res.setHeader("Cache-Control", "public, max-age=30");
+    res.json(info);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Fonte temporariamente indisponível.";
+    res.status(503).json({ message, source: "superjogo.loteriabr.com" });
+  }
 });
 
 // GET /api/lotteries/:id

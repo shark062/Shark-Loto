@@ -9,6 +9,42 @@ import {
 } from "@/lib/caixaApi";
 import { apiFetch } from "@/lib/queryClient";
 
+export interface AlternativeDrawInfo {
+  lotteryId: string;
+  displayName: string;
+  contestNumber: string;
+  drawDate: string | null;
+  drawTime: string | null;
+  prizeDisplay: string;
+  maxPrize: number;
+  minimumBet: number | null;
+  minNumbers: number | null;
+  maxNumbers: number | null;
+  totalNumbers: number | null;
+  sourceUrl: string;
+  fetchedAt: string;
+  stale: boolean;
+}
+
+export function useAlternativeDrawInfo(lotteryId?: string) {
+  return useQuery<AlternativeDrawInfo>({
+    queryKey: ["/api/lotteries/alternativas", lotteryId],
+    queryFn: async () => {
+      const response = await apiFetch(`/api/lotteries/alternativas/${lotteryId}/info`);
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.message || "Informações da modalidade indisponíveis.");
+      }
+      return response.json();
+    },
+    enabled: !!lotteryId,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+}
+
 export function useLotteryTypes() {
   return useQuery<LotteryType[]>({
     queryKey: ["caixa/lotteries"],
