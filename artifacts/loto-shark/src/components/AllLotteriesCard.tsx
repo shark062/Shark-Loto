@@ -218,7 +218,7 @@ export default function AllLotteriesCard() {
   // Nesta seção elas são renderizadas abaixo, em uma lista separada; filtra-as
   // aqui para impedir cards duplicados.
   const alternativeIds = new Set(["super6", "super5", "lotinha", "chispaloto"]);
-  const standardLotteryTypes = lotteryTypes.filter((lottery) => !alternativeIds.has(lottery.id));
+  const standardLotteryTypes = (lotteryTypes ?? []).filter((lottery) => !alternativeIds.has(lottery.id));
 
   const reserveByLottery = new Map(
     (latestAll?.lotteries ?? [])
