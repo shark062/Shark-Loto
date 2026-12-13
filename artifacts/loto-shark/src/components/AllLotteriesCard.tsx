@@ -214,6 +214,12 @@ export default function AllLotteriesCard() {
     staleTime: 60_000,
     refetchInterval: 300_000,
   });
+  // ALL_LOTTERY_RULES já inclui as quatro modalidades alternativas.
+  // Nesta seção elas são renderizadas abaixo, em uma lista separada; filtra-as
+  // aqui para impedir cards duplicados.
+  const alternativeIds = new Set(["super6", "super5", "lotinha", "chispaloto"]);
+  const standardLotteryTypes = (lotteryTypes ?? []).filter((lottery) => !alternativeIds.has(lottery.id));
+
   const reserveByLottery = new Map(
     (latestAll?.lotteries ?? [])
       .filter((l) => l.available && !l.stale && l.specialPrizeReserve)
@@ -264,13 +270,13 @@ export default function AllLotteriesCard() {
           </div>
         </div>
         <span className="sk-topbar__selector">
-          {lotteryTypes.length + alternativeLotteries.length} modalidades
+          {standardLotteryTypes.length + alternativeLotteries.length} modalidades
         </span>
       </div>
 
       {/* Grid responsivo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {lotteryTypes.map((lottery) => (
+        {standardLotteryTypes.map((lottery) => (
           <SingleLotteryCard key={lottery.id} lottery={lottery} reserve={reserveByLottery.get(lottery.id) ?? null} />
         ))}
         {alternativeLotteries.map((lottery) => (

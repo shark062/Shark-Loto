@@ -249,6 +249,7 @@ router.get("/alternativas/:id/info", async (req, res) => {
     res.json(info);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Fonte temporariamente indisponível.";
+    console.error(`[AlternativeLotteryInfo] ${req.params.id}: ${message}`, error);
     res.status(503).json({ message, source: "superjogo.loteriabr.com" });
   }
 });
