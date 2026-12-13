@@ -90,7 +90,7 @@ function scheduledDrawTime(text: string, date: string): string | null {
   // A descrição pode publicar dois horários: sessão regular e sessão
   // dominical. A tabela da grade traz o fechamento das apostas e não serve
   // para determinar o horário do sorteio.
-  const scheduleMatches = [...text.matchAll(/Horário do sorteio:\\s*(\\d{1,2})h(\\d{2})?/gi)];
+  const scheduleMatches = [...text.matchAll(/Horário do sorteio:\s*(\d{1,2})h(\d{2})?/gi)];
   if (scheduleMatches.length > 0) {
     const selected = weekday === 0
       ? scheduleMatches[scheduleMatches.length - 1]
@@ -106,7 +106,7 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
 
   const table = /Tipo\s+Concurso\s+Data do Sorteio\s+(.{0,260}?)\s+Escolha seus números/i.exec(text)?.[1] ?? "";
   const contestPattern = new RegExp(
-    `\\b(${source.contestPrefix}\\d+[A-Z]?)\\s+(\\d{2}/\\d{2}/\\d{4})\\s+(\\d{2}:\\d{2}:\\d{2})`,
+    `\\b(${source.contestPrefix}\d+[A-Z]?)\s+(\d{2}/\d{2}/\d{4})\s+(\d{2}:\d{2}:\d{2})`,
     "i",
   );
   const contest = contestPattern.exec(table);
