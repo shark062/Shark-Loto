@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { LotteryType, LotteryDraw, NextDrawInfo, NumberFrequency, UserStats } from "@/types/lottery";
 import {
-  LOTTERIES,
   getLotteryDraws,
   getNextDraw,
   getPrizes,
