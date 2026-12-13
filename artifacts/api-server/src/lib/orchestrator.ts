@@ -28,7 +28,8 @@ import {
   type LotteryAnalysis,
   type SuggestedGame,
 } from "@workspace/lottery-engine";
-import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "./lotteryData";
+import { LOTTERIES } from "./lotteryData";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "./alternativeAnalysisData";
 import { callBestProvider } from "./aiProviders";
 import { logger } from "./logger";
 import { parsePrizeTiers, prizeExtrasFromDraw } from "./prize";
@@ -110,8 +111,8 @@ export async function runAnalysisPipeline(
   const rule = getLotteryRule(lotteryId);
   if (!rule) throw new Error(`Loteria não encontrada: ${lotteryId}`);
 
-  const latest = await fetchLatestDraw(lotteryId);
-  const draws = await fetchHistoricalDraws(lotteryId, 30);
+  const latest = await fetchAnalysisLatestDraw(lotteryId);
+  const draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
   const latestContest = latest?.numero ?? latest?.contestNumber ?? null;
   const latestNumbers = latest?.dezenas?.map(Number) ?? latest?.listaDezenas?.map(Number) ?? [];
   const stale = latest?.stale ?? draws.length === 0;
@@ -172,12 +173,12 @@ export async function runAnalysisPipeline(
       // (fetchDrawByContest, concurso exato).
       // Concurso novo → confere jogos do sistema e re-pesa o aprendizado
       // (uma única vez por concurso — guarda no learningStore).
-      if (isNewContest && latestContest && latestNumbers.length > 0) {
+      if (isNewContest && latestContest && latestNumbers.length > 0 && !latest?.stale) {
         const scored = await scoreEngineGamesAndReweight(
           lotteryId,
           latestNumbers,
           latestContest,
-          latest ? parsePrizeTiers(latest) : undefined,
+          latest && !["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? parsePrizeTiers(latest) : undefined,
           latest ? prizeExtrasFromDraw(lotteryId, latest) : undefined,
         );
         learning = { state: scored.state, events: scored.events };

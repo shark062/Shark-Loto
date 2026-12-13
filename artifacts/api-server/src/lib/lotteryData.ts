@@ -1,5 +1,6 @@
 import {
   LOTTERIES as ENGINE_LOTTERIES,
+  ALL_LOTTERY_RULES,
   analyzeDraws,
   getLotteryRule as getEngineRule,
   type LotteryRule as EngineLotteryRule,
@@ -229,15 +230,17 @@ function nextDrawDateStr(rule: EngineLotteryRule, from: Date): string | null {
 function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null {
   const days = rule.drawDays.map(d => DAY_MAP[d.toLowerCase()] ?? -1).filter(d => d >= 0);
   if (days.length === 0) return null;
-  const [h, m] = rule.drawTime.split(':').map(Number);
-  const drawMinutes = h * 60 + m;
-  // "Hoje" em Brasília (UTC-3)
+  // "Hoje" em Brasília (UTC-3). Domingo pode ter horário próprio (11h).
   const brazilNow = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   const todayMin = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
   for (let back = 0; back <= 7; back++) {
     const cand = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate() - back));
-    if (!days.includes(cand.getUTCDay())) continue;
-    // No dia do sorteio, só conta depois de drawTime + 30 min (publicação)
+    const weekday = cand.getUTCDay();
+    if (!days.includes(weekday)) continue;
+    const drawTime = weekday === 0 && rule.sundayDrawTime ? rule.sundayDrawTime : rule.drawTime;
+    const [h, m] = drawTime.split(':').map(Number);
+    const drawMinutes = h * 60 + m;
+    // No dia do sorteio, só conta depois do horário + 30 min (publicação).
     if (back === 0 && todayMin < drawMinutes + 30) continue;
     return cand;
   }
@@ -523,20 +526,22 @@ export async function fetchDrawByContest(
 
 export async function fetchHistoricalDraws(lotteryId: string, count: number = 30): Promise<number[][]> {
   const cached = cache[lotteryId];
+  // Consulta primeiro o último concurso: se saiu resultado novo, invalida o
+  // histórico antigo mesmo dentro do TTL. Isso mantém a análise sincronizada
+  // com a publicação da fonte, sem esperar 30 minutos.
+  const latest = await fetchLatestDraw(lotteryId);
+  if (!latest) return cached?.draws.slice(0, count) || [];
+  const latestContest = latest.numero || latest.contestNumber || 0;
 
-  // Cache válido apenas se tem sorteios suficientes E não expirou
+  // Cache só é válido se contém o concurso mais recente confirmado pela fonte.
   if (
     cached &&
+    cached.latestContest === latestContest &&
     Date.now() - cached.fetchedAt < CACHE_TTL &&
     cached.draws.length >= count
   ) {
     return cached.draws.slice(0, count);
   }
-
-  const latest = await fetchLatestDraw(lotteryId);
-  if (!latest) return cached?.draws.slice(0, count) || [];
-
-  const latestContest = latest.numero || latest.contestNumber || 0;
   const latestNums = latest.dezenas?.map(Number) || latest.listaDezenas?.map(Number) || [];
   const draws: number[][] = latestNums.length > 0 ? [latestNums] : [];
 

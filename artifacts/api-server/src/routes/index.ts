@@ -6,6 +6,7 @@ import { Request, Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, fetchDrawByContest, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
   analyzeDraws,
@@ -13,6 +14,7 @@ import {
   getAlternativeRow,
   getAlternativeTable,
   getLotteryRule,
+  ALL_LOTTERY_RULES,
   overlapCap,
   rankGamesByConstruction,
   selectDiversified,
@@ -133,11 +135,11 @@ router.get("/lottery/games", async (req: Request, res: Response) => {
     };
 
     if (type) {
-      if (!LOTTERIES.some(l => l.id === type)) {
+      if (!getLotteryRule(type)) {
         res.status(404).json({ message: "Loteria não encontrada" });
         return;
       }
-      const data = await fetchLatestDraw(type);
+      const data = await fetchAnalysisLatestDraw(type);
       if (!data) {
         res.status(503).json({ message: "Resultados indisponíveis no momento" });
         return;
@@ -147,8 +149,8 @@ router.get("/lottery/games", async (req: Request, res: Response) => {
     }
 
     const results = await Promise.allSettled(
-      LOTTERIES.map(async l => {
-        const d = await fetchLatestDraw(l.id);
+      ALL_LOTTERY_RULES.map(async l => {
+        const d = await fetchAnalysisLatestDraw(l.id);
         return d ? toGame(l.id, d) : null;
       }),
     );
@@ -197,11 +199,11 @@ router.get("/lottery/latest/:type", async (req: Request, res: Response) => {
 router.get("/lottery/analyze/:type", async (req: Request, res: Response) => {
   try {
     const type = req.params.type as string;
-    const lottery = LOTTERIES.find(l => l.id === type);
+    const lottery = getLotteryRule(type);
     const totalNumbers = lottery?.totalNumbers || 60;
     const startNumber  = lottery?.startNumber ?? 1;
 
-    const draws = await fetchHistoricalDraws(type, 30);
+    const draws = await fetchAnalysisHistoricalDraws(type, 30);
     if (draws.length === 0) {
       res.json({
         recommendation: 'Dados insuficientes para análise. Tente novamente em instantes.',
@@ -1006,7 +1008,8 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     return;
   }
 
-  const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
+  const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? "engine" : strategy;
   // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
   // qualquer quantidade acima do padrão, inclusive todas as dezenas).
   const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
@@ -1020,7 +1023,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
 
   try {
     // SEMPRE busca os 30 últimos sorteios reais para TODAS as estratégias
-    const draws     = await fetchHistoricalDraws(lotteryId, 30);
+    const draws     = await fetchAnalysisHistoricalDraws(lotteryId, 30);
     const drawsUsed = draws.length;
 
     if (drawsUsed < 2) {
@@ -1052,8 +1055,8 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     // Diversificação: candidatos extras (3×, teto 60) e seleção final com
     // teto de sobreposição par a par. Só os selecionados são persistidos;
     // totalCandidatos/totalValidados descrevem o pool de candidatos.
-    const candidateCount = candidateCountFor(count, strategy);
-    if (strategy === 'engine') {
+    const candidateCount = candidateCountFor(count, effectiveStrategy);
+    if (effectiveStrategy === 'engine') {
       const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
       const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
       jogos = selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective);
@@ -1075,9 +1078,10 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     let nextContestNumber: number | null = null;
     let nextDrawDate: string | null = null;
     try {
-      const latestDraw = await fetchLatestDraw(lotteryId);
+      const latestDraw = await fetchAnalysisLatestDraw(lotteryId);
       if (latestDraw) {
-        nextContestNumber = latestDraw.numeroConcursoProximo ?? ((latestDraw.numero ?? 0) + 1);
+        const declaredNext = latestDraw.numeroConcursoProximo ?? (lotteryId === "chispaloto" ? 0 : ((latestDraw.numero ?? 0) + 1));
+        nextContestNumber = declaredNext > 0 ? declaredNext : null;
         nextDrawDate = latestDraw.dataProximoConcurso ?? null;
       }
     } catch { /* ignora — contestNumber ficará null */ }
@@ -1086,14 +1090,14 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       userId: req.user!.id,
       lotteryId,
       selectedNumbers: result.jogo,
-      strategy,
+      strategy: effectiveStrategy,
       confidence: String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
-      reasoning: `${STRATEGY_REASONING[strategy] || 'Análise Shark'}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
-      dataSource: `${drawsUsed} sorteios reais da Caixa Econômica Federal`,
+      reasoning: `${STRATEGY_REASONING[effectiveStrategy] || (effectiveStrategy === "engine" ? "Motor estatístico por modalidade" : "Análise Shark")}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
+      dataSource: `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`,
       sharkScore: String(result.score),
       sharkOrigem: result.origem,
       sharkContexto: {
-        estrategia:        STRATEGY_LABEL[strategy] || strategy,
+        estrategia:        STRATEGY_LABEL[effectiveStrategy] || effectiveStrategy,
         objective:         objective ?? null,
         pesosUsados:       pesosFinais,
         hot:               contexto.hot.slice(0, 10),

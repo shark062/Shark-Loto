@@ -1,7 +1,9 @@
 import { Router, type Request, type Response } from "express";
-import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
+import { LOTTERIES, fetchLatestDraw, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
+import { getLotteryRule, analyzeDraws } from "@workspace/lottery-engine";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 
 const router = Router();
 
@@ -32,125 +34,101 @@ function normalizeDrawData(data: LatestDraw | null, lotteryId: string) {
   };
 }
 
-/**
- * Converte data no formato "DD/MM/YYYY" para um Date UTC no horário do sorteio (Brasília = UTC-3).
- */
-function parseCaixaDate(dateStr: string, drawTime: string): Date | null {
-  if (!dateStr || !/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) return null;
-  const [day, month, year] = dateStr.split('/').map(Number);
-  const [h, m] = drawTime.split(':').map(Number);
-  // Horário de Brasília é UTC-3: para UTC somamos 3h
-  const utc = new Date(Date.UTC(year, month - 1, day, h + 3, m, 0, 0));
-  return isNaN(utc.getTime()) ? null : utc;
+/** Datas e horários interpretados no fuso de Brasília (UTC-3). */
+function weekdayFromCaixaDate(dateStr: string): number | null {
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) return null;
+  const [day, month, year] = dateStr.split("/").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return Number.isNaN(date.getTime()) ? null : date.getUTCDay();
 }
 
-function getNextDrawDate(drawDays: string[], drawTime: string, caixaNextDate?: string | null): Date {
-  // Prioridade 1: usa data real da Caixa (evita erros por feriados/remarcações)
+function timeForWeekday(drawTime: string, sundayDrawTime: string | undefined, weekday: number): string {
+  return weekday === 0 && sundayDrawTime ? sundayDrawTime : drawTime;
+}
+
+function parseCaixaDate(dateStr: string, drawTime: string, sundayDrawTime?: string): Date | null {
+  const weekday = weekdayFromCaixaDate(dateStr);
+  if (weekday === null) return null;
+  const [day, month, year] = dateStr.split("/").map(Number);
+  const [hour, minute] = timeForWeekday(drawTime, sundayDrawTime, weekday).split(":").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day, hour + 3, minute, 0, 0));
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function getNextDrawDate(
+  drawDays: string[],
+  drawTime: string,
+  caixaNextDate?: string | null,
+  sundayDrawTime?: string,
+): Date {
   if (caixaNextDate) {
-    const parsed = parseCaixaDate(caixaNextDate, drawTime);
+    const parsed = parseCaixaDate(caixaNextDate, drawTime, sundayDrawTime);
     if (parsed && parsed.getTime() > Date.now()) return parsed;
   }
-
   const dayMap: Record<string, number> = {
-    'domingo': 0, 'sunday': 0, 'dom': 0,
-    'segunda': 1, 'segunda-feira': 1, 'seg': 1, 'monday': 1,
-    'terça': 2, 'terca': 2, 'ter': 2, 'tuesday': 2,
-    'quarta': 3, 'qua': 3, 'wednesday': 3,
-    'quinta': 4, 'qui': 4, 'thursday': 4,
-    'sexta': 5, 'sex': 5, 'friday': 5,
-    'sábado': 6, 'sabado': 6, 'sáb': 6, 'saturday': 6,
+    domingo: 0, sunday: 0, dom: 0,
+    segunda: 1, "segunda-feira": 1, seg: 1, monday: 1,
+    terça: 2, terca: 2, ter: 2, tuesday: 2,
+    quarta: 3, qua: 3, wednesday: 3,
+    quinta: 4, qui: 4, thursday: 4,
+    sexta: 5, sex: 5, friday: 5,
+    sábado: 6, sabado: 6, sáb: 6, saturday: 6,
   };
-
-  // Horário de Brasília = UTC-3
-  const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
-  const brazilNow = new Date(Date.now() - BRAZIL_OFFSET_MS);
-  const today = brazilNow.getUTCDay();
-  const [h, m] = drawTime.split(':').map(Number);
-
-  const drawDayNumbers = drawDays.map(d => dayMap[d.toLowerCase()] ?? -1).filter(d => d >= 0);
-  if (drawDayNumbers.length === 0) drawDayNumbers.push(3);
-
-  const brazilH = brazilNow.getUTCHours();
-  const brazilMin = brazilNow.getUTCMinutes();
-  const minutesFromMidnight = brazilH * 60 + brazilMin;
-  const drawMinutes = h * 60 + m;
-
-  const LIVE_BEFORE_MIN = 60;
-  const LIVE_AFTER_MIN = 70;
-
-  if (drawDayNumbers.includes(today)) {
-    // Ainda antes do sorteio de hoje
-    if (minutesFromMidnight < drawMinutes - LIVE_BEFORE_MIN) {
-      // A data é a de Brasília (brazilNow), não a UTC de `now`: entre
-      // 21:00–22:00 BRT a data UTC já virou e o sorteio saía um dia adiantado.
-      const todayDraw = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(), h + 3, m, 0, 0));
-      return todayDraw;
-    }
-    // Dentro da janela ao vivo (inclui antes + logo depois)
-    if (minutesFromMidnight <= drawMinutes + LIVE_AFTER_MIN) {
-      const todayDraw = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(), h + 3, m, 0, 0));
-      return todayDraw;
-    }
-  }
-
-  // Próximo dia de sorteio (considerando todos os dias da semana)
-  let daysUntilNext = 7;
-  for (const dayNum of drawDayNumbers) {
-    let diff = dayNum - today;
-    if (diff <= 0) diff += 7;
-    if (diff < daysUntilNext) daysUntilNext = diff;
-  }
-
-  const next = new Date(brazilNow);
-  next.setUTCDate(brazilNow.getUTCDate() + daysUntilNext);
-  next.setUTCHours(h + 3, m, 0, 0);
-  return next;
-}
-
-function getIsLive(drawDays: string[], drawTime: string): boolean {
-  const dayMap: Record<string, number> = {
-    'domingo': 0, 'sunday': 0, 'dom': 0,
-    'segunda': 1, 'segunda-feira': 1, 'seg': 1, 'monday': 1,
-    'terça': 2, 'terca': 2, 'ter': 2, 'tuesday': 2,
-    'quarta': 3, 'qua': 3, 'wednesday': 3,
-    'quinta': 4, 'qui': 4, 'thursday': 4,
-    'sexta': 5, 'sex': 5, 'friday': 5,
-    'sábado': 6, 'sabado': 6, 'sáb': 6, 'saturday': 6,
-  };
-  const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
+  const days = drawDays.map(day => dayMap[day.toLowerCase()] ?? -1).filter(day => day >= 0);
+  if (days.length === 0) throw new Error("A modalidade não possui calendário fixo de sorteio.");
   const now = new Date();
-  const brazilNow = new Date(now.getTime() - BRAZIL_OFFSET_MS);
+  const brazilNow = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   const today = brazilNow.getUTCDay();
-  const [h, m] = drawTime.split(':').map(Number);
-  const drawDayNumbers = drawDays.map(d => dayMap[d.toLowerCase()] ?? -1).filter(d => d >= 0);
-  if (!drawDayNumbers.includes(today)) return false;
-  const minutesFromMidnight = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
-  const drawMinutes = h * 60 + m;
-  return minutesFromMidnight >= drawMinutes - 60 && minutesFromMidnight <= drawMinutes + 70;
+  const minutesNow = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
+  for (let offset = 0; offset <= 7; offset++) {
+    const weekday = (today + offset) % 7;
+    if (!days.includes(weekday)) continue;
+    const [hour, minute] = timeForWeekday(drawTime, sundayDrawTime, weekday).split(":").map(Number);
+    const drawMinutes = hour * 60 + minute;
+    if (offset === 0 && minutesNow > drawMinutes + 70) continue;
+    const target = new Date(Date.UTC(
+      brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate() + offset,
+      hour + 3, minute, 0, 0,
+    ));
+    if (target.getTime() > now.getTime() || offset === 0) return target;
+  }
+  throw new Error("Não foi possível calcular o próximo sorteio.");
 }
 
-function getIsLiveVerified(data: LatestDraw | null, drawTime: string): boolean {
+function getIsLive(drawDays: string[], drawTime: string, sundayDrawTime?: string): boolean {
+  const dayMap: Record<string, number> = {
+    domingo: 0, sunday: 0, dom: 0,
+    segunda: 1, "segunda-feira": 1, seg: 1, monday: 1,
+    terça: 2, terca: 2, ter: 2, tuesday: 2,
+    quarta: 3, qua: 3, wednesday: 3,
+    quinta: 4, qui: 4, thursday: 4,
+    sexta: 5, sex: 5, friday: 5,
+    sábado: 6, sabado: 6, sáb: 6, saturday: 6,
+  };
+  const brazilNow = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const weekday = brazilNow.getUTCDay();
+  if (!drawDays.some(day => (dayMap[day.toLowerCase()] ?? -1) === weekday)) return false;
+  const [hour, minute] = timeForWeekday(drawTime, sundayDrawTime, weekday).split(":").map(Number);
+  const minutesNow = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
+  const drawMinutes = hour * 60 + minute;
+  return minutesNow >= drawMinutes - 60 && minutesNow <= drawMinutes + 70;
+}
+
+function getIsLiveVerified(data: LatestDraw | null, drawTime: string, sundayDrawTime?: string): boolean {
   if (!data) return false;
-  const BRAZIL_OFFSET_MS = 3 * 60 * 60 * 1000;
-  const now = new Date();
-  const brazilNow = new Date(now.getTime() - BRAZIL_OFFSET_MS);
-
-  const dd    = brazilNow.getUTCDate().toString().padStart(2, '0');
-  const mm    = (brazilNow.getUTCMonth() + 1).toString().padStart(2, '0');
-  const yyyy  = brazilNow.getUTCFullYear();
-  const todayStr = `${dd}/${mm}/${yyyy}`;
-
-  const [h, m] = drawTime.split(':').map(Number);
-  const drawMinutes = h * 60 + m;
-  const minutesNow  = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
-
-  if (data.dataProximoConcurso === todayStr) {
-    return minutesNow >= drawMinutes - 60 && minutesNow <= drawMinutes + 70;
-  }
-  if (data.dataApuracao === todayStr) {
-    return minutesNow >= drawMinutes && minutesNow <= drawMinutes + 70;
-  }
-  return false;
+  const brazilNow = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  const today = `${brazilNow.getUTCDate().toString().padStart(2, "0")}/${(brazilNow.getUTCMonth() + 1).toString().padStart(2, "0")}/${brazilNow.getUTCFullYear()}`;
+  const date = data.dataProximoConcurso === today
+    ? data.dataProximoConcurso
+    : data.dataApuracao === today ? data.dataApuracao : null;
+  if (!date) return false;
+  const weekday = weekdayFromCaixaDate(date);
+  if (weekday === null) return false;
+  const [hour, minute] = timeForWeekday(drawTime, sundayDrawTime, weekday).split(":").map(Number);
+  const drawMinutes = hour * 60 + minute;
+  const minutesNow = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
+  const lowerBound = data.dataApuracao === today ? drawMinutes : drawMinutes - 60;
+  return minutesNow >= lowerBound && minutesNow <= drawMinutes + 70;
 }
 
 // GET /api/lotteries
@@ -165,13 +143,13 @@ router.get("/", (req, res) => {
 // que a API da Caixa esteja fora do ar — o frontend mostra o card ao vivo
 // na janela e, sem verificação, o link do canal em vez de um player vazio.
 router.get("/live-status", async (req, res) => {
-  const windowLotteries = LOTTERIES.filter(l => l.isActive && getIsLive(l.drawDays, l.drawTime)).map(l => l.id);
+  const windowLotteries = LOTTERIES.filter(l => l.isActive && getIsLive(l.drawDays, l.drawTime, l.sundayDrawTime)).map(l => l.id);
   const inWindow = windowLotteries.length > 0;
 
   // Próximo sorteio (o mais próximo entre as modalidades ativas)
   let nextDrawAt: string | null = null;
   try {
-    const nextDates = LOTTERIES.filter(l => l.isActive).map(l => getNextDrawDate(l.drawDays, l.drawTime, null).getTime());
+    const nextDates = LOTTERIES.filter(l => l.isActive).map(l => getNextDrawDate(l.drawDays, l.drawTime, null, l.sundayDrawTime).getTime());
     if (nextDates.length > 0) nextDrawAt = new Date(Math.min(...nextDates)).toISOString();
   } catch {}
 
@@ -187,7 +165,7 @@ router.get("/live-status", async (req, res) => {
     candidates.map(async l => {
       try {
         const data = await fetchLatestDraw(l.id);
-        if (getIsLiveVerified(data, l.drawTime)) {
+        if (getIsLiveVerified(data, l.drawTime, l.sundayDrawTime)) {
           activeLotteries.push(l.id);
         }
       } catch {}
@@ -283,10 +261,10 @@ router.get("/:id", async (req, res) => {
 });
 
 async function drawsHandler(req: Request<{ id: string }>, res: Response) {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   try {
-    const data = await fetchLatestDraw(req.params.id);
+    const data = await fetchAnalysisLatestDraw(req.params.id);
     const normalized = normalizeDrawData(data, req.params.id);
     res.json(normalized ? [normalized] : []);
   } catch {
@@ -299,7 +277,39 @@ router.get("/:id/draws/:extra", drawsHandler);
 
 // GET /api/lotteries/:id/next-draw
 router.get("/:id/next-draw", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lotteryId = req.params.id;
+  const lottery = LOTTERIES.find(l => l.id === lotteryId);
+  if (!lottery && getLotteryRule(lotteryId)) {
+    try {
+      const info = await fetchAlternativeDrawInfo(lotteryId);
+      if (!info.drawDate || info.stale) {
+        res.status(503).json({ message: "Próximo sorteio indisponível ou desatualizado.", stale: info.stale, source: info.sourceUrl });
+        return;
+      }
+      const drawDate = new Date(info.drawDate);
+      const diff = Math.max(0, drawDate.getTime() - Date.now());
+      res.json({
+        contestNumber: info.contestNumber.replace(/^[A-Z]+/i, ""),
+        drawDate: info.drawDate,
+        drawTime: info.drawTime,
+        timeRemaining: {
+          days: Math.floor(diff / 86400000),
+          hours: Math.floor((diff % 86400000) / 3600000),
+          minutes: Math.floor((diff % 3600000) / 60000),
+          seconds: Math.floor((diff % 60000) / 1000),
+        },
+        estimatedPrize: "—",
+        platformMaxPrize: info.prizeDisplay,
+        isLive: diff === 0,
+        accumulated: false,
+        source: info.sourceUrl,
+        stale: info.stale,
+      });
+    } catch (error) {
+      res.status(503).json({ message: error instanceof Error ? error.message : "Dados da modalidade indisponíveis." });
+    }
+    return;
+  }
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
 
   try {
@@ -307,7 +317,7 @@ router.get("/:id/next-draw", async (req, res) => {
     const caixaNextDate: string | null = data?.dataProximoConcurso || null;
 
     // Usa data real da Caixa quando disponível (mais preciso, evita erros em feriados)
-    const nextDrawDate = getNextDrawDate(lottery.drawDays, lottery.drawTime, caixaNextDate);
+    const nextDrawDate = getNextDrawDate(lottery.drawDays, lottery.drawTime, caixaNextDate, lottery.sundayDrawTime);
     const now = new Date();
     const diff = Math.max(0, nextDrawDate.getTime() - now.getTime());
 
@@ -326,12 +336,12 @@ router.get("/:id/next-draw", async (req, res) => {
     const prizeRaw      = accumulated && acumuladoRaw > estimatedRaw ? acumuladoRaw : estimatedRaw;
     const estimatedPrize = formatBRL(prizeRaw > 0 ? prizeRaw : estimatedRaw);
 
-    const isLive = getIsLiveVerified(data, lottery.drawTime);
+    const isLive = getIsLiveVerified(data, lottery.drawTime, lottery.sundayDrawTime);
 
     res.json({
       contestNumber,
       drawDate: nextDrawDate.toISOString(),
-      drawTime: lottery.drawTime,
+      drawTime: (() => { const weekday = new Date(nextDrawDate.getTime() - 3 * 60 * 60 * 1000).getUTCDay(); return timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday); })(),
       timeRemaining: { days, hours, minutes, seconds },
       estimatedPrize,
       isLive,
@@ -340,21 +350,21 @@ router.get("/:id/next-draw", async (req, res) => {
     });
   } catch {
     // Fallback sem API da Caixa
-    const nextDrawDate = getNextDrawDate(lottery.drawDays, lottery.drawTime, null);
+    const nextDrawDate = getNextDrawDate(lottery.drawDays, lottery.drawTime, null, lottery.sundayDrawTime);
     const now = new Date();
     const diff = Math.max(0, nextDrawDate.getTime() - now.getTime());
     const days    = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours   = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
     const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
     const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-    const isLive  = getIsLive(lottery.drawDays, lottery.drawTime);
+    const isLive  = getIsLive(lottery.drawDays, lottery.drawTime, lottery.sundayDrawTime);
     res.json({
       // Sem dados da Caixa não há como saber o próximo concurso — null em
       // vez de inventar 1. O frontend mostra "---" (LotteryCard usa
       // `nextDraw?.contestNumber || "---"`).
       contestNumber: null,
       drawDate: nextDrawDate.toISOString(),
-      drawTime: lottery.drawTime,
+      drawTime: (() => { const weekday = new Date(nextDrawDate.getTime() - 3 * 60 * 60 * 1000).getUTCDay(); return timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday); })(),
       timeRemaining: { days, hours, minutes, seconds },
       estimatedPrize: 'R$ 0,00',
       isLive,
@@ -410,79 +420,67 @@ router.get("/:id/prizes", async (req, res) => {
 
 // GET /api/lotteries/:id/frequency
 router.get("/:id/frequency", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
-
   try {
-    const draws       = await fetchHistoricalDraws(req.params.id, 30);
-    const frequencies = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
-
-    const hot  = frequencies.filter(f => f.temperature === 'hot');
+    const draws = await fetchAnalysisHistoricalDraws(req.params.id, 30);
+    const analysis = analyzeDraws(lottery, draws);
+    const frequencies = analysis.frequencies.map(f => ({
+      number: f.number, frequency: f.count, recentFrequency: f.recentCount,
+      delay: f.delay, percentage: Math.round((f.count / Math.max(draws.length, 1)) * 100),
+      recentPercentage: Math.round((f.recentCount / Math.max(Math.min(10, draws.length), 1)) * 100),
+      temperature: f.temperature, rank: f.rank, isHot: f.temperature === 'hot', isCold: f.temperature === 'cold',
+    }));
+    const hot = frequencies.filter(f => f.temperature === 'hot');
     const cold = frequencies.filter(f => f.temperature === 'cold');
     const warm = frequencies.filter(f => f.temperature === 'warm');
-
     res.json({
       frequencies,
       meta: {
-        lotteryId: lottery.id,
-        totalNumbers: lottery.totalNumbers,
-        minNumbers: lottery.minNumbers,
-        drawsAnalyzed: draws.length,
-        recentWindow: Math.min(10, draws.length),
-        topHot:  hot.slice(0, 10).map(f => f.number),
-        topCold: cold.slice(0, 10).map(f => f.number),
+        lotteryId: lottery.id, totalNumbers: lottery.totalNumbers, minNumbers: lottery.minNumbers,
+        drawsAnalyzed: analysis.drawsAnalyzed, recentWindow: Math.min(10, draws.length),
+        topHot: hot.slice(0, 10).map(f => f.number), topCold: cold.slice(0, 10).map(f => f.number),
         topWarm: warm.slice(0, 10).map(f => f.number),
         topFrequency: frequencies.slice(0, 15).map(f => ({ number: f.number, frequency: f.frequency, temperature: f.temperature })),
       },
     });
   } catch {
-    res.json({ frequencies: computeFrequencies(lottery.totalNumbers, [], lottery.startNumber ?? 1), meta: {} });
+    res.status(503).json({ message: "Histórico indisponível para esta modalidade.", frequencies: [], meta: {} });
   }
 });
 
 // POST /api/lotteries/:id/update-frequency
+// POST /api/lotteries/:id/update-frequency
 // Força recálculo das frequências (busca os últimos sorteios e recomputa)
 router.post("/:id/update-frequency", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
-
   try {
-    const draws       = await fetchHistoricalDraws(req.params.id, 30);
-    const frequencies = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
-
-    const hot  = frequencies.filter(f => f.temperature === 'hot');
-    const cold = frequencies.filter(f => f.temperature === 'cold');
-    const warm = frequencies.filter(f => f.temperature === 'warm');
-
-    res.json({
-      updated: true,
-      frequencies,
-      meta: {
-        lotteryId: lottery.id,
-        totalNumbers: lottery.totalNumbers,
-        drawsAnalyzed: draws.length,
-        topHot:  hot.slice(0, 10).map(f => f.number),
-        topCold: cold.slice(0, 10).map(f => f.number),
-        topWarm: warm.slice(0, 10).map(f => f.number),
-        updatedAt: new Date().toISOString(),
-      },
-    });
+    const draws = await fetchAnalysisHistoricalDraws(req.params.id, 30);
+    const analysis = analyzeDraws(lottery, draws);
+    const frequencies = analysis.frequencies.map(f => ({
+      number: f.number, frequency: f.count, recentFrequency: f.recentCount,
+      delay: f.delay, percentage: Math.round((f.count / Math.max(draws.length, 1)) * 100),
+      recentPercentage: Math.round((f.recentCount / Math.max(Math.min(10, draws.length), 1)) * 100),
+      temperature: f.temperature, rank: f.rank, isHot: f.temperature === 'hot', isCold: f.temperature === 'cold',
+    }));
+    res.json({ updated: true, frequencies, meta: { lotteryId: lottery.id, totalNumbers: lottery.totalNumbers, drawsAnalyzed: analysis.drawsAnalyzed, updatedAt: new Date().toISOString() } });
   } catch {
-    res.status(500).json({ message: 'Erro ao atualizar frequências.', updated: false });
+    res.status(503).json({ message: 'Histórico indisponível para atualizar frequências.', updated: false });
   }
 });
 
 // GET /api/lotteries/:id/history
+// GET /api/lotteries/:id/history
 router.get("/:id/history", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
-
   try {
     const count = Math.min(parseInt(req.query.count as string) || 20, 50);
-    const draws = await fetchHistoricalDraws(req.params.id, count);
+    const draws = await fetchAnalysisHistoricalDraws(req.params.id, count);
     res.json({ lotteryId: req.params.id, drawCount: draws.length, draws });
   } catch {
-    res.json({ lotteryId: req.params.id, drawCount: 0, draws: [] });
+    res.status(503).json({ lotteryId: req.params.id, drawCount: 0, draws: [], message: "Histórico indisponível." });
   }
 });
 

@@ -55,8 +55,9 @@ import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
 import CheckModeSelector from "@/components/CheckModeSelector";
 import CopyGamesButton from "@/components/CopyGamesButton";
 import { hasSpecialChoice } from "@/lib/specialChoice";
-import { LOTTERIES as LOTTERY_RULES } from "@/lib/caixaApi";
+
 import {
+  ALL_LOTTERY_RULES as LOTTERY_RULES,
   getAlternativeTable,
   getLotteryRule,
   objectiveProbability,
@@ -189,6 +190,9 @@ export default function Generator() {
       const meta = Array.isArray(data) ? {} : (data?.meta ?? {});
       return { frequencies: arr, meta };
     },
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
   const frequencies = frequenciesRaw?.frequencies ?? [];
   const frequencyMeta = frequenciesRaw?.meta ?? {};

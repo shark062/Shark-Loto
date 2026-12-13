@@ -29,12 +29,10 @@
 import type { GameLogic, SuggestedGame } from "@workspace/lottery-engine";
 import { runMigrations } from "@workspace/db";
 import {
-  fetchDrawByContest,
-  fetchHistoricalDraws,
-  fetchLatestDraw,
-  LOTTERIES,
   type LatestDraw,
 } from "./lotteryData";
+import { ALL_LOTTERY_RULES } from "@workspace/lottery-engine";
+import { fetchAnalysisDrawByContest, fetchAnalysisHistoricalDraws, fetchAnalysisHistoricalRecords, fetchAnalysisLatestDraw } from "./alternativeAnalysisData";
 import { generateEngineGames } from "./orchestrator";
 import {
   countProbes,
@@ -63,12 +61,12 @@ export interface LearningLoopDeps {
 }
 
 const defaultDeps: LearningLoopDeps = {
-  fetchLatest: fetchLatestDraw,
-  fetchHistorical: fetchHistoricalDraws,
-  fetchByContest: fetchDrawByContest,
+  fetchLatest: fetchAnalysisLatestDraw,
+  fetchHistorical: fetchAnalysisHistoricalDraws,
+  fetchByContest: fetchAnalysisDrawByContest,
   generateGames: generateEngineGames,
   now: () => new Date(),
-  lotteryIds: LOTTERIES.map((l) => l.id),
+  lotteryIds: ALL_LOTTERY_RULES.map((l) => l.id),
 };
 
 const PROBE_LOGICS: GameLogic[] = [
@@ -87,8 +85,15 @@ export function isInDrawWindow(now: Date): boolean {
   }).formatToParts(now);
   const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "short",
+  }).format(now);
   const minutes = hour * 60 + minute;
-  return minutes >= 19 * 60 + 50 && minutes <= 22 * 60;
+  const weekdayEvening = minutes >= 20 * 60 && minutes <= 22 * 60 + 10;
+  const sundayMorning = weekday === "Sun" && minutes >= 10 * 60 && minutes <= 12 * 60 + 10;
+  const chispalotoWindow = minutes >= 17 * 60 && minutes <= 19 * 60 + 10;
+  return weekdayEvening || sundayMorning || chispalotoWindow;
 }
 
 function drawNumbers(latest: LatestDraw): number[] {
@@ -103,7 +108,10 @@ async function ensureProbes(
   const existing = await countProbes(lotteryId, nextContest);
   if (existing > 0) return;
   const draws = await deps.fetchHistorical(lotteryId, 30);
-  if (draws.length < 2) {
+  // Usa o histórico realmente disponível. Chispaloto começa com os concursos
+  // que a fonte publica hoje; o alvo continua sendo 30 conforme a fonte ampliar.
+  const minimumTrainingDraws = 2;
+  if (draws.length < minimumTrainingDraws) {
     logger.warn(
       { lotteryId, nextContest, draws: draws.length },
       "learningLoop: histórico insuficiente para gerar sondas — tenta no próximo ciclo",
@@ -125,6 +133,23 @@ async function ensureProbes(
 }
 
 async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promise<void> {
+  // A página do Chispaloto pode disponibilizar menos de 30 concursos no início.
+  // Persiste cada concurso identificado pela própria fonte, sem inferir IDs/datas.
+  if (lotteryId === "chispaloto") {
+    const records = await fetchAnalysisHistoricalRecords(lotteryId, 30);
+    for (const record of records) {
+      const inserted = await persistDraw(
+        lotteryId, record.contest, record.numbers, record.date, record.source, false,
+      );
+      if (inserted) {
+        logger.info(
+          { lotteryId, contestNumber: record.contest, source: record.source },
+          "learningLoop: histórico disponível do Chispaloto persistido",
+        );
+      }
+    }
+  }
+
   const inWindow = isInDrawWindow(deps.now());
   const latest = await deps.fetchLatest(lotteryId, { bypassCache: inWindow });
 
@@ -135,7 +160,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
     const numbers = drawNumbers(latest);
     if (contest > 0 && numbers.length > 0) {
       freshContest = contest;
-      const declaredNext = latest.numeroConcursoProximo ?? contest + 1;
+      const declaredNext = latest.numeroConcursoProximo ?? (contest + 1);
       nextContest = declaredNext > contest ? declaredNext : contest + 1;
       const isNew = await persistDraw(
         lotteryId,
@@ -189,7 +214,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       // Rateio só do concurso mais recente (é dele que a fonte traz as
       // faixas); catch-up de concurso antigo aprende sem prêmio e o
       // valor é preenchido depois pela conferência, se o rateio aparecer.
-      prizeTiers: isFreshContest && latest ? parsePrizeTiers(latest) : undefined,
+      prizeTiers: isFreshContest && latest && !["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? parsePrizeTiers(latest) : undefined,
       // Extras da etapa 2: do sorteio fresco ou dos persistidos no
       // histórico (catch-up confere 2º sorteio/time/mês também).
       prizeExtras:
@@ -226,7 +251,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       freshContest,
       {
         includeUnassigned: true,
-        prizeTiers: parsePrizeTiers(latest),
+        prizeTiers: ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? undefined : parsePrizeTiers(latest),
         prizeExtras: prizeExtrasFromDraw(lotteryId, latest),
       },
     );
