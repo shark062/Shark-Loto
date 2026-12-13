@@ -190,6 +190,9 @@ export default function Generator() {
       const meta = Array.isArray(data) ? {} : (data?.meta ?? {});
       return { frequencies: arr, meta };
     },
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
   const frequencies = frequenciesRaw?.frequencies ?? [];
   const frequencyMeta = frequenciesRaw?.meta ?? {};
