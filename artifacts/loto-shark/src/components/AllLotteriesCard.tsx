@@ -1,4 +1,4 @@
-import { useLotteryTypes, useNextDrawInfo } from "@/hooks/useLotteryData";
+import { useLotteryTypes, useNextDrawInfo, useAlternativeDrawInfo } from "@/hooks/useLotteryData";
 import { getLocalDrawDate } from "@/lib/caixaApi";
 import { Trophy, Clock, Zap, Target, ShoppingCart, Radio, Calendar, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -67,11 +67,13 @@ function SkeletonCard() {
 // Usa o card visual compartilhado da Home (HomeLotteryCard) — o mesmo que os
 // concursos especiais usam, parametrizado. Padrão único, sem divergência.
 function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lottery: LotteryType; reserve?: string | null; isAlternative?: boolean }) {
-  const { data: nextDraw, isLoading } = useNextDrawInfo(isAlternative ? undefined : lottery.id);
+  const { data: nextDraw, isLoading: nextDrawLoading } = useNextDrawInfo(isAlternative ? undefined : lottery.id);
+  const { data: alternativeInfo, isLoading: alternativeLoading } = useAlternativeDrawInfo(isAlternative ? lottery.id : undefined);
+  const isLoading = isAlternative ? alternativeLoading : nextDrawLoading;
   const cfg = getCfg(lottery.id);
 
   const drawDate = (() => {
-    if (isAlternative) return undefined;
+    if (isAlternative) return alternativeInfo?.drawDate ?? undefined;
     const apiDate   = nextDraw?.drawDate;
     const localDate = getLocalDrawDate(lottery.id) ?? undefined;
     if (apiDate && new Date(apiDate) > new Date()) return apiDate;
@@ -81,7 +83,8 @@ function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lotter
   const timeLeft = useCountdown(drawDate);
   const prize    = formatPrize(nextDraw?.estimatedPrize);
   const hasPrize = prize !== "—";
-  const isLive   = !!(nextDraw as any)?.isLive;
+  const isLive   = !isAlternative && !!(nextDraw as any)?.isLive;
+  const displayedPrize = isAlternative ? alternativeInfo?.prizeDisplay ?? null : hasPrize ? prize : null;
 
   const hasCountdown =
     timeLeft &&
@@ -96,7 +99,11 @@ function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lotter
       watermark={<LotteryIcon lotteryId={lottery.id} size={72} />}
       title={lottery.displayName}
       titleTestId={`lottery-name-${lottery.id}`}
-      subtitle={isAlternative ? "Modalidade alternativa" : <>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
+      subtitle={isAlternative
+        ? alternativeInfo?.minNumbers != null && alternativeInfo.maxNumbers != null && alternativeInfo.totalNumbers != null
+          ? <>{alternativeInfo.minNumbers}–{alternativeInfo.maxNumbers} números&nbsp;·&nbsp;{alternativeInfo.totalNumbers} disponíveis</>
+          : "Modalidade alternativa"
+        : <>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
       badge={isLive ? (
         <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0 bg-red-500/20 border border-red-500/50">
           <Radio className="h-3 w-3 animate-pulse text-red-400" />
@@ -116,20 +123,31 @@ function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lotter
           <span style={{ color: "#34d399", fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.08em" }}>PRÓXIMO</span>
         </div>
       )}
-      prizeLabel={isAlternative ? "Informações do prêmio" : <>Prêmio Estimado{hasPrize ? " (dados da Caixa)" : ""}</>}
-      prizeValue={hasPrize ? prize : null}
-      prizeFallback={isAlternative ? "Dados ainda não integrados" : "Consulte a Caixa"}
+      prizeLabel={isAlternative ? "Prêmio máximo por modalidade" : <>Prêmio Estimado{hasPrize ? " (dados da Caixa)" : ""}</>}
+      prizeValue={displayedPrize}
+      prizeFallback={isAlternative ? "Cotação indisponível" : "Consulte a Caixa"}
       prizeColor={cfg.prizeColor}
       glowColor={cfg.glowColor}
-      prizeNote={
-        reserve ? (
-          <>Reserva acumulada: {reserve} (dados da Caixa)</>
-        ) : undefined
+      prizeNote={isAlternative && alternativeInfo
+        ? alternativeInfo.minimumBet != null
+          ? <>Aposta desde {formatPrize(alternativeInfo.minimumBet)} · limite por modalidade/cliente</>
+          : "Limite por modalidade/cliente"
+        : reserve ? <>Reserva acumulada: {reserve} (dados da Caixa)</> : undefined
       }
       prizeTestId={`lottery-prize-${lottery.id}`}
       isLive={isLive}
-      footerLeft={isAlternative ? (
-        <span className="text-[10.5px] leading-snug" style={{ color: "rgba(244,247,255,0.75)" }}>Fonte de resultados a integrar</span>
+      footerLeft={isAlternative ? alternativeInfo ? (
+        <div className="flex items-center gap-2 text-[10.5px] leading-snug min-w-0" style={{ color: "rgba(244,247,255,0.92)" }}>
+          <Calendar className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
+          <span className="min-w-0">
+            Concurso #{alternativeInfo.contestNumber}
+            <br />
+            {drawDate ? new Date(drawDate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "Data não confirmada"}
+            {alternativeInfo.drawTime ? ` · ${alternativeInfo.drawTime}` : ""}
+          </span>
+        </div>
+      ) : (
+        <span className="text-[10.5px] leading-snug" style={{ color: "rgba(244,247,255,0.75)" }}>Concurso indisponível na fonte</span>
       ) : drawDate ? (
         <div className="flex items-center gap-2 text-[10.5px] leading-snug min-w-0" style={{ color: "rgba(244,247,255,0.92)" }}>
           <Calendar className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
@@ -145,7 +163,9 @@ function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lotter
           </span>
         </div>
       ) : undefined}
-      footerRight={isLive ? (
+      footerRight={isAlternative && !drawDate ? (
+        <span className="font-bold text-[11px] text-amber-400">Contagem indisponível</span>
+      ) : isLive ? (
         <span className="animate-pulse font-bold text-xs text-red-400">
           ● Sorteando agora
         </span>
