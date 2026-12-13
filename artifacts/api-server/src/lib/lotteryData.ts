@@ -282,6 +282,7 @@ export function adaptSuperfacil(
   raw: Record<string, unknown>,
   lotteryId?: string,
 ): Record<string, unknown> | null {
+  const rule = lotteryId ? LOTTERIES.find(l => l.id === lotteryId) : undefined;
   const concurso = Number(raw.concurso);
   const dezenas = raw.dezenas as number[] | undefined;
   const data = typeof raw.data === 'string' ? raw.data : '';
