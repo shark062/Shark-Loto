@@ -6,6 +6,7 @@ import { Request, Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, fetchDrawByContest, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
   analyzeDraws,
@@ -1006,7 +1007,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     return;
   }
 
-  const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
+  const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
   // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
   // qualquer quantidade acima do padrão, inclusive todas as dezenas).
   const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
@@ -1020,7 +1021,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
 
   try {
     // SEMPRE busca os 30 últimos sorteios reais para TODAS as estratégias
-    const draws     = await fetchHistoricalDraws(lotteryId, 30);
+    const draws     = await fetchAnalysisHistoricalDraws(lotteryId, 30);
     const drawsUsed = draws.length;
 
     if (drawsUsed < 2) {
@@ -1075,7 +1076,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     let nextContestNumber: number | null = null;
     let nextDrawDate: string | null = null;
     try {
-      const latestDraw = await fetchLatestDraw(lotteryId);
+      const latestDraw = await fetchAnalysisLatestDraw(lotteryId);
       if (latestDraw) {
         nextContestNumber = latestDraw.numeroConcursoProximo ?? ((latestDraw.numero ?? 0) + 1);
         nextDrawDate = latestDraw.dataProximoConcurso ?? null;
@@ -1089,7 +1090,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       strategy,
       confidence: String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
       reasoning: `${STRATEGY_REASONING[strategy] || 'Análise Shark'}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
-      dataSource: `${drawsUsed} sorteios reais da Caixa Econômica Federal`,
+      dataSource: `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`,
       sharkScore: String(result.score),
       sharkOrigem: result.origem,
       sharkContexto: {
