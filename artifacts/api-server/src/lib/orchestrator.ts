@@ -28,7 +28,8 @@ import {
   type LotteryAnalysis,
   type SuggestedGame,
 } from "@workspace/lottery-engine";
-import { fetchHistoricalDraws, fetchLatestDraw, LOTTERIES } from "./lotteryData";
+import { LOTTERIES } from "./lotteryData";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "./alternativeAnalysisData";
 import { callBestProvider } from "./aiProviders";
 import { logger } from "./logger";
 import { parsePrizeTiers, prizeExtrasFromDraw } from "./prize";
@@ -110,8 +111,8 @@ export async function runAnalysisPipeline(
   const rule = getLotteryRule(lotteryId);
   if (!rule) throw new Error(`Loteria não encontrada: ${lotteryId}`);
 
-  const latest = await fetchLatestDraw(lotteryId);
-  const draws = await fetchHistoricalDraws(lotteryId, 30);
+  const latest = await fetchAnalysisLatestDraw(lotteryId);
+  const draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
   const latestContest = latest?.numero ?? latest?.contestNumber ?? null;
   const latestNumbers = latest?.dezenas?.map(Number) ?? latest?.listaDezenas?.map(Number) ?? [];
   const stale = latest?.stale ?? draws.length === 0;
