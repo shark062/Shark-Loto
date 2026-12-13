@@ -18,6 +18,7 @@ export interface LotteryConfig {
   startNumber: number;
   drawDays: string[];
   drawTime: string;
+  sundayDrawTime?: string;
   isActive: boolean;
   apiEndpoint: string;
   prizeCategories: {
