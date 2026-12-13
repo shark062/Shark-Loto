@@ -55,7 +55,7 @@ import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
 import CheckModeSelector from "@/components/CheckModeSelector";
 import CopyGamesButton from "@/components/CopyGamesButton";
 import { hasSpecialChoice } from "@/lib/specialChoice";
-import { LOTTERIES as LOTTERY_RULES } from "@/lib/caixaApi";
+
 import {
   getAlternativeTable,
   getLotteryRule,
