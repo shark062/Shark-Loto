@@ -230,15 +230,17 @@ function nextDrawDateStr(rule: EngineLotteryRule, from: Date): string | null {
 function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null {
   const days = rule.drawDays.map(d => DAY_MAP[d.toLowerCase()] ?? -1).filter(d => d >= 0);
   if (days.length === 0) return null;
-  const [h, m] = rule.drawTime.split(':').map(Number);
-  const drawMinutes = h * 60 + m;
-  // "Hoje" em Brasília (UTC-3)
+  // "Hoje" em Brasília (UTC-3). Domingo pode ter horário próprio (11h).
   const brazilNow = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   const todayMin = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
   for (let back = 0; back <= 7; back++) {
     const cand = new Date(Date.UTC(brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate() - back));
-    if (!days.includes(cand.getUTCDay())) continue;
-    // No dia do sorteio, só conta depois de drawTime + 30 min (publicação)
+    const weekday = cand.getUTCDay();
+    if (!days.includes(weekday)) continue;
+    const drawTime = weekday === 0 && rule.sundayDrawTime ? rule.sundayDrawTime : rule.drawTime;
+    const [h, m] = drawTime.split(':').map(Number);
+    const drawMinutes = h * 60 + m;
+    // No dia do sorteio, só conta depois do horário + 30 min (publicação).
     if (back === 0 && todayMin < drawMinutes + 30) continue;
     return cand;
   }
