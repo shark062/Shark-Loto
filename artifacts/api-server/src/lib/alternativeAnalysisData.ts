@@ -70,6 +70,10 @@ async function getChispalotoData(): Promise<{ draws: number[][]; records: Parsed
   if (parsed.length === 0) throw new Error("A fonte não apresentou resultados verificáveis do Chispaloto.");
 
   const newest = parsed[0];
+  // A grade pública informa explicitamente o próximo concurso. O número
+  // não é inferido por incremento: os IDs publicados podem saltar concursos.
+  const pageText = decodePage(html);
+  const upcoming = /CHISPALOTO\\s+CHI(\\d+)[A-Z]?\\s+(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+(\\d{2}:\\d{2})(?::\\d{2})?/i.exec(pageText);
   const drawDate = new Date(`${newest.date}T${newest.time}:00-03:00`);
   const ageMs = Date.now() - drawDate.getTime();
   const latest: LatestDraw = {
@@ -77,6 +81,10 @@ async function getChispalotoData(): Promise<{ draws: number[][]; records: Parsed
     contestNumber: newest.contest,
     dezenas: newest.numbers.map((n) => String(n).padStart(2, "0")),
     dataApuracao: newest.date,
+    ...(upcoming ? {
+      numeroConcursoProximo: Number(upcoming[1]),
+      dataProximoConcurso: `${upcoming[2]}/${upcoming[3]}/${upcoming[4]}`,
+    } : {}),
     stale: !Number.isFinite(drawDate.getTime()) || ageMs > 36 * 60 * 60 * 1000 || ageMs < -60 * 60 * 1000,
     source: "superjogo-chispaloto",
   };
