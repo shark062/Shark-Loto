@@ -33,6 +33,11 @@ const LOTTERY_CONFIG: Record<string, {
   timemania:  { prizeColor: "#f87171", glowColor: "rgba(248,113,113,0.3)" },
   diadesorte: { prizeColor: "#4ade80", glowColor: "rgba(74,222,128,0.3)"  },
   supersete:  { prizeColor: "#ff6b6b", glowColor: "rgba(255,107,107,0.3)"},
+  // Modalidades alternativas: identidade cromática própria, mantendo o card compartilhado.
+  super6:      { prizeColor: "#38bdf8", glowColor: "rgba(56,189,248,0.35)" },
+  super5:      { prizeColor: "#fb923c", glowColor: "rgba(251,146,60,0.35)" },
+  lotinha:     { prizeColor: "#a3e635", glowColor: "rgba(163,230,53,0.32)" },
+  chispaloto:  { prizeColor: "#e879f9", glowColor: "rgba(232,121,249,0.35)" },
 };
 
 function getCfg(id: string) {
