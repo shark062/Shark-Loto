@@ -167,6 +167,7 @@ export async function fetchAlternativeDrawInfo(
   const html = await response.text();
   if (!html || html.length < 1000) throw new Error(`Resposta inválida da fonte de ${source.name}.`);
 
+  const text = decodeText(html);
   const value = extractInfo(html, id);
   const caixaLotteryId = CAIXA_SOURCE[id];
   if (caixaLotteryId) {
@@ -194,7 +195,6 @@ export async function fetchAlternativeDrawInfo(
     // A coluna "Data do Sorteio" da grade é o encerramento das apostas
     // (20:55/10:55), não o horário efetivo do sorteio. A sessão oficial
     // ocorre às 21h em dias noturnos e às 11h aos domingos.
-    const weekday = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay();
     const scheduleTime = scheduledDrawTime(text, nextDate);
     if (!scheduleTime) throw new Error(`Horário efetivo do próximo sorteio de ${source.name} não encontrado para a data oficial.`);
     const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
