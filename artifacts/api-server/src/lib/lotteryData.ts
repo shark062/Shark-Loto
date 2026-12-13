@@ -524,20 +524,22 @@ export async function fetchDrawByContest(
 
 export async function fetchHistoricalDraws(lotteryId: string, count: number = 30): Promise<number[][]> {
   const cached = cache[lotteryId];
+  // Consulta primeiro o último concurso: se saiu resultado novo, invalida o
+  // histórico antigo mesmo dentro do TTL. Isso mantém a análise sincronizada
+  // com a publicação da fonte, sem esperar 30 minutos.
+  const latest = await fetchLatestDraw(lotteryId);
+  if (!latest) return cached?.draws.slice(0, count) || [];
+  const latestContest = latest.numero || latest.contestNumber || 0;
 
-  // Cache válido apenas se tem sorteios suficientes E não expirou
+  // Cache só é válido se contém o concurso mais recente confirmado pela fonte.
   if (
     cached &&
+    cached.latestContest === latestContest &&
     Date.now() - cached.fetchedAt < CACHE_TTL &&
     cached.draws.length >= count
   ) {
     return cached.draws.slice(0, count);
   }
-
-  const latest = await fetchLatestDraw(lotteryId);
-  if (!latest) return cached?.draws.slice(0, count) || [];
-
-  const latestContest = latest.numero || latest.contestNumber || 0;
   const latestNums = latest.dezenas?.map(Number) || latest.listaDezenas?.map(Number) || [];
   const draws: number[][] = latestNums.length > 0 ? [latestNums] : [];
 
