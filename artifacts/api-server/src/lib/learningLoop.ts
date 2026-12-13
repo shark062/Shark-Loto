@@ -32,7 +32,7 @@ import {
   type LatestDraw,
 } from "./lotteryData";
 import { ALL_LOTTERY_RULES } from "@workspace/lottery-engine";
-import { fetchAnalysisDrawByContest, fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "./alternativeAnalysisData";
+import { fetchAnalysisDrawByContest, fetchAnalysisHistoricalDraws, fetchAnalysisHistoricalRecords, fetchAnalysisLatestDraw } from "./alternativeAnalysisData";
 import { generateEngineGames } from "./orchestrator";
 import {
   countProbes,
@@ -108,7 +108,9 @@ async function ensureProbes(
   const existing = await countProbes(lotteryId, nextContest);
   if (existing > 0) return;
   const draws = await deps.fetchHistorical(lotteryId, 30);
-  const minimumTrainingDraws = lotteryId === "chispaloto" ? 30 : 2;
+  // Usa o histórico realmente disponível. Chispaloto começa com os concursos
+  // que a fonte publica hoje; o alvo continua sendo 30 conforme a fonte ampliar.
+  const minimumTrainingDraws = 2;
   if (draws.length < minimumTrainingDraws) {
     logger.warn(
       { lotteryId, nextContest, draws: draws.length },
@@ -131,6 +133,23 @@ async function ensureProbes(
 }
 
 async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promise<void> {
+  // A página do Chispaloto pode disponibilizar menos de 30 concursos no início.
+  // Persiste cada concurso identificado pela própria fonte, sem inferir IDs/datas.
+  if (lotteryId === "chispaloto") {
+    const records = await fetchAnalysisHistoricalRecords(lotteryId, 30);
+    for (const record of records) {
+      const inserted = await persistDraw(
+        lotteryId, record.contest, record.numbers, record.date, record.source, false,
+      );
+      if (inserted) {
+        logger.info(
+          { lotteryId, contestNumber: record.contest, source: record.source },
+          "learningLoop: histórico disponível do Chispaloto persistido",
+        );
+      }
+    }
+  }
+
   const inWindow = isInDrawWindow(deps.now());
   const latest = await deps.fetchLatest(lotteryId, { bypassCache: inWindow });
 
