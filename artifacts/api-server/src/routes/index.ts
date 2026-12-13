@@ -1079,7 +1079,8 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     try {
       const latestDraw = await fetchAnalysisLatestDraw(lotteryId);
       if (latestDraw) {
-        nextContestNumber = latestDraw.numeroConcursoProximo ?? ((latestDraw.numero ?? 0) + 1);
+        const declaredNext = latestDraw.numeroConcursoProximo ?? (lotteryId === "chispaloto" ? 0 : ((latestDraw.numero ?? 0) + 1));
+        nextContestNumber = declaredNext > 0 ? declaredNext : null;
         nextDrawDate = latestDraw.dataProximoConcurso ?? null;
       }
     } catch { /* ignora — contestNumber ficará null */ }
