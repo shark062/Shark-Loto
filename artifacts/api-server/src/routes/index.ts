@@ -14,6 +14,7 @@ import {
   getAlternativeRow,
   getAlternativeTable,
   getLotteryRule,
+  ALL_LOTTERY_RULES,
   overlapCap,
   rankGamesByConstruction,
   selectDiversified,
@@ -134,11 +135,11 @@ router.get("/lottery/games", async (req: Request, res: Response) => {
     };
 
     if (type) {
-      if (!LOTTERIES.some(l => l.id === type)) {
+      if (!getLotteryRule(type)) {
         res.status(404).json({ message: "Loteria não encontrada" });
         return;
       }
-      const data = await fetchLatestDraw(type);
+      const data = await fetchAnalysisLatestDraw(type);
       if (!data) {
         res.status(503).json({ message: "Resultados indisponíveis no momento" });
         return;
@@ -148,8 +149,8 @@ router.get("/lottery/games", async (req: Request, res: Response) => {
     }
 
     const results = await Promise.allSettled(
-      LOTTERIES.map(async l => {
-        const d = await fetchLatestDraw(l.id);
+      ALL_LOTTERY_RULES.map(async l => {
+        const d = await fetchAnalysisLatestDraw(l.id);
         return d ? toGame(l.id, d) : null;
       }),
     );
@@ -198,11 +199,11 @@ router.get("/lottery/latest/:type", async (req: Request, res: Response) => {
 router.get("/lottery/analyze/:type", async (req: Request, res: Response) => {
   try {
     const type = req.params.type as string;
-    const lottery = LOTTERIES.find(l => l.id === type);
+    const lottery = getLotteryRule(type);
     const totalNumbers = lottery?.totalNumbers || 60;
     const startNumber  = lottery?.startNumber ?? 1;
 
-    const draws = await fetchHistoricalDraws(type, 30);
+    const draws = await fetchAnalysisHistoricalDraws(type, 30);
     if (draws.length === 0) {
       res.json({
         recommendation: 'Dados insuficientes para análise. Tente novamente em instantes.',
