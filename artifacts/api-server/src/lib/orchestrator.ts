@@ -173,12 +173,12 @@ export async function runAnalysisPipeline(
       // (fetchDrawByContest, concurso exato).
       // Concurso novo → confere jogos do sistema e re-pesa o aprendizado
       // (uma única vez por concurso — guarda no learningStore).
-      if (isNewContest && latestContest && latestNumbers.length > 0) {
+      if (isNewContest && latestContest && latestNumbers.length > 0 && !latest?.stale) {
         const scored = await scoreEngineGamesAndReweight(
           lotteryId,
           latestNumbers,
           latestContest,
-          latest ? parsePrizeTiers(latest) : undefined,
+          latest && !["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? parsePrizeTiers(latest) : undefined,
           latest ? prizeExtrasFromDraw(lotteryId, latest) : undefined,
         );
         learning = { state: scored.state, events: scored.events };
