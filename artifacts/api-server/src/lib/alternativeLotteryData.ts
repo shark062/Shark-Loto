@@ -162,20 +162,24 @@ export async function fetchAlternativeDrawInfo(
     }
     const nextContest = Number(official.numeroConcursoProximo);
     const nextDate = official.dataProximoConcurso;
-    const rule = LOTTERIES.find((item) => item.id === caixaLotteryId);
-    if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate || !rule?.drawTime) {
-      throw new Error(`A CAIXA não informou o próximo concurso e calendário de ${source.name}.`);
+    if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate || !value.drawTime) {
+      throw new Error(`A CAIXA não informou o próximo concurso/data ou a plataforma não informou o horário de ${source.name}.`);
     }
     const dateMatch = /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})$/.exec(nextDate);
     if (!dateMatch) throw new Error(`Data oficial inválida para ${source.name}.`);
     const [, day, month, year] = dateMatch;
-    const nextDraw = new Date(`${year}-${month}-${day}T${rule.drawTime}:00-03:00`);
+    // A data e o número do concurso vêm da CAIXA; o horário vem da grade
+    // específica da modalidade na plataforma. Não usar rule.drawTime fixo:
+    // Lotinha/Super 5/Super 6 podem ter sessão dominical às 11h e sessões
+    // regulares às 21h, conforme o calendário publicado.
+    const scheduleTime = value.drawTime;
+    const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
     if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
-      throw new Error(`A data oficial do próximo sorteio de ${source.name} precisa ser atualizada.`);
+      throw new Error(`A data/horário do próximo sorteio de ${source.name} precisa ser atualizada.`);
     }
     value.contestNumber = String(nextContest);
     value.drawDate = nextDraw.toISOString();
-    value.drawTime = rule.drawTime;
+    value.drawTime = scheduleTime;
     value.stale = false;
     value.sourceUrl = `https://loterias.caixa.gov.br/Paginas/${caixaLotteryId === "megasena" ? "mega-sena" : caixaLotteryId}.aspx`;
   }
