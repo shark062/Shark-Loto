@@ -1,0 +1,140 @@
+export type AlternativeLotteryId = "super6" | "super5" | "lotinha" | "chispaloto";
+
+export interface AlternativeDrawInfo {
+  lotteryId: AlternativeLotteryId;
+  displayName: string;
+  contestNumber: string;
+  drawDate: string | null;
+  drawTime: string | null;
+  prizeDisplay: string;
+  maxPrize: number;
+  minimumBet: number | null;
+  minNumbers: number | null;
+  maxNumbers: number | null;
+  totalNumbers: number | null;
+  sourceUrl: string;
+  fetchedAt: string;
+  stale: boolean;
+}
+
+const SOURCES: Record<AlternativeLotteryId, { name: string; pageId: number; contestPrefix: string }> = {
+  super6: { name: "Super 6", pageId: 8, contestPrefix: "SP6" },
+  super5: { name: "Super 5", pageId: 2, contestPrefix: "SP5" },
+  lotinha: { name: "Lotinha", pageId: 1, contestPrefix: "LTN" },
+  chispaloto: { name: "Chispaloto", pageId: 26, contestPrefix: "CHI" },
+};
+
+const cache = new Map<AlternativeLotteryId, { value: AlternativeDrawInfo; expiresAt: number }>();
+const CACHE_TTL_MS = 60_000;
+
+function decodeText(html: string): string {
+  return html
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+function parseMoney(value: string): number {
+  const normalized = value.replace(/[^0-9,.-]/g, "").replace(/\\./g, "").replace(",", ".");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatBRL(value: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function parseContestDate(date: string, time: string): string | null {
+  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(date);
+  if (!match || !/^\\d{2}:\\d{2}:\\d{2}$/.test(time)) return null;
+  const [, day, month, year] = match;
+  const iso = `${year}-${month}-${day}T${time}-03:00`;
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function extractInfo(html: string, lotteryId: AlternativeLotteryId): AlternativeDrawInfo {
+  const source = SOURCES[lotteryId];
+  const text = decodeText(html);
+
+  const table = /Tipo\\s+Concurso\\s+Data do Sorteio\\s+(.{0,260}?)\\s+Escolha seus números/i.exec(text)?.[1] ?? "";
+  const contestPattern = new RegExp(
+    `\\\\b(${source.contestPrefix}\\\\d+[A-Z]?)\\\\s+(\\\\d{2}/\\\\d{2}/\\\\d{4})\\\\s+(\\\\d{2}:\\\\d{2}:\\\\d{2})`,
+    "i",
+  );
+  const contest = contestPattern.exec(table);
+  if (!contest) {
+    throw new Error(`A fonte não apresentou o próximo concurso de ${source.name}.`);
+  }
+
+  const maxPrizeMatch = /Prêmio máximo[^.]{0,100}?R\\$\\s*([0-9.]+(?:,[0-9]{2})?)/i.exec(text);
+  const maxPrize = maxPrizeMatch ? parseMoney(maxPrizeMatch[1]) : 0;
+  if (maxPrize <= 0) {
+    throw new Error(`A cotação de prêmio de ${source.name} não foi encontrada na fonte.`);
+  }
+
+  const minBetMatch = /APOSTAS?\\s+A PARTIR DE\\s+R\\$\\s*([0-9.,]+)/i.exec(text);
+  const minBet = minBetMatch ? parseMoney(minBetMatch[1]) : null;
+  const rulesMatch = /Escolha de\\s*(\\d+)\\s*a\\s*(\\d+)\\s*números\\s*\\(de\\s*0?1\\s*até\\s*(\\d+)\\)/i.exec(text);
+  const drawDate = parseContestDate(contest[2], contest[3]);
+  const stale = !drawDate || new Date(drawDate).getTime() <= Date.now();
+
+  return {
+    lotteryId,
+    displayName: source.name,
+    contestNumber: contest[1].toUpperCase(),
+    drawDate: stale ? null : drawDate,
+    drawTime: contest[3].slice(0, 5),
+    prizeDisplay: `Até ${formatBRL(maxPrize)}`,
+    maxPrize,
+    minimumBet: minBet,
+    minNumbers: rulesMatch ? Number(rulesMatch[1]) : null,
+    maxNumbers: rulesMatch ? Number(rulesMatch[2]) : null,
+    totalNumbers: rulesMatch ? Number(rulesMatch[3]) : null,
+    sourceUrl: `https://superjogo.loteriabr.com/admin/bets/games/create/${source.pageId}`,
+    fetchedAt: new Date().toISOString(),
+    stale,
+  };
+}
+
+export async function fetchAlternativeDrawInfo(
+  lotteryId: string,
+  options: { bypassCache?: boolean } = {},
+): Promise<AlternativeDrawInfo> {
+  if (!(lotteryId in SOURCES)) throw new Error("Modalidade alternativa desconhecida.");
+  const id = lotteryId as AlternativeLotteryId;
+  const cached = cache.get(id);
+  if (!options.bypassCache && cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const source = SOURCES[id];
+  const sourceUrl = `https://superjogo.loteriabr.com/admin/bets/games/create/${source.pageId}`;
+  const response = await fetch(sourceUrl, {
+    headers: {
+      "Accept": "text/html,application/xhtml+xml",
+      "Accept-Language": "pt-BR,pt;q=0.9",
+      "User-Agent": "Mozilla/5.0 (compatible; SharkLoto/1.0; +https://github.com/shark062/Shark-Loto)",
+      "Cache-Control": "no-cache",
+    },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`Fonte ${source.name} respondeu HTTP ${response.status}.`);
+
+  const html = await response.text();
+  if (!html || html.length < 1000) throw new Error(`Resposta inválida da fonte de ${source.name}.`);
+
+  const value = extractInfo(html, id);
+  cache.set(id, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+  return value;
+}
