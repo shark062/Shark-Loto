@@ -152,8 +152,8 @@ router.get("/", (req, res) => {
 
 // GET /api/lotteries/live-status
 // isLive = verificado contra os dados da Caixa (há sorteio hoje na janela).
-// inWindow = só relógio + calendário (19:50–22:00 no dia de sorteio, com
-// sorteio oficial às 20:50), mesmo
+// inWindow = relógio + calendário do dia, respeitando 21h nos dias regulares
+// e 11h aos domingos para modalidades com sessão dominical, mesmo
 // que a API da Caixa esteja fora do ar — o frontend mostra o card ao vivo
 // na janela e, sem verificação, o link do canal em vez de um player vazio.
 router.get("/live-status", async (req, res) => {
@@ -346,7 +346,7 @@ router.get("/:id/next-draw", async (req, res) => {
       // `nextDraw?.contestNumber || "---"`).
       contestNumber: null,
       drawDate: nextDrawDate.toISOString(),
-      drawTime: lottery.drawTime,
+      drawTime: getDrawTimeForDate(nextDrawDate, lottery.drawTime, lottery.sundayDrawTime),
       timeRemaining: { days, hours, minutes, seconds },
       estimatedPrize: 'R$ 0,00',
       isLive,
