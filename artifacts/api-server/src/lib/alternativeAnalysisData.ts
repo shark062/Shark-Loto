@@ -15,7 +15,7 @@ const CHISPALOTO_URL = "https://superjogo.loteriabr.com/admin/bets/games/create/
 const CACHE_TTL = 60_000;
 
 type ParsedPlatformDraw = { contest: number; date: string; time: string; numbers: number[] };
-const historyCache = new Map<string, { at: number; draws: number[][]; latest: LatestDraw }>();
+const historyCache = new Map<string, { at: number; draws: number[][]; records: ParsedPlatformDraw[]; latest: LatestDraw }>();
 
 function decodePage(html: string): string {
   return html
@@ -61,9 +61,9 @@ async function fetchChispalotoPage(): Promise<string> {
   return html;
 }
 
-async function getChispalotoData(): Promise<{ draws: number[][]; latest: LatestDraw }> {
+async function getChispalotoData(): Promise<{ draws: number[][]; records: ParsedPlatformDraw[]; latest: LatestDraw }> {
   const cached = historyCache.get("chispaloto");
-  if (cached && Date.now() - cached.at < CACHE_TTL) return { draws: cached.draws, latest: cached.latest };
+  if (cached && Date.now() - cached.at < CACHE_TTL) return { draws: cached.draws, records: cached.records, latest: cached.latest };
 
   const html = await fetchChispalotoPage();
   const parsed = parsePlatformDraws(html);
@@ -81,8 +81,8 @@ async function getChispalotoData(): Promise<{ draws: number[][]; latest: LatestD
     source: "superjogo-chispaloto",
   };
   const draws = parsed.map((draw) => draw.numbers);
-  historyCache.set("chispaloto", { at: Date.now(), draws, latest });
-  return { draws, latest };
+  historyCache.set("chispaloto", { at: Date.now(), draws, records: parsed, latest });
+  return { draws, records: parsed, latest };
 }
 
 /** Último resultado real, preservando a origem e o estado de atualidade. */
@@ -106,6 +106,18 @@ export async function fetchAnalysisHistoricalDraws(lotteryId: string, count = 30
   }
   const sourceId = OFFICIAL_SOURCE[lotteryId];
   return fetchHistoricalDraws(sourceId ?? lotteryId, count);
+}
+
+/** Histórico verificável com metadados para persistir cada concurso sem inferir números ou datas. */
+export async function fetchAnalysisHistoricalRecords(lotteryId: string, count = 30): Promise<Array<{ contest: number; date: string; numbers: number[]; source: string }>> {
+  if (lotteryId !== "chispaloto") return [];
+  const data = await getChispalotoData();
+  return data.records.slice(0, count).map((draw) => ({
+    contest: draw.contest,
+    date: draw.date,
+    numbers: draw.numbers,
+    source: "superjogo-chispaloto",
+  }));
 }
 
 /** Busca concurso exato para catch-up, sem inferir o número pela posição. */
