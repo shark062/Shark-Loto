@@ -14,7 +14,7 @@ const OFFICIAL_SOURCE: Record<string, string> = {
 const CHISPALOTO_URL = "https://superjogo.loteriabr.com/admin/bets/games/create/26";
 const CACHE_TTL = 60_000;
 
-type ParsedPlatformDraw = { contest: number; date: string; numbers: number[] };
+type ParsedPlatformDraw = { contest: number; date: string; time: string; numbers: number[] };
 const historyCache = new Map<string, { at: number; draws: number[][]; latest: LatestDraw }>();
 
 function decodePage(html: string): string {
@@ -38,7 +38,7 @@ function parsePlatformDraws(html: string): ParsedPlatformDraw[] {
     const numbers = match[6].trim().split(/\\s+/).map(Number);
     if (numbers.length !== 5 || new Set(numbers).size !== 5 || numbers.some((n) => n < 1 || n > 28)) continue;
     const date = `${match[4]}-${match[3]}-${match[2]}`;
-    draws.push({ contest: Number(match[1]), date, numbers: numbers.sort((a, b) => a - b) });
+    draws.push({ contest: Number(match[1]), date, time: match[5], numbers: numbers.sort((a, b) => a - b) });
   }
   const unique = new Map<number, ParsedPlatformDraw>();
   for (const draw of draws) if (!unique.has(draw.contest)) unique.set(draw.contest, draw);
@@ -70,7 +70,7 @@ async function getChispalotoData(): Promise<{ draws: number[][]; latest: LatestD
   if (parsed.length === 0) throw new Error("A fonte não apresentou resultados verificáveis do Chispaloto.");
 
   const newest = parsed[0];
-  const drawDate = new Date(`${newest.date}T18:00:00-03:00`);
+  const drawDate = new Date(`${newest.date}T${newest.time}:00-03:00`);
   const ageMs = Date.now() - drawDate.getTime();
   const latest: LatestDraw = {
     numero: newest.contest,
