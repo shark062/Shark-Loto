@@ -66,11 +66,12 @@ function SkeletonCard() {
 // ─── Single lottery card ─────────────────────────────────────────────────────
 // Usa o card visual compartilhado da Home (HomeLotteryCard) — o mesmo que os
 // concursos especiais usam, parametrizado. Padrão único, sem divergência.
-function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve?: string | null }) {
-  const { data: nextDraw, isLoading } = useNextDrawInfo(lottery.id);
+function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lottery: LotteryType; reserve?: string | null; isAlternative?: boolean }) {
+  const { data: nextDraw, isLoading } = useNextDrawInfo(isAlternative ? undefined : lottery.id);
   const cfg = getCfg(lottery.id);
 
   const drawDate = (() => {
+    if (isAlternative) return undefined;
     const apiDate   = nextDraw?.drawDate;
     const localDate = getLocalDrawDate(lottery.id) ?? undefined;
     if (apiDate && new Date(apiDate) > new Date()) return apiDate;
@@ -95,7 +96,7 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
       watermark={<LotteryIcon lotteryId={lottery.id} size={72} />}
       title={lottery.displayName}
       titleTestId={`lottery-name-${lottery.id}`}
-      subtitle={<>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
+      subtitle={isAlternative ? "Modalidade alternativa" : <>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
       badge={isLive ? (
         <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0 bg-red-500/20 border border-red-500/50">
           <Radio className="h-3 w-3 animate-pulse text-red-400" />
@@ -115,9 +116,9 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
           <span style={{ color: "#34d399", fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.08em" }}>PRÓXIMO</span>
         </div>
       )}
-      prizeLabel={<>Prêmio Estimado{hasPrize ? " (dados da Caixa)" : ""}</>}
+      prizeLabel={isAlternative ? "Informações do prêmio" : <>Prêmio Estimado{hasPrize ? " (dados da Caixa)" : ""}</>}
       prizeValue={hasPrize ? prize : null}
-      prizeFallback="Consulte a Caixa"
+      prizeFallback={isAlternative ? "Dados ainda não integrados" : "Consulte a Caixa"}
       prizeColor={cfg.prizeColor}
       glowColor={cfg.glowColor}
       prizeNote={
@@ -127,7 +128,9 @@ function SingleLotteryCard({ lottery, reserve }: { lottery: LotteryType; reserve
       }
       prizeTestId={`lottery-prize-${lottery.id}`}
       isLive={isLive}
-      footerLeft={drawDate ? (
+      footerLeft={isAlternative ? (
+        <span className="text-[10.5px] leading-snug" style={{ color: "rgba(244,247,255,0.75)" }}>Fonte de resultados a integrar</span>
+      ) : drawDate ? (
         <div className="flex items-center gap-2 text-[10.5px] leading-snug min-w-0" style={{ color: "rgba(244,247,255,0.92)" }}>
           <Calendar className="h-4 w-4 shrink-0" style={{ color: "rgba(226,232,255,0.85)" }} />
           <span className="min-w-0">
@@ -215,6 +218,13 @@ export default function AllLotteriesCard() {
     );
   }
 
+  const alternativeLotteries: LotteryType[] = [
+    { id: "super6", name: "super6", displayName: "Super 6", emoji: "🎯", minNumbers: 0, maxNumbers: 0, totalNumbers: 0, drawDays: [], drawTime: "", isActive: true },
+    { id: "super5", name: "super5", displayName: "Super 5", emoji: "⭐", minNumbers: 0, maxNumbers: 0, totalNumbers: 0, drawDays: [], drawTime: "", isActive: true },
+    { id: "lotinha", name: "lotinha", displayName: "Lotinha", emoji: "🍀", minNumbers: 0, maxNumbers: 0, totalNumbers: 0, drawDays: [], drawTime: "", isActive: true },
+    { id: "chispaloto", name: "chispaloto", displayName: "Chispaloto", emoji: "✨", minNumbers: 0, maxNumbers: 0, totalNumbers: 0, drawDays: [], drawTime: "", isActive: true },
+  ];
+
   return (
     <div>
       {/* Cabeçalho da seção */}
@@ -229,7 +239,7 @@ export default function AllLotteriesCard() {
           </div>
         </div>
         <span className="sk-topbar__selector">
-          {lotteryTypes.length} modalidades
+          {lotteryTypes.length + alternativeLotteries.length} modalidades
         </span>
       </div>
 
@@ -237,6 +247,9 @@ export default function AllLotteriesCard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {lotteryTypes.map((lottery) => (
           <SingleLotteryCard key={lottery.id} lottery={lottery} reserve={reserveByLottery.get(lottery.id) ?? null} />
+        ))}
+        {alternativeLotteries.map((lottery) => (
+          <SingleLotteryCard key={lottery.id} lottery={lottery} isAlternative />
         ))}
       </div>
     </div>
