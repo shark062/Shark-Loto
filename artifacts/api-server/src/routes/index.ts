@@ -377,8 +377,8 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
 
     // (Fase 4) strategy 'engine': jogos do novo motor estatístico, mantendo
     // o formato de resposta da rota legada.
-    const candidateCount = candidateCountFor(count, effectiveStrategy);
-    if (effectiveStrategy === 'engine') {
+    const candidateCount = candidateCountFor(count, strategy);
+    if (strategy === 'engine') {
       const engineGames = await generateEngineGames(finalLotteryId, draws, candidateCount, qty, undefined, objective);
       const selecionados = selectFinalGames(
         rankCandidates(finalLotteryId, draws, engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })), objective),
