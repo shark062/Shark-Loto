@@ -106,7 +106,7 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
       lotteryId,
       numbers,
       contestNumber,
-      parsePrizeTiers(latest),
+      ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? undefined : parsePrizeTiers(latest),
       prizeExtrasFromDraw(lotteryId, latest),
     );
     res.json({
