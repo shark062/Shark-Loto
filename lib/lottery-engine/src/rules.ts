@@ -47,9 +47,9 @@ export const LOTTERIES: LotteryRule[] = [
 ];
 
 export const ALTERNATIVE_LOTTERIES: LotteryRule[] = [
-  { id: "super6", displayName: "Super 6", emoji: "🩵", minNumbers: 14, maxNumbers: 50, totalNumbers: 60, startNumber: 1, drawCount: 6, drawDays: ["Ter", "Qui", "Dom"], drawTime: "21:00", isActive: true, gridCols: 10, minHits: 6 },
-  { id: "super5", displayName: "Super 5", emoji: "🟠", minNumbers: 13, maxNumbers: 60, totalNumbers: 80, startNumber: 1, drawCount: 5, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", isActive: true, gridCols: 10, minHits: 5 },
-  { id: "lotinha", displayName: "Lotinha", emoji: "🟢", minNumbers: 15, maxNumbers: 24, totalNumbers: 25, startNumber: 1, drawCount: 15, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", isActive: true, gridCols: 5, minHits: 15 },
+  { id: "super6", displayName: "Super 6", emoji: "🩵", minNumbers: 14, maxNumbers: 50, totalNumbers: 60, startNumber: 1, drawCount: 6, drawDays: ["Ter", "Qui", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 10, minHits: 6 },
+  { id: "super5", displayName: "Super 5", emoji: "🟠", minNumbers: 13, maxNumbers: 60, totalNumbers: 80, startNumber: 1, drawCount: 5, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 10, minHits: 5 },
+  { id: "lotinha", displayName: "Lotinha", emoji: "🟢", minNumbers: 15, maxNumbers: 24, totalNumbers: 25, startNumber: 1, drawCount: 15, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 5, minHits: 15 },
   { id: "chispaloto", displayName: "Chispaloto", emoji: "🟣", minNumbers: 6, maxNumbers: 19, totalNumbers: 28, startNumber: 1, drawCount: 5, drawDays: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"], drawTime: "18:00", isActive: true, gridCols: 7, minHits: 5 },
 ];
 
