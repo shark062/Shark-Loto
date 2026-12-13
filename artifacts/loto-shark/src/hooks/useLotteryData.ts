@@ -8,6 +8,7 @@ import {
   getFrequencies,
 } from "@/lib/caixaApi";
 import { apiFetch } from "@/lib/queryClient";
+import { ALL_LOTTERY_RULES } from "@workspace/lottery-engine";
 
 export interface AlternativeDrawInfo {
   lotteryId: string;
@@ -48,7 +49,7 @@ export function useAlternativeDrawInfo(lotteryId?: string) {
 export function useLotteryTypes() {
   return useQuery<LotteryType[]>({
     queryKey: ["caixa/lotteries"],
-    queryFn: () => Promise.resolve(LOTTERIES as LotteryType[]),
+    queryFn: () => Promise.resolve(ALL_LOTTERY_RULES.map((rule) => ({ ...rule, name: rule.displayName })) as LotteryType[]),
     staleTime: Infinity,
   });
 }
