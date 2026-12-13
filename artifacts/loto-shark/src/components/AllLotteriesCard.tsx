@@ -96,7 +96,7 @@ function SingleLotteryCard({ lottery, reserve, isAlternative = false }: { lotter
       watermark={<LotteryIcon lotteryId={lottery.id} size={72} />}
       title={lottery.displayName}
       titleTestId={`lottery-name-${lottery.id}`}
-      subtitle={<>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
+      subtitle={isAlternative ? "Modalidade alternativa" : <>{lottery.minNumbers}–{lottery.maxNumbers} números&nbsp;·&nbsp;{lottery.totalNumbers} disponíveis</>}
       badge={isLive ? (
         <div className="flex items-center gap-1 rounded-full px-2.5 py-1 shrink-0 bg-red-500/20 border border-red-500/50">
           <Radio className="h-3 w-3 animate-pulse text-red-400" />
