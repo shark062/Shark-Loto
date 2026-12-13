@@ -28,6 +28,11 @@ const OFFICIAL_COLORS: Record<string, string> = {
   milionaria: "#2E3078",
   maismilionaria: "#2E3078",
   loteca: "#009444",
+  // Identidade visual das modalidades alternativas.
+  super6: "#38BDF8",
+  super5: "#FB923C",
+  lotinha: "#A3E635",
+  chispaloto: "#E879F9",
 };
 
 const FALLBACK_COLOR = "#009444";
