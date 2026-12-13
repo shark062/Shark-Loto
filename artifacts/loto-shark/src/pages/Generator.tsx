@@ -57,6 +57,7 @@ import CopyGamesButton from "@/components/CopyGamesButton";
 import { hasSpecialChoice } from "@/lib/specialChoice";
 
 import {
+  ALL_LOTTERY_RULES as LOTTERY_RULES,
   getAlternativeTable,
   getLotteryRule,
   objectiveProbability,
