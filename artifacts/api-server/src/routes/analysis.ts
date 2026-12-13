@@ -175,12 +175,20 @@ router.get("/:type/backtest/compare", async (req: Request, res: Response) => {
     }
 
     const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
-    const availableTargets = draws.length - BACKTEST_TRAIN_WINDOW;
-    if (availableTargets < 5) {
+    // Chispaloto pode ter um histórico público inicial menor que 30.
+    // Usa a amostra real disponível, preservando pelo menos 2 concursos
+    // de treino e 1 alvo; não cria dados artificiais.
+    const trainWindow = type === "chispaloto"
+      ? Math.min(BACKTEST_TRAIN_WINDOW, Math.max(2, draws.length - 1))
+      : BACKTEST_TRAIN_WINDOW;
+    const minimumTargets = type === "chispaloto" ? 1 : 5;
+    const availableTargets = draws.length - trainWindow;
+    if (availableTargets < minimumTargets) {
       res.status(503).json({
-        message: `Histórico insuficiente para o backtest da ${rule.displayName}: ${draws.length} sorteios disponíveis (precisa de pelo menos ${BACKTEST_TRAIN_WINDOW + 5}).`,
+        message: `Histórico insuficiente para o backtest da ${rule.displayName}: ${draws.length} sorteios disponíveis; são necessários ao menos ${trainWindow + minimumTargets}.`,
         lotteryId: type,
         drawsUsed: draws.length,
+        trainWindow,
         latestContest,
         stale,
         source,
@@ -191,7 +199,7 @@ router.get("/:type/backtest/compare", async (req: Request, res: Response) => {
     const result = runStrategyComparison(rule, draws, {
       contests,
       gamesPerContest,
-      trainWindow: BACKTEST_TRAIN_WINDOW,
+      trainWindow,
       seed: BACKTEST_SEED,
     });
 
@@ -252,13 +260,18 @@ router.get("/:type/backtest", async (req: Request, res: Response) => {
     }
 
     const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
-    const availableTargets = draws.length - BACKTEST_TRAIN_WINDOW;
-    if (availableTargets < 5) {
-      // Histórico insuficiente: 503 honesto, nunca número inventado.
+    const trainWindow = type === "chispaloto"
+      ? Math.min(BACKTEST_TRAIN_WINDOW, Math.max(2, draws.length - 1))
+      : BACKTEST_TRAIN_WINDOW;
+    const minimumTargets = type === "chispaloto" ? 1 : 5;
+    const availableTargets = draws.length - trainWindow;
+    if (availableTargets < minimumTargets) {
+      // Histórico curto usa somente concursos reais disponíveis.
       res.status(503).json({
-        message: `Histórico insuficiente para o backtest da ${rule.displayName}: ${draws.length} sorteios disponíveis (precisa de pelo menos ${BACKTEST_TRAIN_WINDOW + 5}).`,
+        message: `Histórico insuficiente para o backtest da ${rule.displayName}: ${draws.length} sorteios disponíveis; são necessários ao menos ${trainWindow + minimumTargets}.`,
         lotteryId: type,
         drawsUsed: draws.length,
+        trainWindow,
         latestContest,
         stale,
         source,
@@ -271,7 +284,7 @@ router.get("/:type/backtest", async (req: Request, res: Response) => {
       gamesPerContest,
       gameSize,
       objective,
-      trainWindow: BACKTEST_TRAIN_WINDOW,
+      trainWindow,
       seed: BACKTEST_SEED,
     });
 
