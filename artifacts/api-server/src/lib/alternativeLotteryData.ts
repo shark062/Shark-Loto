@@ -87,12 +87,16 @@ function scheduledDrawTime(text: string, date: string): string | null {
 
   // A descrição da plataforma informa o horário efetivo; a tabela informa
   // o encerramento das apostas (20:55/10:55), que não deve ser usado.
-  if (weekday === 0) {
-    const sunday = /Encerramento aos domingos[\s\S]{0,180}?Horário do sorteio:\s*(\d{1,2})h(\d{2})?/i.exec(text);
-    if (sunday) return `${sunday[1].padStart(2, "0")}:${(sunday[2] ?? "00").padStart(2, "0")}`;
+  // A descrição pode publicar dois horários: sessão regular e sessão
+  // dominical. A tabela da grade traz o fechamento das apostas e não serve
+  // para determinar o horário do sorteio.
+  const scheduleMatches = [...text.matchAll(/Horário do sorteio:\\s*(\\d{1,2})h(\\d{2})?/gi)];
+  if (scheduleMatches.length > 0) {
+    const selected = weekday === 0
+      ? scheduleMatches[scheduleMatches.length - 1]
+      : scheduleMatches[0];
+    return `${selected[1].padStart(2, "0")}:${(selected[2] ?? "00").padStart(2, "0")}`;
   }
-  const regular = /Horário do sorteio:\s*(\d{1,2})h(\d{2})?/i.exec(text);
-  if (regular) return `${regular[1].padStart(2, "0")}:${(regular[2] ?? "00").padStart(2, "0")}`;
   return null;
 }
 

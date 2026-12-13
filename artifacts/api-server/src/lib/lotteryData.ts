@@ -306,7 +306,12 @@ export function adaptSuperfacil(
       raw.valorAcumuladoConcursoEspecial ?? raw.acumulado_especial ??
       raw.valor_acumulado_concurso_especial ?? raw.reserva_especial ?? undefined,
     numeroConcursoProximo: proximo?.concurso ?? concurso + 1,
-    dataProximoConcurso: proximo?.data ? (toBRDate(proximo.data) ?? undefined) : undefined,
+    // Alguns mirrors entregam o último resultado sem o objeto
+    // proximo_concurso. Nessa situação, calcula-se somente a data pelo
+    // calendário da modalidade; o número continua concurso + 1.
+    dataProximoConcurso: proximo?.data
+      ? (toBRDate(proximo.data) ?? undefined)
+      : (rule && parseDrawDate(data) ? nextDrawDateStr(rule, parseDrawDate(data)!) ?? undefined : undefined),
     listaRateioPremio: Array.isArray(raw.rateio) ? raw.rateio : undefined,
   };
 }
