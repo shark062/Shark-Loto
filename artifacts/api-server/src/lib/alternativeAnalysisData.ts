@@ -1,0 +1,122 @@
+import {
+  fetchDrawByContest,
+  fetchHistoricalDraws,
+  fetchLatestDraw,
+  type LatestDraw,
+} from "./lotteryData";
+
+const OFFICIAL_SOURCE: Record<string, string> = {
+  super6: "megasena",
+  super5: "quina",
+  lotinha: "lotofacil",
+};
+
+const CHISPALOTO_URL = "https://superjogo.loteriabr.com/admin/bets/games/create/26";
+const CACHE_TTL = 60_000;
+
+type ParsedPlatformDraw = { contest: number; date: string; numbers: number[] };
+const historyCache = new Map<string, { at: number; draws: number[][]; latest: LatestDraw }>();
+
+function decodePage(html: string): string {
+  return html
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+function parsePlatformDraws(html: string): ParsedPlatformDraw[] {
+  const text = decodePage(html);
+  const pattern = /Sorteio\\s+#CHI(\\d+)[A-Z]?\\s+(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+(\\d{2}:\\d{2})(?::\\d{2})?\\s+Resultado\\s+((?:\\d{2}\\s+){4}\\d{2})/gi;
+  const draws: ParsedPlatformDraw[] = [];
+  for (const match of text.matchAll(pattern)) {
+    const numbers = match[6].trim().split(/\\s+/).map(Number);
+    if (numbers.length !== 5 || new Set(numbers).size !== 5 || numbers.some((n) => n < 1 || n > 28)) continue;
+    const date = `${match[4]}-${match[3]}-${match[2]}`;
+    draws.push({ contest: Number(match[1]), date, numbers: numbers.sort((a, b) => a - b) });
+  }
+  const unique = new Map<number, ParsedPlatformDraw>();
+  for (const draw of draws) if (!unique.has(draw.contest)) unique.set(draw.contest, draw);
+  return [...unique.values()].sort((a, b) => b.contest - a.contest);
+}
+
+async function fetchChispalotoPage(): Promise<string> {
+  const response = await fetch(CHISPALOTO_URL, {
+    headers: {
+      Accept: "text/html,application/xhtml+xml",
+      "Accept-Language": "pt-BR,pt;q=0.9",
+      "User-Agent": "Mozilla/5.0 (compatible; SharkLoto/1.0; +https://github.com/shark062/Shark-Loto)",
+      "Cache-Control": "no-cache",
+    },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`SuperJogo/Chispaloto respondeu HTTP ${response.status}.`);
+  const html = await response.text();
+  if (html.length < 1000) throw new Error("Página de resultados do Chispaloto inválida.");
+  return html;
+}
+
+async function getChispalotoData(): Promise<{ draws: number[][]; latest: LatestDraw }> {
+  const cached = historyCache.get("chispaloto");
+  if (cached && Date.now() - cached.at < CACHE_TTL) return { draws: cached.draws, latest: cached.latest };
+
+  const html = await fetchChispalotoPage();
+  const parsed = parsePlatformDraws(html);
+  if (parsed.length === 0) throw new Error("A fonte não apresentou resultados verificáveis do Chispaloto.");
+
+  const newest = parsed[0];
+  const drawDate = new Date(`${newest.date}T18:00:00-03:00`);
+  const ageMs = Date.now() - drawDate.getTime();
+  const latest: LatestDraw = {
+    numero: newest.contest,
+    contestNumber: newest.contest,
+    dezenas: newest.numbers.map((n) => String(n).padStart(2, "0")),
+    dataApuracao: newest.date,
+    stale: !Number.isFinite(drawDate.getTime()) || ageMs > 36 * 60 * 60 * 1000 || ageMs < -60 * 60 * 1000,
+    source: "superjogo-chispaloto",
+  };
+  const draws = parsed.map((draw) => draw.numbers);
+  historyCache.set("chispaloto", { at: Date.now(), draws, latest });
+  return { draws, latest };
+}
+
+/** Último resultado real, preservando a origem e o estado de atualidade. */
+export async function fetchAnalysisLatestDraw(
+  lotteryId: string,
+  options: { bypassCache?: boolean } = {},
+): Promise<LatestDraw | null> {
+  if (lotteryId === "chispaloto") {
+    if (options.bypassCache) historyCache.delete("chispaloto");
+    return (await getChispalotoData()).latest;
+  }
+  const sourceId = OFFICIAL_SOURCE[lotteryId];
+  return fetchLatestDraw(sourceId ?? lotteryId, options);
+}
+
+/** Histórico mais recente primeiro. Cada alternativa mantém seu próprio ID no banco. */
+export async function fetchAnalysisHistoricalDraws(lotteryId: string, count = 30): Promise<number[][]> {
+  if (lotteryId === "chispaloto") {
+    const data = await getChispalotoData();
+    return data.draws.slice(0, count);
+  }
+  const sourceId = OFFICIAL_SOURCE[lotteryId];
+  return fetchHistoricalDraws(sourceId ?? lotteryId, count);
+}
+
+/** Busca concurso exato para catch-up, sem inferir o número pela posição. */
+export async function fetchAnalysisDrawByContest(
+  lotteryId: string,
+  contestNumber: number,
+): Promise<number[] | null> {
+  if (lotteryId === "chispaloto") {
+    const html = await fetchChispalotoPage();
+    return parsePlatformDraws(html).find((draw) => draw.contest === contestNumber)?.numbers ?? null;
+  }
+  const sourceId = OFFICIAL_SOURCE[lotteryId];
+  return fetchDrawByContest(sourceId ?? lotteryId, contestNumber);
+}
