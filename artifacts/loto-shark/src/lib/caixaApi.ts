@@ -67,44 +67,40 @@ const DAY_MAP: Record<string, number> = {
   "sábado": 6, "sabado": 6, "sáb": 6, "saturday": 6,
 };
 
-function getNextDrawDateLocal(drawDays: string[], drawTime = "21:00"): Date {
-  const BRT_OFFSET = 3 * 60 * 60 * 1000; // UTC-3
+function getNextDrawDateLocal(
+  drawDays: string[],
+  drawTime = "21:00",
+  sundayDrawTime?: string,
+): Date {
   const now = new Date();
-  const brazilNow = new Date(now.getTime() - BRT_OFFSET);
+  const brazilNow = new Date(now.getTime() - 3 * 60 * 60 * 1000);
   const today = brazilNow.getUTCDay();
-  const [h, m] = drawTime.split(":").map(Number);
+  const currentMinutes = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
   const dayNums = drawDays.map(d => DAY_MAP[d.toLowerCase()] ?? -1).filter(d => d >= 0);
-  if (dayNums.length === 0) dayNums.push(3);
-  const brazilMinutes = brazilNow.getUTCHours() * 60 + brazilNow.getUTCMinutes();
-  const drawMinutes = h * 60 + m;
-  // Janela de sorteio 19:50–22:00 (sorteio oficial às 21:00): até o fim
-  // da janela, o sorteio "de hoje" continua sendo a referência — igual ao
-  // backend. A data é a de Brasília (brazilNow), não a UTC de `now`:
-  // depois das 21:00 BRT a data UTC já virou e o sorteio saía um dia
-  // adiantado.
-  if (dayNums.includes(today) && brazilMinutes <= drawMinutes + 70) {
-    return new Date(Date.UTC(
-      brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate(),
+  if (dayNums.length === 0) return new Date(Number.NaN);
+
+  for (let offset = 0; offset <= 7; offset++) {
+    const weekday = (today + offset) % 7;
+    if (!dayNums.includes(weekday)) continue;
+    const time = weekday === 0 && sundayDrawTime ? sundayDrawTime : drawTime;
+    const [h, m] = time.split(":").map(Number);
+    const drawMinutes = h * 60 + m;
+    if (offset === 0 && currentMinutes > drawMinutes + 70) continue;
+    const target = new Date(Date.UTC(
+      brazilNow.getUTCFullYear(), brazilNow.getUTCMonth(), brazilNow.getUTCDate() + offset,
       h + 3, m, 0, 0,
     ));
+    if (target.getTime() > now.getTime() || offset === 0) return target;
   }
-  let daysUntilNext = 7;
-  for (const dayNum of dayNums) {
-    let diff = dayNum - today;
-    if (diff <= 0) diff += 7;
-    if (diff < daysUntilNext) daysUntilNext = diff;
-  }
-  const next = new Date(brazilNow);
-  next.setUTCDate(brazilNow.getUTCDate() + daysUntilNext);
-  next.setUTCHours(h + 3, m, 0, 0);
-  return next;
+  return new Date(Number.NaN);
 }
 
 /** Retorna a data do próximo sorteio LOCAL (usado como fallback no componente). */
 export function getLocalDrawDate(lotteryId: string): string | null {
   const lottery = LOTTERIES.find(l => l.id === lotteryId);
   if (!lottery) return null;
-  return getNextDrawDateLocal(lottery.drawDays, lottery.drawTime).toISOString();
+  const date = getNextDrawDateLocal(lottery.drawDays, lottery.drawTime, "sundayDrawTime" in lottery ? lottery.sundayDrawTime : undefined);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 // ─── Funções públicas — chamam nosso backend ───────────────────────────────────
@@ -143,13 +139,13 @@ export async function getNextDraw(lotteryId: string) {
 
   // Fallback quando o backend não responde
   const fallbackDate = lottery
-    ? getNextDrawDateLocal(lottery.drawDays, lottery.drawTime)
+    ? getNextDrawDateLocal(lottery.drawDays, lottery.drawTime, "sundayDrawTime" in lottery ? lottery.sundayDrawTime : undefined)
     : new Date(Date.now() + 86400000);
   const diff = Math.max(0, fallbackDate.getTime() - Date.now());
   return {
     contestNumber:  0,
     drawDate:       fallbackDate.toISOString(),
-    drawTime:       lottery?.drawTime ?? "21:00",
+    drawTime:       lottery ? (() => { const brt = new Date(fallbackDate.getTime() - 3 * 60 * 60 * 1000); return brt.getUTCDay() === 0 && "sundayDrawTime" in lottery ? lottery.sundayDrawTime ?? lottery.drawTime : lottery.drawTime; })() : "21:00",
     timeRemaining:  {
       days:    Math.floor(diff / 86400000),
       hours:   Math.floor((diff % 86400000) / 3600000),
