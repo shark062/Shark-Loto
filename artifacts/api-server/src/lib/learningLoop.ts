@@ -187,7 +187,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       // Rateio só do concurso mais recente (é dele que a fonte traz as
       // faixas); catch-up de concurso antigo aprende sem prêmio e o
       // valor é preenchido depois pela conferência, se o rateio aparecer.
-      prizeTiers: isFreshContest && latest ? parsePrizeTiers(latest) : undefined,
+      prizeTiers: isFreshContest && latest && !["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? parsePrizeTiers(latest) : undefined,
       // Extras da etapa 2: do sorteio fresco ou dos persistidos no
       // histórico (catch-up confere 2º sorteio/time/mês também).
       prizeExtras:
@@ -224,7 +224,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       freshContest,
       {
         includeUnassigned: true,
-        prizeTiers: parsePrizeTiers(latest),
+        prizeTiers: ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? undefined : parsePrizeTiers(latest),
         prizeExtras: prizeExtrasFromDraw(lotteryId, latest),
       },
     );
