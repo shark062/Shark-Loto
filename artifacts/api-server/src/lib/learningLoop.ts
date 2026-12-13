@@ -85,8 +85,15 @@ export function isInDrawWindow(now: Date): boolean {
   }).formatToParts(now);
   const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    weekday: "short",
+  }).format(now);
   const minutes = hour * 60 + minute;
-  return minutes >= 19 * 60 + 50 && minutes <= 22 * 60;
+  const weekdayEvening = minutes >= 19 * 60 + 50 && minutes <= 22 * 60;
+  const sundayMorning = weekday === "Sun" && minutes >= 10 * 60 && minutes <= 12 * 60 + 10;
+  const chispalotoWindow = minutes >= 17 * 60 && minutes <= 19 * 60 + 10;
+  return weekdayEvening || sundayMorning || chispalotoWindow;
 }
 
 function drawNumbers(latest: LatestDraw): number[] {
@@ -101,7 +108,8 @@ async function ensureProbes(
   const existing = await countProbes(lotteryId, nextContest);
   if (existing > 0) return;
   const draws = await deps.fetchHistorical(lotteryId, 30);
-  if (draws.length < 2) {
+  const minimumTrainingDraws = lotteryId === "chispaloto" ? 30 : 2;
+  if (draws.length < minimumTrainingDraws) {
     logger.warn(
       { lotteryId, nextContest, draws: draws.length },
       "learningLoop: histórico insuficiente para gerar sondas — tenta no próximo ciclo",
