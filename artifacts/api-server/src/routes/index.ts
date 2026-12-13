@@ -1054,8 +1054,8 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     // Diversificação: candidatos extras (3×, teto 60) e seleção final com
     // teto de sobreposição par a par. Só os selecionados são persistidos;
     // totalCandidatos/totalValidados descrevem o pool de candidatos.
-    const candidateCount = candidateCountFor(count, strategy);
-    if (strategy === 'engine') {
+    const candidateCount = candidateCountFor(count, effectiveStrategy);
+    if (effectiveStrategy === 'engine') {
       const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
       const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
       jogos = selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective);
