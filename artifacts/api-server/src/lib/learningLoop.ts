@@ -133,8 +133,8 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
     const numbers = drawNumbers(latest);
     if (contest > 0 && numbers.length > 0) {
       freshContest = contest;
-      const declaredNext = latest.numeroConcursoProximo ?? contest + 1;
-      nextContest = declaredNext > contest ? declaredNext : contest + 1;
+      const declaredNext = latest.numeroConcursoProximo ?? (lotteryId === "chispaloto" ? 0 : contest + 1);
+      nextContest = declaredNext > contest ? declaredNext : lotteryId === "chispaloto" ? null : contest + 1;
       const isNew = await persistDraw(
         lotteryId,
         contest,
