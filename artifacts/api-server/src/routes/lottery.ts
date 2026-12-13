@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
+import { LOTTERIES, fetchLatestDraw, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
 import { getLotteryRule, analyzeDraws } from "@workspace/lottery-engine";
