@@ -76,22 +76,22 @@ function parseContestDate(date: string, time: string): string | null {
 }
 
 function scheduledDrawTime(text: string, date: string): string | null {
-  const dateMatch = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(date);
+  const dateMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
   if (!dateMatch) return null;
   const [, day, month, year] = dateMatch;
   const weekday = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay();
 
   // Chispaloto possui grade própria, todos os dias às 18h.
-  const daily = /Sorteios:\\s*Todos os dias,?\\s*às\\s*(\\d{1,2})h(\\d{2})?/i.exec(text);
+  const daily = /Sorteios:\s*Todos os dias,?\s*às\s*(\d{1,2})h(\d{2})?/i.exec(text);
   if (daily) return `${daily[1].padStart(2, "0")}:${(daily[2] ?? "00").padStart(2, "0")}`;
 
   // A descrição da plataforma informa o horário efetivo; a tabela informa
   // o encerramento das apostas (20:55/10:55), que não deve ser usado.
   if (weekday === 0) {
-    const sunday = /Encerramento aos domingos[\\s\\S]{0,180}?Horário do sorteio:\\s*(\\d{1,2})h(\\d{2})?/i.exec(text);
+    const sunday = /Encerramento aos domingos[\s\S]{0,180}?Horário do sorteio:\s*(\d{1,2})h(\d{2})?/i.exec(text);
     if (sunday) return `${sunday[1].padStart(2, "0")}:${(sunday[2] ?? "00").padStart(2, "0")}`;
   }
-  const regular = /Horário do sorteio:\\s*(\\d{1,2})h(\\d{2})?/i.exec(text);
+  const regular = /Horário do sorteio:\s*(\d{1,2})h(\d{2})?/i.exec(text);
   if (regular) return `${regular[1].padStart(2, "0")}:${(regular[2] ?? "00").padStart(2, "0")}`;
   return null;
 }
