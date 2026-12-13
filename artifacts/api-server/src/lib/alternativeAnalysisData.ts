@@ -19,23 +19,23 @@ const historyCache = new Map<string, { at: number; draws: number[][]; latest: La
 
 function decodePage(html: string): string {
   return html
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function parsePlatformDraws(html: string): ParsedPlatformDraw[] {
   const text = decodePage(html);
-  const pattern = /Sorteio\\s+#CHI(\\d+)[A-Z]?\\s+(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+(\\d{2}:\\d{2})(?::\\d{2})?\\s+Resultado\\s+((?:\\d{2}\\s+){4}\\d{2})/gi;
+  const pattern = /Sorteio\s+#CHI(\d+)[A-Z]?\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2})(?::\d{2})?\s+Resultado\s+((?:\d{2}\s+){4}\d{2})/gi;
   const draws: ParsedPlatformDraw[] = [];
   for (const match of text.matchAll(pattern)) {
-    const numbers = match[6].trim().split(/\\s+/).map(Number);
+    const numbers = match[6].trim().split(/\s+/).map(Number);
     if (numbers.length !== 5 || new Set(numbers).size !== 5 || numbers.some((n) => n < 1 || n > 28)) continue;
     const date = `${match[4]}-${match[3]}-${match[2]}`;
     draws.push({ contest: Number(match[1]), date, time: match[5], numbers: numbers.sort((a, b) => a - b) });
