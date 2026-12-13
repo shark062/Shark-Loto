@@ -36,7 +36,7 @@ function normalizeDrawData(data: LatestDraw | null, lotteryId: string) {
 
 /** Datas e horários interpretados no fuso de Brasília (UTC-3). */
 function weekdayFromCaixaDate(dateStr: string): number | null {
-  if (!/^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(dateStr)) return null;
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) return null;
   const [day, month, year] = dateStr.split("/").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return Number.isNaN(date.getTime()) ? null : date.getUTCDay();
