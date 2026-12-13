@@ -90,7 +90,7 @@ export function isInDrawWindow(now: Date): boolean {
     weekday: "short",
   }).format(now);
   const minutes = hour * 60 + minute;
-  const weekdayEvening = minutes >= 19 * 60 + 50 && minutes <= 22 * 60;
+  const weekdayEvening = minutes >= 20 * 60 && minutes <= 22 * 60 + 10;
   const sundayMorning = weekday === "Sun" && minutes >= 10 * 60 && minutes <= 12 * 60 + 10;
   const chispalotoWindow = minutes >= 17 * 60 && minutes <= 19 * 60 + 10;
   return weekdayEvening || sundayMorning || chispalotoWindow;
