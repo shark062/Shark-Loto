@@ -2,6 +2,8 @@ import { Router, type Request, type Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
+import { getLotteryRule, analyzeDraws } from "@workspace/lottery-engine";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 
 const router = Router();
 
@@ -283,10 +285,10 @@ router.get("/:id", async (req, res) => {
 });
 
 async function drawsHandler(req: Request<{ id: string }>, res: Response) {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   try {
-    const data = await fetchLatestDraw(req.params.id);
+    const data = await fetchAnalysisLatestDraw(req.params.id);
     const normalized = normalizeDrawData(data, req.params.id);
     res.json(normalized ? [normalized] : []);
   } catch {
@@ -410,79 +412,67 @@ router.get("/:id/prizes", async (req, res) => {
 
 // GET /api/lotteries/:id/frequency
 router.get("/:id/frequency", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
-
   try {
-    const draws       = await fetchHistoricalDraws(req.params.id, 30);
-    const frequencies = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
-
-    const hot  = frequencies.filter(f => f.temperature === 'hot');
+    const draws = await fetchAnalysisHistoricalDraws(req.params.id, 30);
+    const analysis = analyzeDraws(lottery, draws);
+    const frequencies = analysis.frequencies.map(f => ({
+      number: f.number, frequency: f.count, recentFrequency: f.recentCount,
+      delay: f.delay, percentage: Math.round((f.count / Math.max(draws.length, 1)) * 100),
+      recentPercentage: Math.round((f.recentCount / Math.max(Math.min(10, draws.length), 1)) * 100),
+      temperature: f.temperature, rank: f.rank, isHot: f.temperature === 'hot', isCold: f.temperature === 'cold',
+    }));
+    const hot = frequencies.filter(f => f.temperature === 'hot');
     const cold = frequencies.filter(f => f.temperature === 'cold');
     const warm = frequencies.filter(f => f.temperature === 'warm');
-
     res.json({
       frequencies,
       meta: {
-        lotteryId: lottery.id,
-        totalNumbers: lottery.totalNumbers,
-        minNumbers: lottery.minNumbers,
-        drawsAnalyzed: draws.length,
-        recentWindow: Math.min(10, draws.length),
-        topHot:  hot.slice(0, 10).map(f => f.number),
-        topCold: cold.slice(0, 10).map(f => f.number),
+        lotteryId: lottery.id, totalNumbers: lottery.totalNumbers, minNumbers: lottery.minNumbers,
+        drawsAnalyzed: analysis.drawsAnalyzed, recentWindow: Math.min(10, draws.length),
+        topHot: hot.slice(0, 10).map(f => f.number), topCold: cold.slice(0, 10).map(f => f.number),
         topWarm: warm.slice(0, 10).map(f => f.number),
         topFrequency: frequencies.slice(0, 15).map(f => ({ number: f.number, frequency: f.frequency, temperature: f.temperature })),
       },
     });
   } catch {
-    res.json({ frequencies: computeFrequencies(lottery.totalNumbers, [], lottery.startNumber ?? 1), meta: {} });
+    res.status(503).json({ message: "Histórico indisponível para esta modalidade.", frequencies: [], meta: {} });
   }
 });
 
 // POST /api/lotteries/:id/update-frequency
+// POST /api/lotteries/:id/update-frequency
 // Força recálculo das frequências (busca os últimos sorteios e recomputa)
 router.post("/:id/update-frequency", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
-
   try {
-    const draws       = await fetchHistoricalDraws(req.params.id, 30);
-    const frequencies = computeFrequencies(lottery.totalNumbers, draws, lottery.startNumber ?? 1);
-
-    const hot  = frequencies.filter(f => f.temperature === 'hot');
-    const cold = frequencies.filter(f => f.temperature === 'cold');
-    const warm = frequencies.filter(f => f.temperature === 'warm');
-
-    res.json({
-      updated: true,
-      frequencies,
-      meta: {
-        lotteryId: lottery.id,
-        totalNumbers: lottery.totalNumbers,
-        drawsAnalyzed: draws.length,
-        topHot:  hot.slice(0, 10).map(f => f.number),
-        topCold: cold.slice(0, 10).map(f => f.number),
-        topWarm: warm.slice(0, 10).map(f => f.number),
-        updatedAt: new Date().toISOString(),
-      },
-    });
+    const draws = await fetchAnalysisHistoricalDraws(req.params.id, 30);
+    const analysis = analyzeDraws(lottery, draws);
+    const frequencies = analysis.frequencies.map(f => ({
+      number: f.number, frequency: f.count, recentFrequency: f.recentCount,
+      delay: f.delay, percentage: Math.round((f.count / Math.max(draws.length, 1)) * 100),
+      recentPercentage: Math.round((f.recentCount / Math.max(Math.min(10, draws.length), 1)) * 100),
+      temperature: f.temperature, rank: f.rank, isHot: f.temperature === 'hot', isCold: f.temperature === 'cold',
+    }));
+    res.json({ updated: true, frequencies, meta: { lotteryId: lottery.id, totalNumbers: lottery.totalNumbers, drawsAnalyzed: analysis.drawsAnalyzed, updatedAt: new Date().toISOString() } });
   } catch {
-    res.status(500).json({ message: 'Erro ao atualizar frequências.', updated: false });
+    res.status(503).json({ message: 'Histórico indisponível para atualizar frequências.', updated: false });
   }
 });
 
 // GET /api/lotteries/:id/history
+// GET /api/lotteries/:id/history
 router.get("/:id/history", async (req, res) => {
-  const lottery = LOTTERIES.find(l => l.id === req.params.id);
+  const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
-
   try {
     const count = Math.min(parseInt(req.query.count as string) || 20, 50);
-    const draws = await fetchHistoricalDraws(req.params.id, count);
+    const draws = await fetchAnalysisHistoricalDraws(req.params.id, count);
     res.json({ lotteryId: req.params.id, drawCount: draws.length, draws });
   } catch {
-    res.json({ lotteryId: req.params.id, drawCount: 0, draws: [] });
+    res.status(503).json({ lotteryId: req.params.id, drawCount: 0, draws: [], message: "Histórico indisponível." });
   }
 });
 
