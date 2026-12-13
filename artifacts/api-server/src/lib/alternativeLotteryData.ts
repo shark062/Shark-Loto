@@ -1,4 +1,4 @@
-import { fetchLatestDraw, LOTTERIES } from "./lotteryData";
+import { fetchLatestDraw } from "./lotteryData";
 export type AlternativeLotteryId = "super6" | "super5" | "lotinha" | "chispaloto";
 
 export interface AlternativeDrawInfo {
