@@ -377,8 +377,8 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
 
     // (Fase 4) strategy 'engine': jogos do novo motor estatístico, mantendo
     // o formato de resposta da rota legada.
-    const candidateCount = candidateCountFor(count, strategy);
-    if (strategy === 'engine') {
+    const candidateCount = candidateCountFor(count, effectiveStrategy);
+    if (effectiveStrategy === 'engine') {
       const engineGames = await generateEngineGames(finalLotteryId, draws, candidateCount, qty, undefined, objective);
       const selecionados = selectFinalGames(
         rankCandidates(finalLotteryId, draws, engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })), objective),
@@ -1008,6 +1008,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   }
 
   const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? "engine" : strategy;
   // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
   // qualquer quantidade acima do padrão, inclusive todas as dezenas).
   const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
@@ -1087,14 +1088,14 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       userId: req.user!.id,
       lotteryId,
       selectedNumbers: result.jogo,
-      strategy,
+      strategy: effectiveStrategy,
       confidence: String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
-      reasoning: `${STRATEGY_REASONING[strategy] || 'Análise Shark'}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
+      reasoning: `${STRATEGY_REASONING[effectiveStrategy] || (effectiveStrategy === "engine" ? "Motor estatístico por modalidade" : "Análise Shark")}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
       dataSource: `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`,
       sharkScore: String(result.score),
       sharkOrigem: result.origem,
       sharkContexto: {
-        estrategia:        STRATEGY_LABEL[strategy] || strategy,
+        estrategia:        STRATEGY_LABEL[effectiveStrategy] || effectiveStrategy,
         objective:         objective ?? null,
         pesosUsados:       pesosFinais,
         hot:               contexto.hot.slice(0, 10),
