@@ -29,12 +29,10 @@
 import type { GameLogic, SuggestedGame } from "@workspace/lottery-engine";
 import { runMigrations } from "@workspace/db";
 import {
-  fetchDrawByContest,
-  fetchHistoricalDraws,
-  fetchLatestDraw,
-  LOTTERIES,
   type LatestDraw,
 } from "./lotteryData";
+import { ALL_LOTTERY_RULES } from "@workspace/lottery-engine";
+import { fetchAnalysisDrawByContest, fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "./alternativeAnalysisData";
 import { generateEngineGames } from "./orchestrator";
 import {
   countProbes,
@@ -63,12 +61,12 @@ export interface LearningLoopDeps {
 }
 
 const defaultDeps: LearningLoopDeps = {
-  fetchLatest: fetchLatestDraw,
-  fetchHistorical: fetchHistoricalDraws,
-  fetchByContest: fetchDrawByContest,
+  fetchLatest: fetchAnalysisLatestDraw,
+  fetchHistorical: fetchAnalysisHistoricalDraws,
+  fetchByContest: fetchAnalysisDrawByContest,
   generateGames: generateEngineGames,
   now: () => new Date(),
-  lotteryIds: LOTTERIES.map((l) => l.id),
+  lotteryIds: ALL_LOTTERY_RULES.map((l) => l.id),
 };
 
 const PROBE_LOGICS: GameLogic[] = [
