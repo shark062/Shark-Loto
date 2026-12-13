@@ -73,7 +73,7 @@ async function getChispalotoData(): Promise<{ draws: number[][]; records: Parsed
   // A grade pública informa explicitamente o próximo concurso. O número
   // não é inferido por incremento: os IDs publicados podem saltar concursos.
   const pageText = decodePage(html);
-  const upcoming = /CHISPALOTO\\s+CHI(\\d+)[A-Z]?\\s+(\\d{2})\\/(\\d{2})\\/(\\d{4})\\s+(\\d{2}:\\d{2})(?::\\d{2})?/i.exec(pageText);
+  const upcoming = /CHISPALOTO\s+CHI(\d+)[A-Z]?\s+(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2})(?::\d{2})?/i.exec(pageText);
   const drawDate = new Date(`${newest.date}T${newest.time}:00-03:00`);
   const ageMs = Date.now() - drawDate.getTime();
   const latest: LatestDraw = {
