@@ -168,11 +168,11 @@ export async function fetchAlternativeDrawInfo(
     const dateMatch = /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})$/.exec(nextDate);
     if (!dateMatch) throw new Error(`Data oficial inválida para ${source.name}.`);
     const [, day, month, year] = dateMatch;
-    // A data e o número do concurso vêm da CAIXA; o horário vem da grade
-    // específica da modalidade na plataforma. Não usar rule.drawTime fixo:
-    // Lotinha/Super 5/Super 6 podem ter sessão dominical às 11h e sessões
-    // regulares às 21h, conforme o calendário publicado.
-    const scheduleTime = value.drawTime;
+    // A coluna "Data do Sorteio" da grade é o encerramento das apostas
+    // (20:55/10:55), não o horário efetivo do sorteio. A sessão oficial
+    // ocorre às 21h em dias noturnos e às 11h aos domingos.
+    const weekday = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay();
+    const scheduleTime = weekday === 0 ? "11:00" : "21:00";
     const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
     if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
       throw new Error(`A data/horário do próximo sorteio de ${source.name} precisa ser atualizada.`);
