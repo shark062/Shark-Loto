@@ -269,7 +269,7 @@ router.get("/:type/backtest", async (req: Request, res: Response) => {
       return;
     }
 
-    const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
+    const draws = await fetchHistoricalDraws(type, contests + baseWindow);
     const trainWindow = type === "chispaloto"
       ? Math.min(baseWindow, Math.max(2, draws.length - 1))
       : baseWindow;
