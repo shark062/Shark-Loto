@@ -24,9 +24,14 @@ const PERIODS = [
   { id: "365d", label: "1 ano" },
 ];
 
+function financeErrorMessage(error: Error | null): string {
+  return error?.message ?? "Erro desconhecido";
+}
+
 /** Histórico de gastos e retorno — só valores reais do banco. */
 export default function FinanceCard() {
   const [period, setPeriod] = useState("all");
+  const errorMessage = financeErrorMessage(finance.error);
   const finance = useQuery<Finance>({
     queryKey: ["/api/user/finance", period],
     queryFn: async () => {
@@ -80,10 +85,10 @@ export default function FinanceCard() {
         </>
       ) : finance.isLoading ? (
         <p className="text-sm text-muted-foreground">Consultando dados financeiros…</p>
-      ) : finance.isError && finance.error.message.includes("401") ? (
+      ) : finance.isError && errorMessage.includes("401") ? (
         <p className="text-sm text-muted-foreground">Entre na sua conta para consultar gastos e retorno. <Link href="/login" className="text-primary font-semibold hover:underline">Fazer login</Link></p>
       ) : (
-        <p className="text-sm text-destructive">Não foi possível carregar os dados financeiros. {finance.error.message}</p>
+        <p className="text-sm text-destructive">Não foi possível carregar os dados financeiros. {errorMessage}</p>
       )}
     </NeonCard>
   );
