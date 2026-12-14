@@ -20,6 +20,7 @@
  */
 import {
   analyzeDraws,
+  analyzePortfolio,
   getLotteryRule,
   pickLogic,
   validateGame,
@@ -73,6 +74,7 @@ export interface PipelineResult {
   lotteryName: string;
   analysis: LotteryAnalysis;
   games: SuggestedGame[];
+  portfolio: ReturnType<typeof analyzePortfolio>;
   validation: Array<{ numbers: number[]; valid: boolean; issues: string[] }>;
   data: PipelineDataProvenance;
   explanation: { source: "engine" | "online-ai"; texts: string[] };
@@ -127,6 +129,7 @@ export async function runAnalysisPipeline(
     diversify: true,
   });
   const games = analysis.suggestedGames;
+  const portfolio = analyzePortfolio(rule, games.map((game) => game.numbers));
   const validation = games.map((g) => ({
     numbers: g.numbers,
     ...validateGame(rule, g.numbers, analysis),
@@ -196,6 +199,7 @@ export async function runAnalysisPipeline(
     lotteryName: rule.displayName,
     analysis,
     games,
+    portfolio,
     validation,
     data: {
       drawsAnalyzed: analysis.drawsAnalyzed,
