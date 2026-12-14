@@ -272,12 +272,12 @@ function drawExtras(
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
   return {
     dezenasSegundoSorteio:
-      segundoDezenas && segundoDezenas.length > 0
+      lotteryId !== "maismilionaria" && segundoDezenas && segundoDezenas.length > 0
         ? segundoDezenas.map(n => String(n).padStart(2, '0'))
         : undefined,
     trevosSorteados:
-      lotteryId === "maismilionaria" && trevos && trevos.length > 0
-        ? trevos.map(n => String(n).padStart(1, '0'))
+      lotteryId === "maismilionaria" && (trevos ?? segundoDezenas)?.length
+        ? (trevos ?? segundoDezenas)!.map(n => String(n).padStart(1, '0'))
         : undefined,
     timeDoCoracao:
       text(raw.timeDoCoracao) ??
