@@ -57,6 +57,8 @@ export interface PipelineOptions {
    * Construção apenas; não muda probabilidade.
    */
   objective?: GameObjective;
+  /** Janela histórica selecionável; padrão 30. */
+  historyWindow?: 10 | 20 | 30 | 50 | 100;
 }
 
 export interface PipelineDataProvenance {
@@ -114,7 +116,8 @@ export async function runAnalysisPipeline(
   if (!rule) throw new Error(`Loteria não encontrada: ${lotteryId}`);
 
   const latest = await fetchAnalysisLatestDraw(lotteryId);
-  const draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
+  const historyWindow = opts.historyWindow ?? 30;
+  const draws = await fetchAnalysisHistoricalDraws(lotteryId, historyWindow);
   const latestContest = latest?.numero ?? latest?.contestNumber ?? null;
   const latestNumbers = latest?.dezenas?.map(Number) ?? latest?.listaDezenas?.map(Number) ?? [];
   const stale = latest?.stale ?? draws.length === 0;
