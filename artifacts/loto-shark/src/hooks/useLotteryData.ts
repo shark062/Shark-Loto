@@ -102,11 +102,11 @@ export function useFrequencyAnalysis(lotteryId?: string) {
  * atraso — mais stale/source/fallbackDate para avisar quando o dado é
  * fallback desatualizado. O array `draws` vem junto para o cache offline.
  */
-export function useHeatmap(lotteryId?: string) {
+export function useHeatmap(lotteryId?: string, historyWindow: 10 | 20 | 30 | 50 | 100 = 30) {
   return useQuery<import("@/types/lottery").HeatmapData>({
-    queryKey: ["analysis/heatmap", lotteryId],
+    queryKey: ["analysis/heatmap", lotteryId, historyWindow],
     queryFn: async () => {
-      const res = await apiFetch(`/api/analysis/${lotteryId}/heatmap`);
+      const res = await apiFetch(`/api/analysis/${lotteryId}/heatmap?window=${historyWindow}`);
       if (!res.ok) {
         const text = await res.text().catch(() => "");
         throw new Error(text || `Mapa de calor indisponível (${res.status})`);
