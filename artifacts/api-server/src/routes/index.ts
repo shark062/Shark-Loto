@@ -364,7 +364,8 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
   const finalGamesCount = gamesCount || amountOfGames || 1;
   const finalNumbers    = numbersCount || quantity;
 
-  const lottery = LOTTERIES.find(l => l.id === finalLotteryId) || LOTTERIES[0];
+  const lottery = getLotteryRule(finalLotteryId) || LOTTERIES[0];
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(finalLotteryId) ? "engine" : strategy;
   const qty     = finalNumbers
     ? Math.min(Math.max(finalNumbers, lottery.minNumbers), lottery.totalNumbers)
     : lottery.minNumbers;
@@ -372,14 +373,14 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
   const count = Math.min(Math.max(finalGamesCount, 1), MAX_GAMES_PER_REQUEST);
 
   try {
-    const draws     = await fetchHistoricalDraws(finalLotteryId, 30);
+    const draws     = await fetchAnalysisHistoricalDraws(finalLotteryId, 30);
     const drawsUsed = draws.length;
     if (drawsUsed < 2) { res.status(503).json({ message: 'Sorteios indisponíveis no momento.' }); return; }
 
     // (Fase 4) strategy 'engine': jogos do novo motor estatístico, mantendo
     // o formato de resposta da rota legada.
-    const candidateCount = candidateCountFor(count, strategy);
-    if (strategy === 'engine') {
+    const candidateCount = candidateCountFor(count, effectiveStrategy);
+    if (effectiveStrategy === 'engine') {
       const engineGames = await generateEngineGames(finalLotteryId, draws, candidateCount, qty, undefined, objective);
       const selecionados = selectFinalGames(
         rankCandidates(finalLotteryId, draws, engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })), objective),
@@ -387,7 +388,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
       );
       res.json(selecionados.map(g => ({
         numbers: g.jogo,
-        strategy,
+        strategy: effectiveStrategy,
         objective: objective ?? null,
         logic: g.logic,
         explanation: g.explanation,
@@ -399,7 +400,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
     }
 
     const pesosEstrategia = ajustarPesosPorObjetivo(
-      STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed,
+      STRATEGY_PESOS[effectiveStrategy] || STRATEGY_PESOS.mixed,
       objective,
     );
     const { jogos: candidatos } = gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosEstrategia, finalLotteryId);
