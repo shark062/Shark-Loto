@@ -42,6 +42,7 @@ export function analyzePortfolio(rule: LotteryRule, games: number[][]): Portfoli
 
   let comparisons = 0;
   let overlapTotal = 0;
+  let expectedOverlapTotal = 0;
   let maxOverlap = 0;
   let duplicatePairs = 0;
   for (let i = 0; i < normalized.length; i++) {
@@ -51,16 +52,16 @@ export function analyzePortfolio(rule: LotteryRule, games: number[][]): Portfoli
       for (const number of normalized[j]) if (left.has(number)) overlap++;
       comparisons++;
       overlapTotal += overlap;
+      expectedOverlapTotal += rule.totalNumbers > 0
+        ? (normalized[i].length * normalized[j].length) / rule.totalNumbers
+        : 0;
       maxOverlap = Math.max(maxOverlap, overlap);
       if (overlap === normalized[i].length && overlap === normalized[j].length) duplicatePairs++;
     }
   }
 
   const sizes = normalized.map((game) => game.length);
-  const meanSize = sizes.length ? sizes.reduce((sum, size) => sum + size, 0) / sizes.length : 0;
-  const expectedMeanOverlap = rule.totalNumbers > 0
-    ? (meanSize * meanSize) / rule.totalNumbers
-    : 0;
+  const expectedMeanOverlap = comparisons ? expectedOverlapTotal / comparisons : 0;
 
   return {
     gamesAnalyzed: normalized.length,
