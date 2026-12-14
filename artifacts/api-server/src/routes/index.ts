@@ -495,7 +495,9 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
     }
     const finalSpecialChoice = sanitizeSpecialChoice(finalLotteryId, specialChoice);
     if (finalSpecialChoice === undefined) {
-      res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
+      res.status(400).json({ message: finalLotteryId === "maismilionaria"
+        ? "A +Milionária exige de 2 a 6 trevos diferentes entre 1 e 6."
+        : "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
       return;
     }
     const modeCheck = sanitizeCheckMode(finalLotteryId, finalNumbers.length, checkMode, ticketValue);
