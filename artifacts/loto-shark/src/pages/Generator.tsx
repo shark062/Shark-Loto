@@ -1197,6 +1197,15 @@ export default function Generator() {
                 />
                 {generatedGames.map((game, index) => {
                   const strategyInfo = getStrategyInfo(game.strategy);
+                  let gameTrevos: number[] = [];
+                  if (selectedLotteryId === "maismilionaria" && game.rawGame?.specialChoice) {
+                    try {
+                      const parsed = JSON.parse(game.rawGame.specialChoice);
+                      gameTrevos = Array.isArray(parsed.trevos) ? parsed.trevos.map(Number) : [];
+                    } catch {
+                      gameTrevos = [];
+                    }
+                  }
 
                   return (
                     <Card key={index} className="bg-white/[0.04] border-border/50">
@@ -1236,6 +1245,14 @@ export default function Generator() {
                             />
                           ))}
                         </div>
+                        {gameTrevos.length > 0 && (
+                          <div className="mb-3 flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">Trevos:</span>
+                            {gameTrevos.map((trevo) => (
+                              <span key={trevo} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-500/15 text-sm font-bold text-emerald-300">{trevo}</span>
+                            ))}
+                          </div>
+                        )}
 
                         {game.strategy === 'shark' ? (
                           <div className="space-y-1 mt-1">
