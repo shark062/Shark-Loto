@@ -115,6 +115,18 @@ const generateGameSchema = z.object({
 
 type GenerateGameForm = z.infer<typeof generateGameSchema>;
 
+interface GeneratedPortfolio {
+  gamesAnalyzed: number;
+  uniqueNumbers: number;
+  coveragePercent: number;
+  numberUsage: Array<{ number: number; games: number }>;
+  meanOverlap: number;
+  maxOverlap: number;
+  expectedMeanOverlap: number;
+  duplicatePairs: number;
+  note: string;
+}
+
 interface GeneratedGame {
   numbers: number[];
   strategy: string;
@@ -128,7 +140,9 @@ interface GeneratedGame {
     cold: number[];
     totalCandidatos: number;
     totalValidados: number;
+    portfolio?: GeneratedPortfolio;
   };
+  portfolio?: GeneratedPortfolio;
   rawGame?: any;
 }
 
@@ -289,6 +303,7 @@ export default function Generator() {
         sharkScore: game.sharkScore,
         sharkOrigem: game.sharkOrigem,
         sharkContexto: game.sharkContexto,
+        portfolio: game.portfolio ?? game.sharkContexto?.portfolio,
         rawGame: game,
       })));
       if (isShark) {
@@ -975,6 +990,56 @@ export default function Generator() {
               </Card>
             );
           })()}
+
+          {/* Resumo de cobertura dos jogos gerados — métrica descritiva, não previsão. */}
+          {generatedGames[0]?.portfolio && (
+            <Card className="sk-card border-cyan-500/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-cyan-400 text-sm flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Cobertura e diversidade da carteira
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 p-4 pt-0">
+                {(() => {
+                  const portfolio = generatedGames[0].portfolio!;
+                  const total = engineRule?.totalNumbers ?? portfolio.numberUsage.length;
+                  const used = [...portfolio.numberUsage]
+                    .filter((entry) => entry.games > 0)
+                    .sort((a, b) => b.games - a.games || a.number - b.number);
+                  const unused = portfolio.numberUsage.filter((entry) => entry.games === 0);
+                  return (
+                    <>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Dezenas diferentes utilizadas</span>
+                        <span className="font-semibold text-foreground">{portfolio.uniqueNumbers} / {total} ({portfolio.coveragePercent.toFixed(1).replace('.', ',')}%)</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div className="h-full rounded-full bg-cyan-400" style={{ width: `${Math.min(100, Math.max(0, portfolio.coveragePercent))}%` }} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-md bg-white/[0.04] p-2">
+                          <p className="text-muted-foreground">Sobreposição média</p>
+                          <p className="text-base font-semibold">{portfolio.meanOverlap.toFixed(2).replace('.', ',')}</p>
+                          <p className="text-[10px] text-muted-foreground">Referência aleatória: {portfolio.expectedMeanOverlap.toFixed(2).replace('.', ',')}</p>
+                        </div>
+                        <div className="rounded-md bg-white/[0.04] p-2">
+                          <p className="text-muted-foreground">Maior sobreposição</p>
+                          <p className="text-base font-semibold">{portfolio.maxOverlap} dezenas</p>
+                          <p className="text-[10px] text-muted-foreground">Jogos idênticos: {portfolio.duplicatePairs}</p>
+                        </div>
+                      </div>
+                      <div className="text-xs text-muted-foreground space-y-1">
+                        <p><span className="font-medium text-foreground">Mais utilizadas:</span> {used.slice(0, 6).map((entry) => `${String(entry.number).padStart(2, '0')} (${entry.games}x)`).join(' · ') || '—'}</p>
+                        <p><span className="font-medium text-foreground">Não utilizadas:</span> {unused.slice(0, 12).map((entry) => String(entry.number).padStart(2, '0')).join(', ') || 'nenhuma'}</p>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">{portfolio.note}</p>
+                    </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Generated Games */}
           <div className="space-y-3">
