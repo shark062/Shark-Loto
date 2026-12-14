@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { LOTTERIES, fetchLatestDraw, type LatestDraw } from "../lib/lotteryData";
+import { LOTTERIES, fetchLatestDraw, fetchHistoricalTrevos, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
 import { getLotteryRule, analyzeDraws, ALTERNATIVE_LOTTERIES } from "@workspace/lottery-engine";
@@ -286,6 +286,51 @@ async function drawsHandler(req: Request<{ id: string }>, res: Response) {
 
 router.get("/:id/draws", drawsHandler);
 router.get("/:id/draws/:extra", drawsHandler);
+
+// GET /api/lotteries/maismilionaria/trevos/frequency
+// A matriz de trevos é analisada separadamente da matriz de 6 dezenas.
+router.get("/:id/trevos/frequency", async (req, res) => {
+  if (req.params.id !== "maismilionaria") {
+    res.status(404).json({ message: "Matriz de trevos disponível somente na +Milionária." });
+    return;
+  }
+  try {
+    const draws = await fetchHistoricalTrevos(30);
+    const recent = draws.slice(0, 10);
+    const frequencies = Array.from({ length: 6 }, (_, index) => {
+      const number = index + 1;
+      const frequency = draws.filter(draw => draw.trevos.includes(number)).length;
+      const recentFrequency = recent.filter(draw => draw.trevos.includes(number)).length;
+      const firstSeen = draws.findIndex(draw => draw.trevos.includes(number));
+      return {
+        number,
+        frequency,
+        recentFrequency,
+        delay: firstSeen < 0 ? draws.length : firstSeen,
+        percentage: draws.length ? Number(((frequency / draws.length) * 100).toFixed(1)) : 0,
+      };
+    });
+    const ranked = [...frequencies].sort((a, b) => b.frequency - a.frequency || a.number - b.number);
+    const rankByNumber = new Map(ranked.map((item, index) => [item.number, index + 1]));
+    res.json({
+      lotteryId: "maismilionaria",
+      matrix: "trevos",
+      drawsAnalyzed: draws.length,
+      latestContest: draws[0]?.contestNumber ?? null,
+      insufficient: draws.length < 2,
+      frequencies: frequencies.map(item => ({
+        ...item,
+        rank: rankByNumber.get(item.number) ?? 0,
+        temperature: draws.length < 2 ? "warm" : (rankByNumber.get(item.number) ?? 0) <= 2 ? "hot" : (rankByNumber.get(item.number) ?? 0) >= 5 ? "cold" : "warm",
+      })),
+      note: draws.length < 2
+        ? "Histórico de trevos insuficiente na fonte disponível. Nenhuma frequência foi estimada."
+        : "Frequências e atrasos calculados somente com trevos publicados nos concursos recuperados; não são previsões.",
+    });
+  } catch {
+    res.status(503).json({ message: "Histórico de trevos indisponível no momento." });
+  }
+});
 
 // GET /api/lotteries/:id/next-draw
 router.get("/:id/next-draw", async (req, res) => {
