@@ -85,7 +85,7 @@ export function buildFullWheel(rule: LotteryRule, options: FullWheelOptions): Fu
     guarantee: "Nenhuma garantia de cobertura foi emitida.",
   });
 
-  if (pool.length !== options.poolNumbers.filter(Number.isInteger).length) {
+  if (pool.length !== options.poolNumbers.length) {
     return invalid("O pool contém dezenas duplicadas ou fora do universo da modalidade.");
   }
   if (pool.length < 2 || gameSize < 1 || gameSize > pool.length) {
