@@ -76,7 +76,7 @@ function sanitizeSpecialChoice(
     try {
       const parsed = JSON.parse(choice) as { trevos?: unknown };
       const trevos = Array.isArray(parsed.trevos) ? parsed.trevos.map(Number) : [];
-      if (trevos.length !== 2 || new Set(trevos).size !== 2 ||
+      if (trevos.length < 2 || trevos.length > 6 || new Set(trevos).size !== trevos.length ||
           trevos.some((n) => !Number.isInteger(n) || n < 1 || n > 6)) return undefined;
       return JSON.stringify({ trevos: trevos.sort((a, b) => a - b) });
     } catch {
@@ -1022,7 +1022,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   const finalSpecialChoice = sanitizeSpecialChoice(lotteryId, specialChoice);
   if (finalSpecialChoice === undefined) {
     res.status(400).json({ message: lotteryId === "maismilionaria"
-      ? "A +Milionária exige exatamente 2 trevos diferentes entre 1 e 6."
+      ? "A +Milionária exige de 2 a 6 trevos diferentes entre 1 e 6."
       : "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
     return;
   }
