@@ -31,6 +31,14 @@ export interface LotteryRule {
   isActive: boolean;
   gridCols: number;
   minHits: number;
+  /** Segunda matriz independente, como os trevos da +Milionária. */
+  secondaryMatrix?: {
+    minNumbers: number;
+    maxNumbers: number;
+    totalNumbers: number;
+    startNumber: number;
+    drawCount: number;
+  };
 }
 
 // Horários regulares em Brasília: 21h nas sessões noturnas e 11h aos domingos.
@@ -44,7 +52,7 @@ export const LOTTERIES: LotteryRule[] = [
   { id: "timemania", displayName: "Timemania", emoji: "⚽", minNumbers: 10, maxNumbers: 10, totalNumbers: 80, startNumber: 1, drawCount: 7, drawDays: ["Ter", "Qui", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 10, minHits: 3 },
   { id: "diadesorte", displayName: "Dia de Sorte", emoji: "🍀", minNumbers: 7, maxNumbers: 15, totalNumbers: 31, startNumber: 1, drawCount: 7, drawDays: ["Seg", "Ter", "Qua", "Qui", "Sex", "Dom"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 5, minHits: 4 },
   { id: "supersete", displayName: "Super Sete", emoji: "7️⃣", minNumbers: 7, maxNumbers: 7, totalNumbers: 10, startNumber: 0, drawCount: 7, drawDays: ["Seg", "Qua", "Sex"], drawTime: "21:00", sundayDrawTime: "11:00", isActive: true, gridCols: 5, minHits: 3 },
-  { id: "maismilionaria", displayName: "+Milionária", emoji: "💰", minNumbers: 6, maxNumbers: 12, totalNumbers: 50, startNumber: 1, drawCount: 6, drawDays: ["Qua", "Sex"], drawTime: "21:00", isActive: true, gridCols: 10, minHits: 2 },
+  { id: "maismilionaria", displayName: "+Milionária", emoji: "💰", minNumbers: 6, maxNumbers: 12, totalNumbers: 50, startNumber: 1, drawCount: 6, drawDays: ["Qua", "Sex"], drawTime: "21:00", isActive: true, gridCols: 10, minHits: 2, secondaryMatrix: { minNumbers: 2, maxNumbers: 6, totalNumbers: 6, startNumber: 1, drawCount: 2 } },
 ];
 
 export const ALTERNATIVE_LOTTERIES: LotteryRule[] = [
