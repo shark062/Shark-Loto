@@ -12,3 +12,5 @@ export * from "./learning";
 export * from "./strategy";
 export * from "./alternative";
 
+
+export * from "./portfolio";
