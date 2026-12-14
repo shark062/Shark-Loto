@@ -88,8 +88,8 @@ export function buildFullWheel(rule: LotteryRule, options: FullWheelOptions): Fu
   if (pool.length !== options.poolNumbers.length) {
     return invalid("O pool contém dezenas duplicadas ou fora do universo da modalidade.");
   }
-  if (pool.length < 2 || gameSize < 1 || gameSize > pool.length) {
-    return invalid("O tamanho do jogo deve ser positivo e não pode superar o pool.");
+  if (pool.length < 2 || gameSize < rule.minNumbers || gameSize > rule.maxNumbers || gameSize > pool.length) {
+    return invalid(`O tamanho do jogo deve respeitar o intervalo permitido pela modalidade (${rule.minNumbers} a ${rule.maxNumbers}) e não pode superar o pool.`);
   }
   if (strength < 1 || strength > gameSize) {
     return invalid("A força de cobertura deve ficar entre 1 e o tamanho do jogo.");
