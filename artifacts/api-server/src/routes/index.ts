@@ -1030,7 +1030,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   }
 
   const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
-  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? "engine" : strategy;
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"].includes(lotteryId) ? "engine" : strategy;
   // A +Milionária permite no máximo 12 dezenas na matriz principal; não
   // aceitar nem truncar silenciosamente pedidos acima do limite oficial.
   if (lotteryId === "maismilionaria" && numbersCount != null && numbersCount > lottery.maxNumbers) {
