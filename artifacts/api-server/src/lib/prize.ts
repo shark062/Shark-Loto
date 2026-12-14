@@ -185,7 +185,9 @@ function parseTierHits(raw: Record<string, unknown>, description: string): numbe
   }
   const desc = description.toLowerCase();
   if (/nenhum\s+acerto/.test(desc)) return 0;
-  const match = /(\d+)\s*acertos?\b/.exec(desc);
+  const match = /(\d+)\s*acertos?\b/.exec(desc) ??
+    /(\d+)\s+progn[oó]sticos?\s+certos?\b/.exec(desc) ??
+    /(\d+)\s+dezenas?\b/.exec(desc);
   if (match) return Number(match[1]);
   for (const [name, hits] of Object.entries(NAMED_TIER_HITS)) {
     if (new RegExp(`\\b${name}\\b`).test(desc)) return hits;
