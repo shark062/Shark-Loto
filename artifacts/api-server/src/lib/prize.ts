@@ -404,7 +404,7 @@ export function calculatePrize(
       }
     }
     const drawnTrevos = [...new Set((extras.drawnTrevos ?? []).map(Number))];
-    if (selectedTrevos.length !== 2 || drawnTrevos.length !== 2 ||
+    if (selectedTrevos.length < 2 || selectedTrevos.length > 6 || drawnTrevos.length !== 2 ||
         selectedTrevos.some(n => !Number.isInteger(n) || n < 1 || n > 6) ||
         drawnTrevos.some(n => !Number.isInteger(n) || n < 1 || n > 6)) {
       return { ...empty, hitsTrevos: null };
@@ -427,7 +427,7 @@ export function calculatePrize(
       // Faixas "1 ou nenhum" representam duas possibilidades; soma as
       // combinações simples de trevos sem duplicar nenhum bilhete.
       const waysTrevoExact = tier.trevos.reduce((sum, exact) =>
-        sum + combination(trevoHits, exact) * combination(2 - trevoHits, 2 - exact), 0);
+        sum + combination(trevoHits, exact) * combination(selectedTrevos.length - trevoHits, 2 - exact), 0);
       const fixedForTier = tier.hits === 3 && tier.trevos.includes(1)
         ? 24
         : tier.hits === 2 && tier.trevos.includes(1)
@@ -446,7 +446,7 @@ export function calculatePrize(
       const alreadyProvided = tiers.some(t => t.hits === hitCount && t.trevos?.includes(trevoCount) && t.prizeAmount > 0);
       if (alreadyProvided) continue;
       const waysNumbers = combination(numberHits, hitCount) * combination(nNumbers - numberHits, baseSize - hitCount);
-      const waysTrevos = combination(trevoHits, trevoCount) * combination(2 - trevoHits, 2 - trevoCount);
+      const waysTrevos = combination(trevoHits, trevoCount) * combination(selectedTrevos.length - trevoHits, 2 - trevoCount);
       if (waysNumbers > 0 && waysTrevos > 0) amount += waysNumbers * waysTrevos * fixed;
     }
     amount = Math.round(amount * 100) / 100;
