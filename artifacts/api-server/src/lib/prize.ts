@@ -196,7 +196,7 @@ function parseTierHits(raw: Record<string, unknown>, description: string): numbe
 function parseTrevoTier(description: string): number[] | null {
   const desc = normalizeSpecialText(description);
   if (!desc.includes("trevo")) return null;
-  if (/1\s+ou\s+nenhum\s+trevo/.test(desc)) return [0, 1];
+  if (/1\s+ou\s+nenhum\s+trevo|1\s+trevo\s+ou\s+nenhum/.test(desc)) return [0, 1];
   const match = /(\d+)\s*trevos?\b/.exec(desc);
   return match ? [Number(match[1])] : null;
 }
@@ -322,7 +322,9 @@ export function prizeExtrasFromDraw(
       toNumberArray(obj.listaDezenasTrevos) ??
       toNumberArray(obj.listaTrevos) ??
       toNumberArray(obj.trevos) ??
-      toNumberArray(obj.dezenasTrevos);
+      toNumberArray(obj.dezenasTrevos) ??
+      toNumberArray(obj.dezenasSegundoSorteio) ??
+      toNumberArray(obj.listaDezenasSegundoSorteio);
   }
   extras.drawnTeam =
     toTextOrNull(obj.timeDoCoracao) ??
