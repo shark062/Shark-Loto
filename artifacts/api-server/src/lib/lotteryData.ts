@@ -616,7 +616,12 @@ export async function fetchHistoricalDraws(lotteryId: string, count: number = 30
  * array; quando a fonte não fornece o histórico, devolve apenas os registros
  * realmente disponíveis (sem preencher concursos ausentes).
  */
+let trevoHistoryCache: { data: Array<{ contestNumber: number; trevos: number[] }>; fetchedAt: number } | null = null;
+
 export async function fetchHistoricalTrevos(count = 30): Promise<Array<{ contestNumber: number; trevos: number[] }>> {
+  if (trevoHistoryCache && Date.now() - trevoHistoryCache.fetchedAt < 5 * 60 * 1000) {
+    return trevoHistoryCache.data.slice(0, Math.max(1, Math.min(100, Math.floor(count))));
+  }
   const byContest = new Map<number, number[]>();
   const validTrevos = (values: unknown): number[] | null => {
     if (!Array.isArray(values)) return null;
@@ -646,10 +651,12 @@ export async function fetchHistoricalTrevos(count = 30): Promise<Array<{ contest
     }
   }
 
-  return [...byContest.entries()]
+  const result = [...byContest.entries()]
     .sort((a, b) => b[0] - a[0])
-    .slice(0, Math.max(1, Math.min(100, Math.floor(count))))
+    .slice(0, 100)
     .map(([contestNumber, trevos]) => ({ contestNumber, trevos }));
+  trevoHistoryCache = { data: result, fetchedAt: Date.now() };
+  return result.slice(0, Math.max(1, Math.min(100, Math.floor(count))));
 }
 
 /**
