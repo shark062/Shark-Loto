@@ -35,6 +35,7 @@ import {
 } from "../lib/learningStore";
 import { logger } from "../lib/logger";
 import { parsePrizeTiers, prizeExtrasFromDraw } from "../lib/prize";
+import { parseHistoryWindow } from "../lib/historyWindow";
 
 const router = Router();
 
@@ -136,13 +137,6 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
 // cada um (sem lookahead, RNG semeado) e compara com o acaso puro
 // (hipergeométrica exata). Desempenho passado não prevê sorteio futuro.
 const BACKTEST_TRAIN_WINDOW = 30;
-const HISTORY_WINDOWS = [10, 20, 30, 50, 100] as const;
-function parseHistoryWindow(raw: unknown, fallback = 30): 10 | 20 | 30 | 50 | 100 {
-  const value = typeof raw === "string" ? Number.parseInt(raw, 10) : NaN;
-  return HISTORY_WINDOWS.includes(value as (typeof HISTORY_WINDOWS)[number])
-    ? (value as (typeof HISTORY_WINDOWS)[number])
-    : fallback as 10 | 20 | 30 | 50 | 100;
-}
 const BACKTEST_SEED = 42;
 const BACKTEST_CACHE_TTL = 10 * 60 * 1000;
 const backtestCache = new Map<string, { at: number; payload: unknown }>();
