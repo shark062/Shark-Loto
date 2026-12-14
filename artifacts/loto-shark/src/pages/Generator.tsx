@@ -52,6 +52,7 @@ import { salvarJogosGerados, toSavedGame } from "@/core/sharkSavedGames";
 import BettingPlatformIntegration from "@/components/BettingPlatformIntegration";
 import ObjectiveSelector from "@/components/ObjectiveSelector";
 import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
+import TrevoSelector from "@/components/TrevoSelector";
 import CheckModeSelector from "@/components/CheckModeSelector";
 import CopyGamesButton from "@/components/CopyGamesButton";
 import { hasSpecialChoice } from "@/lib/specialChoice";
@@ -171,6 +172,7 @@ export default function Generator() {
   // sorte (Dia de Sorte). Vale para todos os jogos gerados na chamada e
   // fica guardada neles para a conferência somar a faixa de time/mês.
   const [specialChoice, setSpecialChoice] = useState("");
+  const [selectedTrevos, setSelectedTrevos] = useState<number[]>([]);
   // Modo de conferência: oficial (Caixa, padrão) ou alternativa (tabela
   // fixa, hoje só Lotofácil) + valor do bilhete na alternativa.
   const [checkMode, setCheckMode] = useState<CheckMode>("official");
@@ -288,6 +290,12 @@ export default function Generator() {
       if (hasSpecialChoice(data.lotteryId) && specialChoice) {
         payload.specialChoice = specialChoice;
       }
+      if (data.lotteryId === "maismilionaria") {
+        if (selectedTrevos.length !== 2) {
+          throw new Error("Selecione exatamente 2 trevos para a +Milionária.");
+        }
+        payload.specialChoice = JSON.stringify({ trevos: selectedTrevos });
+      }
       if (checkMode === "alternative" && getAlternativeTable(data.lotteryId)) {
         payload.checkMode = "alternative";
         payload.ticketValue =
@@ -398,7 +406,15 @@ export default function Generator() {
         toast({ title: "Selecione números", description: "Selecione pelo menos 1 número.", variant: "destructive" });
         return;
       }
-      setGeneratedGames([{ numbers: selectedNumbers, strategy: 'manual' }]);
+      if (data.lotteryId === "maismilionaria" && selectedTrevos.length !== 2) {
+        toast({ title: "Selecione os trevos", description: "A +Milionária exige exatamente 2 trevos entre 1 e 6.", variant: "destructive" });
+        return;
+      }
+      setGeneratedGames([{
+        numbers: selectedNumbers,
+        strategy: 'manual',
+        rawGame: data.lotteryId === "maismilionaria" ? { specialChoice: JSON.stringify({ trevos: selectedTrevos }) } : undefined,
+      }]);
       toast({ title: "Jogo criado!", description: "Seus números foram selecionados com sucesso." });
       return;
     }
@@ -445,6 +461,7 @@ export default function Generator() {
   useEffect(() => {
     setSelectedNumbers([]);
     setSpecialChoice("");
+    setSelectedTrevos([]);
   }, [selectedLotteryId]);
 
   const getStrategyInfo = (strategy: string) => {
@@ -579,6 +596,9 @@ export default function Generator() {
                   value={specialChoice}
                   onChange={setSpecialChoice}
                 />
+                {selectedLotteryId === "maismilionaria" && (
+                  <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} />
+                )}
 
                 {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
                 <CheckModeSelector
