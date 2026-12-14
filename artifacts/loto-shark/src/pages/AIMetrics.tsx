@@ -1002,44 +1002,7 @@ export default function AIMetrics() {
           {/* Comparison Tab */}
           <TabsContent value="comparison" className="space-y-6 mt-6">
             <div className="grid grid-cols-1 gap-6">
-              {(metaAnalysis?.rankings || [
-                {
-                  modelName: 'DeepSeek',
-                  accuracy: 0.285,
-                  confidence: 0.823,
-                  successRate: 0.241,
-                  totalPredictions: 150,
-                  strengths: ['Alta precisão em padrões sequenciais', 'Excelente análise temporal'],
-                  weaknesses: ['Sensível a outliers']
-                },
-                {
-                  modelName: 'OpenAI GPT-4',
-                  accuracy: 0.268,
-                  confidence: 0.795,
-                  successRate: 0.223,
-                  totalPredictions: 145,
-                  strengths: ['Boa generalização', 'Raciocínio contextual avançado'],
-                  weaknesses: ['Processamento mais lento']
-                },
-                {
-                  modelName: 'Gemini Pro',
-                  accuracy: 0.252,
-                  confidence: 0.768,
-                  successRate: 0.215,
-                  totalPredictions: 140,
-                  strengths: ['Rápido processamento', 'Boa eficiência energética'],
-                  weaknesses: ['Menor precisão em padrões complexos']
-                },
-                {
-                  modelName: 'Claude 3',
-                  accuracy: 0.249,
-                  confidence: 0.752,
-                  successRate: 0.208,
-                  totalPredictions: 138,
-                  strengths: ['Análise de padrões raros', 'Bom balanceamento'],
-                  weaknesses: ['Variabilidade em resultados']
-                }
-              ]).map((model: any, index: number) => (
+              {rankings.map((model: any, index: number) => (
                 <Card key={model.modelName} className="sk-card">
                   <CardHeader>
                     <CardTitle className="text-white flex items-center justify-between">
@@ -1115,13 +1078,7 @@ export default function AIMetrics() {
               <CardContent className="space-y-4">
                 {(metaAnalysis?.recommendations && metaAnalysis.recommendations.length > 0
                   ? metaAnalysis.recommendations
-                  : [
-                      '✨ Utilizar ensemble com peso majoritário em DeepSeek para maior precisão',
-                      '🎯 Combinar análise temporal do OpenAI GPT-4 com padrões do DeepSeek',
-                      '📊 Aplicar validação cruzada com Gemini Pro para confirmar tendências',
-                      '🔍 Usar Claude 3 para identificar padrões raros e outliers',
-                      '⚡ Atualizar pesos dos modelos automaticamente com base em performance recente'
-                    ]
+                  : []
                 ).map((recommendation: string, index: number) => (
                   <div 
                     key={index} 
