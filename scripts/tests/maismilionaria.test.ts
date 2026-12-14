@@ -17,8 +17,9 @@ test("+Milionária usa matriz principal 6–12 de 1 a 50 e sorteia 6 dezenas", (
   assert.equal(rule.startNumber, 1);
   assert.equal(rule.drawCount, 6);
   assert.equal(rule.minHits, 2);
-  assert.deepEqual(rule.drawDays, ["Qua", "Sex"]);
+  assert.deepEqual(rule.drawDays, ["Qua", "Dom"]);
   assert.equal(rule.drawTime, "21:00");
+  assert.equal(rule.sundayDrawTime, "11:00");
 });
 
 test("normaliza os dois trevos como matriz separada", () => {
