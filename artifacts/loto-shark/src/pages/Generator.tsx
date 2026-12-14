@@ -295,7 +295,7 @@ export default function Generator() {
       }
       if (data.lotteryId === "maismilionaria") {
         if (selectedTrevos.length < 2 || selectedTrevos.length > 6) {
-          throw new Error("Selecione exatamente 2 trevos para a +Milionária.");
+          throw new Error("Selecione de 2 a 6 trevos para a +Milionária.");
         }
         payload.specialChoice = JSON.stringify({ trevos: selectedTrevos });
       }
