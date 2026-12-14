@@ -31,7 +31,6 @@ function financeErrorMessage(error: Error | null): string {
 /** Histórico de gastos e retorno — só valores reais do banco. */
 export default function FinanceCard() {
   const [period, setPeriod] = useState("all");
-  const errorMessage = financeErrorMessage(finance.error);
   const finance = useQuery<Finance>({
     queryKey: ["/api/user/finance", period],
     queryFn: async () => {
@@ -40,6 +39,7 @@ export default function FinanceCard() {
       return res.json();
     },
   });
+  const errorMessage = financeErrorMessage(finance.error);
 
   return (
     <NeonCard className="p-5 space-y-4">
