@@ -19,6 +19,19 @@ test("full wheel covers every pair in the pool", () => {
   assert.equal(result.coveragePercent, 100);
   assert.equal(result.coverageMultiplicity, 4);
   assert.equal(result.games.length, 20);
+
+  // Verifica cobertura real, e não apenas a contagem teórica de jogos.
+  const pairCounts = new Map<string, number>();
+  for (const game of result.games) {
+    for (let i = 0; i < game.length; i++) {
+      for (let j = i + 1; j < game.length; j++) {
+        const key = [game[i], game[j]].sort((a, b) => a - b).join(",");
+        pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+  assert.equal(pairCounts.size, 15);
+  assert.ok([...pairCounts.values()].every((count) => count === 4));
 });
 
 test("full wheel refuses to imply coverage when the game limit is too low", () => {
@@ -50,4 +63,70 @@ test("full wheel respects the budget before generating games", () => {
   assert.equal(result.generated, false);
   assert.equal(result.projectedCost, 40);
   assert.equal(result.games.length, 0);
+});
+
+
+test("full wheel rejects duplicate, out-of-range and malformed pool values", () => {
+  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  for (const poolNumbers of [[1, 2, 2, 3], [0, 1, 2, 3], [1, 2, 61, 3], [1, 2, 3.5, 4]]) {
+    const result = buildFullWheel(rule, {
+      poolNumbers,
+      gameSize: 2,
+      coverageStrength: 1,
+      maxGames: 100,
+      ticketCost: 1,
+      budget: 100,
+    });
+    assert.equal(result.generated, false);
+    assert.equal(result.games.length, 0);
+    assert.equal(result.coveragePercent, 0);
+  }
+});
+
+test("full wheel validates game size, coverage strength and game limit", () => {
+  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const base = {
+    poolNumbers: [1, 2, 3, 4],
+    gameSize: 3,
+    coverageStrength: 2,
+    maxGames: 100,
+    ticketCost: 1,
+    budget: 100,
+  };
+  assert.equal(buildFullWheel(rule, { ...base, gameSize: 5 }).generated, false);
+  assert.equal(buildFullWheel(rule, { ...base, coverageStrength: 4 }).generated, false);
+  assert.equal(buildFullWheel(rule, { ...base, maxGames: 0 }).generated, false);
+  assert.equal(buildFullWheel(rule, { ...base, maxGames: 5001 }).generated, false);
+});
+
+test("full wheel supports zero-based lottery universes without changing number labels", () => {
+  const rule = LOTTERIES.find((item) => item.id === "lotomania")!;
+  const result = buildFullWheel(rule, {
+    poolNumbers: [0, 1, 2, 3],
+    gameSize: 3,
+    coverageStrength: 2,
+    maxGames: 10,
+    ticketCost: 1,
+    budget: 10,
+  });
+  assert.equal(result.generated, true);
+  assert.deepEqual(result.poolNumbers, [0, 1, 2, 3]);
+  assert.equal(result.requiredGames, 4);
+  assert.equal(result.coverageMultiplicity, 2);
+});
+
+test("full wheel returns no partial output when combinations exceed the configured ceiling", () => {
+  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const result = buildFullWheel(rule, {
+    poolNumbers: Array.from({ length: 20 }, (_, i) => i + 1),
+    gameSize: 10,
+    coverageStrength: 2,
+    maxGames: 5000,
+    ticketCost: 1,
+    budget: 100000,
+  });
+  assert.equal(result.generated, false);
+  assert.equal(result.games.length, 0);
+  assert.equal(result.coveragePercent, 0);
+  assert.ok(result.requiredGames > 5000);
 });
