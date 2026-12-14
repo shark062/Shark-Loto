@@ -291,48 +291,23 @@ export default function AIMetrics() {
     ? learningStates.find((state) => state.lotteryId === selectedLottery)
     : undefined;
 
-  // Dados mockados de performance dos modelos com valores realistas
-  const mockModelPerformance = [
-    { name: 'DeepSeek', accuracy: 28.5, confidence: 82.3, successRate: 24.1, total: 150 },
-    { name: 'OpenAI GPT-4', accuracy: 26.8, confidence: 79.5, successRate: 22.3, total: 145 },
-    { name: 'Gemini Pro', accuracy: 25.2, confidence: 76.8, successRate: 21.5, total: 140 },
-    { name: 'Claude 3', accuracy: 24.9, confidence: 75.2, successRate: 20.8, total: 138 }
-  ];
-
-  // Usar dados reais se disponíveis, senão usar mock
-  const modelPerformanceData = metaAnalysis && typeof metaAnalysis === 'object' && 'rankings' in metaAnalysis && Array.isArray(metaAnalysis.rankings) && metaAnalysis.rankings.length > 0
-    ? metaAnalysis.rankings.map((model: any) => ({
-        name: model.modelName,
-        accuracy: parseFloat((model.accuracy * 100).toFixed(1)),
-        confidence: parseFloat((model.confidence * 100).toFixed(1)),
-        successRate: parseFloat((model.successRate * 100).toFixed(1)),
-        total: model.totalPredictions
-      }))
-    : mockModelPerformance;
-
-  const mockRadarData = [
-    { subject: 'DeepSeek', A: 28.5, B: 82.3, fullMark: 100 },
-    { subject: 'OpenAI GPT-4', A: 26.8, B: 79.5, fullMark: 100 },
-    { subject: 'Gemini Pro', A: 25.2, B: 76.8, fullMark: 100 },
-    { subject: 'Claude 3', A: 24.9, B: 75.2, fullMark: 100 }
-  ];
-
-  const radarData = metaAnalysis && typeof metaAnalysis === 'object' && 'rankings' in metaAnalysis && Array.isArray(metaAnalysis.rankings) && metaAnalysis.rankings.length > 0
-    ? metaAnalysis.rankings.slice(0, 4).map((model: any) => ({
-        subject: model.modelName,
-        A: parseFloat((model.accuracy * 100).toFixed(1)),
-        B: parseFloat((model.confidence * 100).toFixed(1)),
-        fullMark: 100
-      }))
-    : mockRadarData;
-
-  const timelineData = Array.from({ length: 10 }, (_, i) => ({
-    day: `Dia ${i + 1}`,
-    deepseek: Math.random() * 30 + 20,
-    gemini: Math.random() * 35 + 15,
-    openai: Math.random() * 40 + 10,
-    anthropic: Math.random() * 32 + 18
+  // Só exibe métricas de modelos quando a API retorna medições reais.
+  const rankings = Array.isArray(metaAnalysis?.rankings) ? metaAnalysis.rankings : [];
+  const modelPerformanceData = rankings.map((model: any) => ({
+    name: model.modelName,
+    accuracy: Number.isFinite(model.accuracy) ? Number((model.accuracy * 100).toFixed(1)) : 0,
+    confidence: Number.isFinite(model.confidence) ? Number((model.confidence * 100).toFixed(1)) : 0,
+    successRate: Number.isFinite(model.successRate) ? Number((model.successRate * 100).toFixed(1)) : 0,
+    total: model.totalPredictions,
   }));
+  const radarData = rankings.slice(0, 4).map((model: any) => ({
+    subject: model.modelName,
+    A: Number.isFinite(model.accuracy) ? Number((model.accuracy * 100).toFixed(1)) : 0,
+    B: Number.isFinite(model.confidence) ? Number((model.confidence * 100).toFixed(1)) : 0,
+    fullMark: 100,
+  }));
+  // Ainda não há endpoint de série temporal; não gerar valores aleatórios.
+  const timelineData: Array<{ day: string; deepseek: number; gemini: number; openai: number; anthropic: number }> = [];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -880,7 +855,7 @@ export default function AIMetrics() {
                 </CardHeader>
                 <CardContent className="flex flex-col items-center text-center">
                   <div className="text-2xl font-bold text-blue-400">
-                    {metaAnalysis?.rankings?.length || 4}
+                    {metaAnalysis?.rankings?.length ?? 0}
                   </div>
                   <p className="text-purple-200 text-sm mt-2">
                     Trabalhando em ensemble
@@ -906,10 +881,10 @@ export default function AIMetrics() {
                   <div className="text-2xl font-bold text-yellow-400">
                     {metaAnalysis?.rankings?.[0]?.accuracy 
                       ? (metaAnalysis.rankings[0].accuracy * 100).toFixed(1) 
-                      : "28.5"}%
+                      : "—"}
                   </div>
                   <p className="text-purple-200 text-sm mt-2">
-                    {metaAnalysis?.rankings?.[0]?.modelName || "OpenAI GPT-4"}
+                    {metaAnalysis?.rankings?.[0]?.modelName || "Sem dados medidos"}
                   </p>
                   <div className="mt-4 space-y-2 w-full">
                     {metaAnalysis?.rankings?.[0]?.strengths?.slice(0, 2).map((strength: string, i: number) => (
@@ -1165,7 +1140,7 @@ export default function AIMetrics() {
               <CardContent>
                 <div className="p-6 bg-gradient-to-r from-purple-900/50 to-pink-900/50 rounded-lg border border-purple-500/20">
                   <h3 className="text-xl font-bold text-white mb-4">
-                    {metaAnalysis?.optimalStrategy || "Ensemble Weighted - análise combinada dos modelos"}
+                    {metaAnalysis?.optimalStrategy || "Estratégia não disponível — aguardando dados reais"}
                   </h3>
                   <div className="grid grid-cols-1 gap-4">
                     <div>
@@ -1188,7 +1163,7 @@ export default function AIMetrics() {
                     <div>
                       <p className="text-purple-200 text-sm mb-2">Modelos de Suporte:</p>
                       <div className="space-y-2">
-                        {(optimalCombination?.supportingModels || ['OpenAI GPT-4', 'Gemini Pro', 'Claude 3']).map((model: string) => (
+                        {(optimalCombination?.supportingModels || []).map((model: string) => (
                           <Badge key={model} variant="outline" className="mr-2 text-purple-200 border-purple-500/30">
                             {model}
                           </Badge>
