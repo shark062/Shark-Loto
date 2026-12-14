@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { LOTTERIES, fetchLatestDraw, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
-import { getLotteryRule, analyzeDraws } from "@workspace/lottery-engine";
+import { getLotteryRule, analyzeDraws, ALTERNATIVE_LOTTERIES } from "@workspace/lottery-engine";
 import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 
 const router = Router();
@@ -182,13 +182,20 @@ router.get("/live-status", async (req, res) => {
 // stale/source: dado desatualizado ou indisponível é marcado, nunca
 // apresentado como resultado novo.
 router.get("/latest-all", async (req, res) => {
-  const inWindow = LOTTERIES.some(l => l.isActive && getIsLive(l.drawDays, l.drawTime));
+  // Inclui também as quatro modalidades alternativas no mesmo feed consumido
+  // pela tela de resultados. Antes, LOTTERIES continha somente as modalidades
+  // oficiais e os cards alternativos nunca recebiam um item neste endpoint.
+  const allLotteries = [...LOTTERIES, ...ALTERNATIVE_LOTTERIES].filter(l => l.isActive);
+  const alternativeIds = new Set(ALTERNATIVE_LOTTERIES.map(l => l.id));
+  const inWindow = allLotteries.some(l => getIsLive(l.drawDays, l.drawTime, l.sundayDrawTime));
   const fetchedAt = new Date().toISOString();
 
   const results = await Promise.all(
-    LOTTERIES.filter(l => l.isActive).map(async (l) => {
+    allLotteries.map(async (l) => {
       try {
-        const data = await fetchLatestDraw(l.id, { bypassCache: inWindow });
+        const data = alternativeIds.has(l.id)
+          ? await fetchAnalysisLatestDraw(l.id, { bypassCache: inWindow })
+          : await fetchLatestDraw(l.id, { bypassCache: inWindow });
         if (!data) {
           return {
             lotteryId: l.id, displayName: l.displayName,
