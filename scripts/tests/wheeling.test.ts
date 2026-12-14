@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { LOTTERIES } from "../../lib/lottery-engine/src/rules";
 import { buildFullWheel } from "../../lib/lottery-engine/src/wheeling";
+import { fullWheelSchema } from "../../artifacts/api-server/src/lib/validation";
 
 test("full wheel covers every pair in the pool", () => {
   const rule = { ...LOTTERIES.find((item) => item.id === "megasena")!, minNumbers: 3, maxNumbers: 3 };
@@ -131,4 +132,45 @@ test("full wheel returns no partial output when combinations exceed the configur
   assert.equal(result.games.length, 0);
   assert.equal(result.coveragePercent, 0);
   assert.ok(result.requiredGames > 5000);
+});
+
+
+test("full-wheel API schema applies defaults and validates pool, cost and budget", () => {
+  const parsed = fullWheelSchema.parse({
+    poolNumbers: [1, 2, 3, 4, 5, 6],
+    gameSize: 6,
+    coverageStrength: 2,
+    ticketCost: 2.5,
+    budget: 50,
+  });
+  assert.equal(parsed.lotteryId, "megasena");
+  assert.equal(parsed.maxGames, 5000);
+  assert.equal(parsed.ticketCost, 2.5);
+  assert.equal(fullWheelSchema.safeParse({
+    lotteryId: "megasena",
+    poolNumbers: [1, 2, 3],
+    gameSize: 6,
+    coverageStrength: 2,
+    maxGames: 5001,
+    ticketCost: 1,
+    budget: 10,
+  }).success, false);
+  assert.equal(fullWheelSchema.safeParse({
+    lotteryId: "megasena",
+    poolNumbers: [1, 2, 3],
+    gameSize: 6,
+    coverageStrength: 2,
+    maxGames: 100,
+    ticketCost: 0,
+    budget: 10,
+  }).success, false);
+  assert.equal(fullWheelSchema.safeParse({
+    lotteryId: "megasena",
+    poolNumbers: Array.from({ length: 100 }, (_, i) => i),
+    gameSize: 6,
+    coverageStrength: 2,
+    maxGames: 100,
+    ticketCost: 1,
+    budget: 100,
+  }).success, true);
 });
