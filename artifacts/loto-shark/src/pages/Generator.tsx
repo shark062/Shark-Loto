@@ -605,7 +605,7 @@ export default function Generator() {
                   onChange={setSpecialChoice}
                 />
                 {selectedLotteryId === "maismilionaria" && (
-                  <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} frequencies={trevoFrequencyData?.frequencies ?? []} />
+                  <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} frequencies={trevoFrequencyData?.frequencies ?? []} numbersCount={numbersCountFilled ? watchedNumbersCount : selectedNumbers.length} />
                 )}
 
                 {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
