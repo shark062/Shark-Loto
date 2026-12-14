@@ -11,6 +11,7 @@ import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
   analyzeDraws,
   analyzePortfolio,
+  buildFullWheel,
   calibrateSignalProfile,
   getAlternativeRow,
   getAlternativeTable,
@@ -55,6 +56,7 @@ import {
   authRegisterSchema,
   MAX_GAMES_PER_REQUEST,
   checkImportSchema,
+  fullWheelSchema,
 } from "../lib/validation";
 
 const router: IRouter = Router();
@@ -1197,6 +1199,28 @@ router.post("/games/desdobramento", requireAuth, async (req: Request, res: Respo
     totalCombinacoes: total,
     games,
   });
+});
+
+// POST /api/games/desdobramento/full-wheel — fechamento matemático completo.
+// Só gera quando a cobertura integral cabe no limite de jogos e orçamento.
+router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request, res: Response) => {
+  const body = parseBody(fullWheelSchema, req, res);
+  if (!body) return;
+  const rule = getLotteryRule(body.lotteryId);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  if (body.gameSize > rule.maxNumbers) {
+    res.status(400).json({ message: `O jogo não pode exceder ${rule.maxNumbers} dezenas nesta modalidade.` });
+    return;
+  }
+  const result = buildFullWheel(rule, body);
+  if (!result.generated) {
+    res.status(422).json(result);
+    return;
+  }
+  res.status(201).json({ lotteryId: rule.id, lotteryName: rule.displayName, ...result });
 });
 
 // ── Autenticação real (2.1) ─────────────────────────────────────────────────
