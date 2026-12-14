@@ -673,7 +673,9 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       // lost (foi o caso do Alex), mesmo acima do mínimo oficial.
       const won          = prize.mode === "alternative"
         ? prize.amount > 0
-        : hitsCount >= minHits || prize.amount > 0;
+        : game.lotteryId === "maismilionaria"
+          ? prize.amount > 0
+          : hitsCount >= minHits || prize.amount > 0;
 
       await db
         .update(userGamesTable)
@@ -1019,7 +1021,9 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   // escolhido pelo usuário vale para todos os jogos gerados nesta chamada.
   const finalSpecialChoice = sanitizeSpecialChoice(lotteryId, specialChoice);
   if (finalSpecialChoice === undefined) {
-    res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
+    res.status(400).json({ message: lotteryId === "maismilionaria"
+      ? "A +Milionária exige exatamente 2 trevos diferentes entre 1 e 6."
+      : "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
     return;
   }
 
