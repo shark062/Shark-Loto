@@ -10,6 +10,7 @@ import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/al
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
   analyzeDraws,
+  analyzePortfolio,
   calibrateSignalProfile,
   getAlternativeRow,
   getAlternativeTable,
@@ -1119,7 +1120,11 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       hits: 0,
     }));
 
-    const inserted = await db.insert(userGamesTable).values(insertValues).returning();
+    const portfolio = analyzePortfolio(lottery, jogos.map((game) => game.jogo));
+    const inserted = await db.insert(userGamesTable).values(insertValues.map((value) => ({
+      ...value,
+      sharkContexto: { ...(value.sharkContexto as Record<string, unknown>), portfolio },
+    }))).returning();
 
     const games = inserted.map(g => ({
       id: g.id,
@@ -1139,6 +1144,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       ticketValue: Number(g.ticketValue),
       contestNumber: g.contestNumber,
       createdAt: g.createdAt.toISOString(),
+      portfolio,
     }));
 
     res.json(games);
@@ -1157,7 +1163,7 @@ router.post("/games/desdobramento", requireAuth, async (req: Request, res: Respo
   if (!body) return;
   const { lotteryId = 'megasena', jogos, limite = 100 } = body;
 
-  const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
+  const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
 
   const sharkResults = jogos.map((j) => ({
     jogo: Array.isArray(j.jogo) ? j.jogo : j.selectedNumbers || [],
