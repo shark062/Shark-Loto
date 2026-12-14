@@ -113,8 +113,8 @@ export const checkImportSchema = z.object({
 export const fullWheelSchema = z.object({
   lotteryId: lotteryIdSchema.default("megasena"),
   poolNumbers: z.array(z.number().int().min(0).max(99)).min(2).max(100),
-  gameSize: z.number().int().min(1).max(50),
-  coverageStrength: z.number().int().min(1).max(20),
+  gameSize: z.number().int().min(1).max(60),
+  coverageStrength: z.number().int().min(1).max(60),
   maxGames: z.number().int().min(1).max(5000).optional().default(5000),
   ticketCost: z.number().positive().max(10000),
   budget: z.number().min(0).max(10000000),
