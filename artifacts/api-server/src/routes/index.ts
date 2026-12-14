@@ -1029,9 +1029,15 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
 
   const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
   const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? "engine" : strategy;
-  // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
-  // qualquer quantidade acima do padrão, inclusive todas as dezenas).
-  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
+  // A +Milionária permite no máximo 12 dezenas na matriz principal; não
+  // aceitar nem truncar silenciosamente pedidos acima do limite oficial.
+  if (lotteryId === "maismilionaria" && numbersCount != null && numbersCount > lottery.maxNumbers) {
+    res.status(400).json({ message: "A +Milionária permite de 6 a 12 dezenas na matriz principal." });
+    return;
+  }
+  // Nas demais modalidades mantém-se o comportamento histórico do motor.
+  const maxQty = lotteryId === "maismilionaria" ? lottery.maxNumbers : lottery.totalNumbers;
+  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), maxQty);
   const modeCheck = sanitizeCheckMode(lotteryId, qty, checkMode, ticketValue);
   if ("error" in modeCheck) {
     res.status(400).json({ message: modeCheck.error });
