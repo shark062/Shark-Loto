@@ -834,13 +834,13 @@ export default function AIMetrics() {
                 </CardHeader>
                 <CardContent className="flex flex-col items-center text-center">
                   <div className="text-2xl font-bold text-emerald-400">
-                    {optimalCombination?.primaryModel || "DeepSeek"}
+                    {optimalCombination?.primaryModel || "Sem modelo medido"}
                   </div>
                   <p className="text-purple-200 text-sm mt-2">
-                    {((optimalCombination?.expectedAccuracy || 0.25) * 100).toFixed(1)}% acerto em backtest (histórico)
+                    {(optimalCombination?.expectedAccuracy == null ? "—" : `${(optimalCombination.expectedAccuracy * 100).toFixed(1)}% acerto em backtest (histórico)`)
                   </p>
                   <Progress 
-                    value={(optimalCombination?.expectedAccuracy || 0.25) * 100} 
+                    value={optimalCombination?.expectedAccuracy == null ? 0 : optimalCombination.expectedAccuracy * 100} 
                     className="mt-4 w-full"
                   />
                 </CardContent>
@@ -1102,12 +1102,7 @@ export default function AIMetrics() {
                   <div className="grid grid-cols-1 gap-4">
                     <div>
                       <p className="text-purple-200 text-sm mb-2">Pesos dos Modelos:</p>
-                      {(optimalCombination?.weights ? Object.entries(optimalCombination.weights) : [
-                        ['DeepSeek', 0.40],
-                        ['OpenAI GPT-4', 0.30],
-                        ['Gemini Pro', 0.20],
-                        ['Claude 3', 0.10]
-                      ]).map(([model, weight]: [string, any]) => (
+                      {(optimalCombination?.weights ? Object.entries(optimalCombination.weights) : [])
                         <div key={model} className="mb-2">
                           <div className="flex justify-between text-sm mb-1">
                             <span className="text-white">{model}</span>
