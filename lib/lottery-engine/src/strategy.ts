@@ -77,8 +77,30 @@ export function probabilityAtLeastHits(
   rule: LotteryRule,
   chosen: number,
   minHits: number = rule.minHits,
+  secondaryChosen = 2,
 ): number | null {
   if (rule.id === "supersete") return null;
+  if (rule.id === "maismilionaria" && rule.secondaryMatrix) {
+    const secondary = rule.secondaryMatrix;
+    if (!Number.isInteger(secondaryChosen) || secondaryChosen < secondary.minNumbers || secondaryChosen > secondary.maxNumbers) return null;
+    const denominator = logChoose(secondary.totalNumbers, secondaryChosen);
+    const pTrevos = (hits: number) => {
+      const logP = logChoose(secondary.drawCount, hits) +
+        logChoose(secondary.totalNumbers - secondary.drawCount, secondaryChosen - hits) - denominator;
+      return Number.isFinite(logP) ? Math.exp(logP) : 0;
+    };
+    const maxHits = Math.min(rule.drawCount, Math.floor(chosen));
+    let joint = 0;
+    for (let numberHits = 0; numberHits <= maxHits; numberHits++) {
+      const pNumbers = probabilityExactlyHits(rule, chosen, numberHits) ?? 0;
+      for (let trevoHits = 0; trevoHits <= secondary.drawCount; trevoHits++) {
+        const wins = numberHits >= 6 ||
+          (numberHits >= 2 && trevoHits >= 1);
+        if (wins) joint += pNumbers * pTrevos(trevoHits);
+      }
+    }
+    return Math.min(joint, 1);
+  }
   const c = Math.max(0, Math.min(Math.floor(chosen), rule.totalNumbers));
   const maxHits = Math.min(rule.drawCount, c);
   let p = 0;
@@ -101,8 +123,17 @@ export function probabilityAtLeastHits(
 export function probabilityCoverAllDrawn(
   rule: LotteryRule,
   chosen: number,
+  secondaryChosen = 2,
 ): number | null {
   if (rule.id === "supersete") return null;
+  if (rule.id === "maismilionaria" && rule.secondaryMatrix) {
+    const secondary = rule.secondaryMatrix;
+    if (!Number.isInteger(secondaryChosen) || secondaryChosen < secondary.minNumbers || secondaryChosen > secondary.maxNumbers) return null;
+    const main = probabilityCoverAllDrawn({ ...rule, id: "maismilionaria-main", secondaryMatrix: undefined }, chosen);
+    const trevos = (secondaryChosen * (secondaryChosen - 1)) /
+      (secondary.totalNumbers * (secondary.totalNumbers - 1));
+    return main === null ? null : main * trevos;
+  }
   const c = Math.floor(chosen);
   if (c < rule.drawCount) return 0;
   if (c >= rule.totalNumbers) return 1;
@@ -123,12 +154,16 @@ export function objectiveProbability(
   rule: LotteryRule,
   objective: GameObjective,
   chosen: number,
+  secondaryChosen = 2,
 ): { probability: number | null; oneIn: number | null; note: string | null } {
   const notes: string[] = [];
   if (rule.id === "supersete") {
     notes.push(
       "Probabilidade não calculável neste formato: no Super Sete cada coluna é sorteada de forma independente.",
     );
+  } else if (rule.id === "maismilionaria") {
+    notes.push("Probabilidade conjunta das duas matrizes: 6 dezenas de 50 e 2 trevos sorteados entre os trevos escolhidos.");
+    if (secondaryChosen < 2 || secondaryChosen > 6) notes.push("Selecione de 2 a 6 trevos para calcular a probabilidade.");
   } else if (rule.id === "duplasena") {
     notes.push("Probabilidade por sorteio — a Dupla Sena tem dois sorteios por concurso.");
   } else if (rule.id === "timemania") {
@@ -141,8 +176,8 @@ export function objectiveProbability(
 
   const probability =
     objective === "faixas"
-      ? probabilityAtLeastHits(rule, chosen)
-      : probabilityCoverAllDrawn(rule, chosen);
+      ? probabilityAtLeastHits(rule, chosen, rule.minHits, secondaryChosen)
+      : probabilityCoverAllDrawn(rule, chosen, secondaryChosen);
 
   if (objective === "cravar" && probability === 0) {
     notes.push(
