@@ -406,6 +406,10 @@ export default function Generator() {
         toast({ title: "Selecione números", description: "Selecione pelo menos 1 número.", variant: "destructive" });
         return;
       }
+      if (data.lotteryId === "maismilionaria" && (selectedNumbers.length < 6 || selectedNumbers.length > 12)) {
+        toast({ title: "Quantidade inválida", description: "A +Milionária exige de 6 a 12 dezenas na primeira matriz.", variant: "destructive" });
+        return;
+      }
       if (data.lotteryId === "maismilionaria" && selectedTrevos.length !== 2) {
         toast({ title: "Selecione os trevos", description: "A +Milionária exige exatamente 2 trevos entre 1 e 6.", variant: "destructive" });
         return;
