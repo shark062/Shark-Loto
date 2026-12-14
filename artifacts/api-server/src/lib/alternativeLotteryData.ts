@@ -211,7 +211,9 @@ export async function fetchAlternativeDrawInfo(
     if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
       throw new Error(`A data/horário do próximo sorteio de ${source.name} precisa ser atualizada.`);
     }
-    value.contestNumber = String(nextContest);
+    // O concurso exibido no card pertence à modalidade alternativa
+    // (SP6..., SP5..., LTN...), não ao concurso da loteria oficial usada
+    // apenas para fornecer a extração e o calendário.
     value.drawDate = nextDraw.toISOString();
     value.drawTime = scheduleTime;
     value.stale = false;
