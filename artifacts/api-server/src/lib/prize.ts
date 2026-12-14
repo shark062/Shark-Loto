@@ -394,7 +394,15 @@ export function calculatePrize(
   if (!rule) return empty;
 
   if (lotteryId === "maismilionaria") {
-    const selectedTrevos = [...new Set((extras.selectedTrevos ?? []).map(Number))];
+    let selectedTrevos = [...new Set((extras.selectedTrevos ?? []).map(Number))];
+    if (selectedTrevos.length !== 2 && extras.specialChoice) {
+      try {
+        const parsed = JSON.parse(extras.specialChoice) as { trevos?: unknown };
+        selectedTrevos = Array.isArray(parsed.trevos) ? [...new Set(parsed.trevos.map(Number))] : [];
+      } catch {
+        selectedTrevos = [];
+      }
+    }
     const drawnTrevos = [...new Set((extras.drawnTrevos ?? []).map(Number))];
     if (selectedTrevos.length !== 2 || drawnTrevos.length !== 2 ||
         selectedTrevos.some(n => !Number.isInteger(n) || n < 1 || n > 6) ||
@@ -416,14 +424,16 @@ export function calculatePrize(
     for (const tier of tiers) {
       if (tier.hits == null || !tier.trevos?.includes(trevoHits)) continue;
       const waysNumbers = combination(numberHits, tier.hits) * combination(nNumbers - numberHits, baseSize - tier.hits);
-      const waysTrevos = combination(trevoHits, 2) * combination(2 - trevoHits, 2 - (tier.trevos[0] ?? 0));
-      // Faixas "1 ou nenhum" representam duas possibilidades; calcula cada
-      // possibilidade de trevos separadamente, sem contar o mesmo bilhete duas vezes.
+      // Faixas "1 ou nenhum" representam duas possibilidades; soma as
+      // combinações simples de trevos sem duplicar nenhum bilhete.
       const waysTrevoExact = tier.trevos.reduce((sum, exact) =>
         sum + combination(trevoHits, exact) * combination(2 - trevoHits, 2 - exact), 0);
-      void waysTrevos;
-      const key = `${tier.hits}:${trevoHits}`;
-      const amountPerBet = tier.prizeAmount > 0 ? tier.prizeAmount : (fixedAmounts[key] ?? 0);
+      const fixedForTier = tier.hits === 3 && tier.trevos.includes(1)
+        ? 24
+        : tier.hits === 2 && tier.trevos.includes(1)
+          ? 6
+          : fixedAmounts[`${tier.hits}:${tier.trevos[0]}`] ?? 0;
+      const amountPerBet = tier.prizeAmount > 0 ? tier.prizeAmount : fixedForTier;
       if (waysNumbers > 0 && waysTrevoExact > 0 && amountPerBet > 0) {
         amount += waysNumbers * waysTrevoExact * amountPerBet;
       }
@@ -433,7 +443,7 @@ export function calculatePrize(
     for (const [key, fixed] of Object.entries(fixedAmounts)) {
       const [hitText, trevoText] = key.split(":");
       const hitCount = Number(hitText), trevoCount = Number(trevoText);
-      const alreadyProvided = tiers.some(t => t.hits === hitCount && t.trevos?.includes(trevoCount));
+      const alreadyProvided = tiers.some(t => t.hits === hitCount && t.trevos?.includes(trevoCount) && t.prizeAmount > 0);
       if (alreadyProvided) continue;
       const waysNumbers = combination(numberHits, hitCount) * combination(nNumbers - numberHits, baseSize - hitCount);
       const waysTrevos = combination(trevoHits, trevoCount) * combination(2 - trevoHits, 2 - trevoCount);
