@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ALL_LOTTERY_RULES, LOTTERIES } from "../../lib/lottery-engine/src/rules";
-import { sanitizeDraws } from "../../lib/lottery-engine/src/engine";
+import { analyzeDraws, sanitizeDraws } from "../../lib/lottery-engine/src/engine";
 import { analyzePortfolio } from "../../lib/lottery-engine/src/portfolio";
 import { overlapCap, probabilityExactlyHits, probabilityAtLeastHits, selectDiversified } from "../../lib/lottery-engine/src/strategy";
 
@@ -69,4 +69,30 @@ test("empty portfolio returns finite zero metrics", () => {
   assert.equal(result.coveragePercent, 0);
   assert.equal(result.meanOverlap, 0);
   assert.ok(Number.isFinite(result.expectedMeanOverlap));
+});
+
+
+test("analysis, heatmap and suggested games run for every official and alternative modality", () => {
+  for (const rule of ALL_LOTTERY_RULES) {
+    const draws = Array.from({ length: 5 }, (_, drawIndex) =>
+      Array.from({ length: rule.drawCount }, (_, numberIndex) =>
+        rule.startNumber + ((drawIndex * rule.drawCount + numberIndex) % rule.totalNumbers),
+      ),
+    );
+    const result = analyzeDraws(rule, draws, {
+      gamesCount: 2,
+      gameSize: rule.minNumbers,
+      random: () => 0.42,
+    });
+    assert.equal(result.drawsAnalyzed, 5, rule.id);
+    assert.equal(result.frequencies.length, rule.totalNumbers, rule.id);
+    assert.equal(result.heatmap.length, rule.totalNumbers, rule.id);
+    assert.equal(result.suggestedGames.length, 2, rule.id);
+    for (const game of result.suggestedGames) {
+      assert.equal(game.numbers.length, rule.minNumbers, rule.id);
+      assert.ok(game.numbers.every((number) =>
+        number >= rule.startNumber && number < rule.startNumber + rule.totalNumbers,
+      ), rule.id);
+    }
+  }
 });
