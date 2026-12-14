@@ -265,7 +265,7 @@ export default function Generator() {
       : null;
   const probabilityResult =
     engineRule && probabilityChosen !== null
-      ? objectiveProbability(engineRule, objective, probabilityChosen)
+      ? objectiveProbability(engineRule, objective, probabilityChosen, selectedTrevos.length)
       : null;
   const probabilityText =
     engineRule && probabilityChosen !== null && probabilityResult?.probability != null
@@ -291,7 +291,7 @@ export default function Generator() {
         payload.specialChoice = specialChoice;
       }
       if (data.lotteryId === "maismilionaria") {
-        if (selectedTrevos.length !== 2) {
+        if (selectedTrevos.length < 2 || selectedTrevos.length > 6) {
           throw new Error("Selecione exatamente 2 trevos para a +Milionária.");
         }
         payload.specialChoice = JSON.stringify({ trevos: selectedTrevos });
@@ -410,8 +410,8 @@ export default function Generator() {
         toast({ title: "Quantidade inválida", description: "A +Milionária exige de 6 a 12 dezenas na primeira matriz.", variant: "destructive" });
         return;
       }
-      if (data.lotteryId === "maismilionaria" && selectedTrevos.length !== 2) {
-        toast({ title: "Selecione os trevos", description: "A +Milionária exige exatamente 2 trevos entre 1 e 6.", variant: "destructive" });
+      if (data.lotteryId === "maismilionaria" && (selectedTrevos.length < 2 || selectedTrevos.length > 6)) {
+        toast({ title: "Selecione os trevos", description: "A +Milionária exige de 2 a 6 trevos diferentes entre 1 e 6.", variant: "destructive" });
         return;
       }
       setGeneratedGames([{
