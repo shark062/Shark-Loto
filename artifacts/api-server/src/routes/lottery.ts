@@ -297,7 +297,8 @@ router.get("/:id/next-draw", async (req, res) => {
       const drawDate = new Date(info.drawDate);
       const diff = Math.max(0, drawDate.getTime() - Date.now());
       res.json({
-        contestNumber: info.contestNumber.replace(/^[A-Z]+/i, ""),
+        // Mantém o identificador próprio da modalidade (SP6..., SP5..., LTN...).
+        contestNumber: info.contestNumber,
         drawDate: info.drawDate,
         drawTime: info.drawTime,
         timeRemaining: {
@@ -306,7 +307,9 @@ router.get("/:id/next-draw", async (req, res) => {
           minutes: Math.floor((diff % 3600000) / 60000),
           seconds: Math.floor((diff % 60000) / 1000),
         },
-        estimatedPrize: "—",
+        // Nas modalidades alternativas o prêmio é a cotação máxima publicada
+        // pela plataforma, não a estimativa de prêmio da loteria oficial.
+        estimatedPrize: info.prizeDisplay,
         platformMaxPrize: info.prizeDisplay,
         isLive: diff === 0,
         accumulated: false,
