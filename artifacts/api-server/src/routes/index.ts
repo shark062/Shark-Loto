@@ -408,7 +408,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
 
     res.json(jogos.map(j => ({
       numbers: j.jogo,
-      strategy,
+      strategy: effectiveStrategy,
       objective: objective ?? null,
       sharkScore: j.score,
       sharkOrigem: j.origem,
