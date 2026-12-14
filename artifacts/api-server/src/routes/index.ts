@@ -1206,7 +1206,9 @@ router.post("/games/desdobramento", requireAuth, async (req: Request, res: Respo
 router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request, res: Response) => {
   const body = parseBody(fullWheelSchema, req, res);
   if (!body) return;
-  const rule = getLotteryRule(body.lotteryId);
+  const lotteryId = body.lotteryId ?? "megasena";
+  const maxGames = body.maxGames ?? 5000;
+  const rule = getLotteryRule(lotteryId);
   if (!rule) {
     res.status(404).json({ message: "Loteria não encontrada" });
     return;
@@ -1215,7 +1217,7 @@ router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request,
     res.status(400).json({ message: `O jogo não pode exceder ${rule.maxNumbers} dezenas nesta modalidade.` });
     return;
   }
-  const result = buildFullWheel(rule, body);
+  const result = buildFullWheel(rule, { ...body, maxGames });
   if (!result.generated) {
     res.status(422).json(result);
     return;
