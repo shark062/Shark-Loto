@@ -257,7 +257,7 @@ function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null
 function drawExtras(
   lotteryId: string | undefined,
   raw: Record<string, unknown>,
-): { dezenasSegundoSorteio?: string[]; timeDoCoracao?: string; mesDaSorte?: string } {
+): { dezenasSegundoSorteio?: string[]; trevosSorteados?: string[]; timeDoCoracao?: string; mesDaSorte?: string } {
   const segundo = raw.segundo_sorteio as { dezenas?: unknown } | null | undefined;
   const segundoDezenas =
     (Array.isArray(raw.dezenasSegundoSorteio) ? raw.dezenasSegundoSorteio : undefined) ??
