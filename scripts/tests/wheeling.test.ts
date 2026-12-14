@@ -93,6 +93,7 @@ test("full wheel validates game size, coverage strength and game limit", () => {
     ticketCost: 1,
     budget: 100,
   };
+  assert.equal(buildFullWheel(rule, { ...base, gameSize: 2 }).generated, false);
   assert.equal(buildFullWheel(rule, { ...base, gameSize: 5 }).generated, false);
   assert.equal(buildFullWheel(rule, { ...base, coverageStrength: 4 }).generated, false);
   assert.equal(buildFullWheel(rule, { ...base, maxGames: 0 }).generated, false);
