@@ -21,6 +21,9 @@ function normalizeDrawData(data: LatestDraw | null, lotteryId: string) {
     lotteryId,
     contestNumber: data.numero || data.contestNumber || 1,
     drawnNumbers: numbers,
+    drawnTrevos: lotteryId === "maismilionaria"
+      ? (data.trevosSorteados?.map(Number) ?? [])
+      : [],
     // Sem data na fonte, devolve null — nunca fabrica "hoje" como data do
     // sorteio. O frontend já tolera null (latest-all usa `?? null` e
     // Results.tsx renderiza `drawDate ?? ''`).
@@ -210,6 +213,7 @@ router.get("/latest-all", async (req, res) => {
           displayName: l.displayName,
           contestNumber: normalized?.contestNumber ?? null,
           drawnNumbers: normalized?.drawnNumbers ?? [],
+          drawnTrevos: normalized?.drawnTrevos ?? [],
           drawDate: normalized?.drawDate ?? null,
           estimatedPrize: normalized?.estimatedPrize ?? 'R$ 0,00',
           stale: data.stale ?? false,
