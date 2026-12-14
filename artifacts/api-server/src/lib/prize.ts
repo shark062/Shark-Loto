@@ -58,6 +58,8 @@ export interface PrizeTier {
   drawIndex: number | null;
   /** Faixa especial sem acertos: time do coração ou mês da sorte. */
   special: "team" | "month" | null;
+  /** Quantidades de trevos aceitas pela faixa da +Milionária. */
+  trevos?: number[] | null;
 }
 
 function parseNumber(value: unknown): number {
@@ -191,6 +193,14 @@ function parseTierHits(raw: Record<string, unknown>, description: string): numbe
   return null;
 }
 
+function parseTrevoTier(description: string): number[] | null {
+  const desc = normalizeSpecialText(description);
+  if (!desc.includes("trevo")) return null;
+  if (/1\s+ou\s+nenhum\s+trevo/.test(desc)) return [0, 1];
+  const match = /(\d+)\s*trevos?\b/.exec(desc);
+  return match ? [Number(match[1])] : null;
+}
+
 function parseDrawIndex(raw: Record<string, unknown>, description: string): number | null {
   const explicit = raw.sorteio ?? raw.numeroSorteio;
   if (explicit != null && explicit !== "") {
@@ -233,6 +243,7 @@ export function parsePrizeTiers(data: unknown): PrizeTier[] {
         prizeAmount: parseNumber(p.valorPremio ?? p.premio ?? p.valor ?? p.valorLiquido),
         drawIndex: parseDrawIndex(p, description),
         special: parseSpecialTier(description),
+        trevos: parseTrevoTier(description),
       };
     });
 }
@@ -256,8 +267,12 @@ export interface PrizeExtras {
   drawnTeam?: string | null;
   /** Mês da sorte sorteado (Dia de Sorte), como veio da fonte. */
   drawnMonth?: string | null;
-  /** Escolha guardada no jogo: time (Timemania) ou mês (Dia de Sorte). */
+  /** Escolha guardada no jogo: time (Timemania), mês (Dia de Sorte) ou JSON de trevos. */
   specialChoice?: string | null;
+  /** Trevos escolhidos no jogo +Milionária. */
+  selectedTrevos?: number[] | null;
+  /** Trevos extraídos no resultado +Milionária. */
+  drawnTrevos?: number[] | null;
 }
 
 function toNumberArray(value: unknown): number[] | null {
@@ -286,6 +301,14 @@ export function prizeExtrasFromDraw(
   specialChoice?: string | null,
 ): PrizeExtras {
   const extras: PrizeExtras = { specialChoice: specialChoice ?? null };
+  if (lotteryId === "maismilionaria" && specialChoice) {
+    try {
+      const parsed = JSON.parse(specialChoice) as { trevos?: unknown };
+      extras.selectedTrevos = toNumberArray(parsed.trevos);
+    } catch {
+      extras.selectedTrevos = null;
+    }
+  }
   if (!data || typeof data !== "object") return extras;
   const obj = data as Record<string, unknown>;
   const segundo = obj.segundo_sorteio as Record<string, unknown> | null | undefined;
@@ -293,6 +316,14 @@ export function prizeExtrasFromDraw(
     toNumberArray(obj.dezenasSegundoSorteio) ??
     toNumberArray(obj.listaDezenasSegundoSorteio) ??
     toNumberArray(segundo?.dezenas);
+  if (lotteryId === "maismilionaria") {
+    extras.drawnTrevos =
+      toNumberArray(obj.trevosSorteados) ??
+      toNumberArray(obj.listaDezenasTrevos) ??
+      toNumberArray(obj.listaTrevos) ??
+      toNumberArray(obj.trevos) ??
+      toNumberArray(obj.dezenasTrevos);
+  }
   extras.drawnTeam =
     toTextOrNull(obj.timeDoCoracao) ??
     toTextOrNull(obj.time_do_coracao) ??
@@ -316,6 +347,8 @@ export interface PrizeCalculation {
   hitsSecondDraw: number | null;
   /** true quando a escolha (time/mês) bateu com o sorteado. */
   specialMatched: boolean;
+  /** Quantidade de trevos coincidentes na +Milionária, quando conferível. */
+  hitsTrevos?: number | null;
   /** Prêmio total em reais (0 sem rateio ou sem faixa premiada). */
   amount: number;
   /** amount formatado para a coluna prize_won ("0" quando não premiou). */
@@ -358,7 +391,58 @@ export function calculatePrize(
   };
 
   const rule = getLotteryRule(lotteryId);
-  if (!rule || tiers.length === 0) return empty;
+  if (!rule) return empty;
+
+  if (lotteryId === "maismilionaria") {
+    const selectedTrevos = [...new Set((extras.selectedTrevos ?? []).map(Number))];
+    const drawnTrevos = [...new Set((extras.drawnTrevos ?? []).map(Number))];
+    if (selectedTrevos.length !== 2 || drawnTrevos.length !== 2 ||
+        selectedTrevos.some(n => !Number.isInteger(n) || n < 1 || n > 6) ||
+        drawnTrevos.some(n => !Number.isInteger(n) || n < 1 || n > 6)) {
+      return { ...empty, hitsTrevos: null };
+    }
+    const trevoHits = selectedTrevos.filter(n => drawnTrevos.includes(n)).length;
+    const nNumbers = uniqueSelected.length;
+    const baseSize = 6;
+    if (nNumbers < baseSize || nNumbers > 12) return { ...empty, hitsTrevos: trevoHits };
+    const numberHits = hitsFirstDraw;
+    let amount = 0;
+    const fixedAmounts: Record<string, number> = {
+      "3:2": 50,
+      "3:1": 24,
+      "2:2": 12,
+      "2:1": 6,
+    };
+    for (const tier of tiers) {
+      if (tier.hits == null || !tier.trevos?.includes(trevoHits)) continue;
+      const waysNumbers = combination(numberHits, tier.hits) * combination(nNumbers - numberHits, baseSize - tier.hits);
+      const waysTrevos = combination(trevoHits, 2) * combination(2 - trevoHits, 2 - (tier.trevos[0] ?? 0));
+      // Faixas "1 ou nenhum" representam duas possibilidades; calcula cada
+      // possibilidade de trevos separadamente, sem contar o mesmo bilhete duas vezes.
+      const waysTrevoExact = tier.trevos.reduce((sum, exact) =>
+        sum + combination(trevoHits, exact) * combination(2 - trevoHits, 2 - exact), 0);
+      void waysTrevos;
+      const key = `${tier.hits}:${trevoHits}`;
+      const amountPerBet = tier.prizeAmount > 0 ? tier.prizeAmount : (fixedAmounts[key] ?? 0);
+      if (waysNumbers > 0 && waysTrevoExact > 0 && amountPerBet > 0) {
+        amount += waysNumbers * waysTrevoExact * amountPerBet;
+      }
+    }
+    // Se a fonte de rateio não trouxe as quatro faixas fixas, elas continuam
+    // aplicáveis conforme o regulamento oficial (R$ 50, 24, 12 e 6).
+    for (const [key, fixed] of Object.entries(fixedAmounts)) {
+      const [hitText, trevoText] = key.split(":");
+      const hitCount = Number(hitText), trevoCount = Number(trevoText);
+      const alreadyProvided = tiers.some(t => t.hits === hitCount && t.trevos?.includes(trevoCount));
+      if (alreadyProvided) continue;
+      const waysNumbers = combination(numberHits, hitCount) * combination(nNumbers - numberHits, baseSize - hitCount);
+      const waysTrevos = combination(trevoHits, trevoCount) * combination(2 - trevoHits, 2 - trevoCount);
+      if (waysNumbers > 0 && waysTrevos > 0) amount += waysNumbers * waysTrevos * fixed;
+    }
+    amount = Math.round(amount * 100) / 100;
+    return { ...empty, hitsTrevos: trevoHits, amount, prizeWon: amount > 0 ? amount.toFixed(2) : "0" };
+  }
+  if (tiers.length === 0) return empty;
 
   const n = uniqueSelected.length;
   const k = rule.minNumbers; // tamanho da aposta padrão da modalidade
