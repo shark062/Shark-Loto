@@ -1213,8 +1213,8 @@ router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request,
     res.status(404).json({ message: "Loteria não encontrada" });
     return;
   }
-  if (body.gameSize > rule.maxNumbers) {
-    res.status(400).json({ message: `O jogo não pode exceder ${rule.maxNumbers} dezenas nesta modalidade.` });
+  if (body.gameSize < rule.minNumbers || body.gameSize > rule.maxNumbers) {
+    res.status(400).json({ message: `O jogo deve ter entre ${rule.minNumbers} e ${rule.maxNumbers} dezenas nesta modalidade.` });
     return;
   }
   const result = buildFullWheel(rule, { ...body, maxGames });
