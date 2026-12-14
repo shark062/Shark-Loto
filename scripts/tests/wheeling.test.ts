@@ -36,7 +36,7 @@ test("full wheel covers every pair in the pool", () => {
 });
 
 test("full wheel refuses to imply coverage when the game limit is too low", () => {
-  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const rule = { ...LOTTERIES.find((item) => item.id === "megasena")!, minNumbers: 3, maxNumbers: 3 };
   const result = buildFullWheel(rule, {
     poolNumbers: [1, 2, 3, 4, 5, 6],
     gameSize: 3,
@@ -52,7 +52,7 @@ test("full wheel refuses to imply coverage when the game limit is too low", () =
 });
 
 test("full wheel respects the budget before generating games", () => {
-  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const rule = { ...LOTTERIES.find((item) => item.id === "megasena")!, minNumbers: 3, maxNumbers: 3 };
   const result = buildFullWheel(rule, {
     poolNumbers: [1, 2, 3, 4, 5, 6],
     gameSize: 3,
@@ -68,7 +68,7 @@ test("full wheel respects the budget before generating games", () => {
 
 
 test("full wheel rejects duplicate, out-of-range and malformed pool values", () => {
-  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const rule = { ...LOTTERIES.find((item) => item.id === "megasena")!, minNumbers: 3, maxNumbers: 3 };
   for (const poolNumbers of [[1, 2, 2, 3], [0, 1, 2, 3], [1, 2, 61, 3], [1, 2, 3.5, 4]]) {
     const result = buildFullWheel(rule, {
       poolNumbers,
@@ -85,7 +85,7 @@ test("full wheel rejects duplicate, out-of-range and malformed pool values", () 
 });
 
 test("full wheel validates game size, coverage strength and game limit", () => {
-  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const rule = { ...LOTTERIES.find((item) => item.id === "megasena")!, minNumbers: 3, maxNumbers: 3 };
   const base = {
     poolNumbers: [1, 2, 3, 4],
     gameSize: 3,
