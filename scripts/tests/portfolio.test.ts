@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ALL_LOTTERY_RULES, LOTTERIES } from "../../lib/lottery-engine/src/rules";
 import { analyzeDraws, sanitizeDraws } from "../../lib/lottery-engine/src/engine";
 import { analyzePortfolio } from "../../lib/lottery-engine/src/portfolio";
+import { parseHistoryWindow } from "../../artifacts/api-server/src/lib/historyWindow";
 import { overlapCap, probabilityExactlyHits, probabilityAtLeastHits, selectDiversified } from "../../lib/lottery-engine/src/strategy";
 
 test("all modalities have unique IDs and valid number ranges", () => {
@@ -95,4 +96,16 @@ test("analysis, heatmap and suggested games run for every official and alternati
       ), rule.id);
     }
   }
+});
+
+
+test("historical window parser accepts only supported window values", () => {
+  for (const value of ["10", "20", "30", "50", "100"]) {
+    assert.equal(parseHistoryWindow(value), Number(value));
+  }
+  for (const value of ["", "0", "15", "101", "10abc", "10.5", " 20x "]) {
+    assert.equal(parseHistoryWindow(value), 30);
+  }
+  assert.equal(parseHistoryWindow(undefined), 30);
+  assert.equal(parseHistoryWindow("invalid", 50), 50);
 });
