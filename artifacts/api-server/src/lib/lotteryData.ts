@@ -135,6 +135,8 @@ export interface LatestDraw {
   dezenasOrdemSorteio?: string[];
   /** Dezenas do 2º sorteio (Dupla Sena), quando a fonte as traz. */
   dezenasSegundoSorteio?: string[];
+  /** Trevos sorteados na +Milionária (matriz independente de 1 a 6). */
+  trevosSorteados?: string[];
   /** Time do coração sorteado (Timemania), ex.: "MANAUS/AM". */
   timeDoCoracao?: string;
   /** Mês da sorte sorteado (Dia de Sorte), ex.: "Novembro". */
@@ -261,11 +263,21 @@ function drawExtras(
     (Array.isArray(raw.dezenasSegundoSorteio) ? raw.dezenasSegundoSorteio : undefined) ??
     (Array.isArray(raw.listaDezenasSegundoSorteio) ? raw.listaDezenasSegundoSorteio : undefined) ??
     (Array.isArray(segundo?.dezenas) ? segundo.dezenas : undefined);
+  const trevos =
+    (Array.isArray(raw.trevosSorteados) ? raw.trevosSorteados : undefined) ??
+    (Array.isArray(raw.listaDezenasTrevos) ? raw.listaDezenasTrevos : undefined) ??
+    (Array.isArray(raw.listaTrevos) ? raw.listaTrevos : undefined) ??
+    (Array.isArray(raw.trevos) ? raw.trevos : undefined) ??
+    (Array.isArray(raw.dezenasTrevos) ? raw.dezenasTrevos : undefined);
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
   return {
     dezenasSegundoSorteio:
       segundoDezenas && segundoDezenas.length > 0
         ? segundoDezenas.map(n => String(n).padStart(2, '0'))
+        : undefined,
+    trevosSorteados:
+      lotteryId === "maismilionaria" && trevos && trevos.length > 0
+        ? trevos.map(n => String(n).padStart(1, '0'))
         : undefined,
     timeDoCoracao:
       text(raw.timeDoCoracao) ??
@@ -430,7 +442,8 @@ async function fetchLatestDrawInternal(
   let source = "";
   const rule = LOTTERIES.find(l => l.id === lotteryId);
   for (const fb of CAIXA_FALLBACKS) {
-    const url = fb.path ? `${fb.baseUrl}${fb.path(lotteryId)}` : `${fb.baseUrl}/${lotteryId}`;
+    const sourceId = lotteryId === "maismilionaria" ? "maismilionaria" : lotteryId;
+    const url = fb.path ? `${fb.baseUrl}${fb.path(sourceId)}` : `${fb.baseUrl}/${sourceId}`;
     const raw = await tryFetchCaixa(url, fb.timeout);
     if (!raw) {
       console.warn(`[Caixa] ${fb.name} → falhou, tentando próximo...`);
@@ -519,7 +532,8 @@ async function fetchDraw(lotteryId: string, contestNumber: number): Promise<numb
     // fetchLatestDraw. Verificado ao vivo em 2026-12-08.
     if (fb.format === 'superfacil') continue;
     try {
-      const resp = await fetch(`${fb.baseUrl}/${lotteryId}/${contestNumber}`, {
+      const sourceId = lotteryId === "maismilionaria" ? "maismilionaria" : lotteryId;
+      const resp = await fetch(`${fb.baseUrl}/${sourceId}/${contestNumber}`, {
         headers: CAIXA_HEADERS,
         signal: AbortSignal.timeout(fb.timeout),
       });
