@@ -10,12 +10,12 @@ export default function TrevoSelector({
 }) {
   const toggle = (trevo: number) => {
     if (value.includes(trevo)) onChange(value.filter((n) => n !== trevo));
-    else if (value.length < 2) onChange([...value, trevo].sort((a, b) => a - b));
+    else if (value.length < 6) onChange([...value, trevo].sort((a, b) => a - b));
   };
 
   return (
     <div className="space-y-2" data-testid="trevo-selector">
-      <Label className="text-sm font-medium text-foreground">🍀 Escolha 2 trevos (1 a 6)</Label>
+      <Label className="text-sm font-medium text-foreground">🍀 Escolha de 2 a 6 trevos (1 a 6)</Label>
       <div className="grid grid-cols-6 gap-2">
         {[1, 2, 3, 4, 5, 6].map((trevo) => {
           const selected = value.includes(trevo);
@@ -27,7 +27,7 @@ export default function TrevoSelector({
               variant={selected ? "default" : "outline"}
               aria-pressed={selected}
               onClick={() => toggle(trevo)}
-              disabled={!selected && value.length >= 2}
+              disabled={!selected && value.length >= 6}
               className="h-10"
             >
               {trevo}
@@ -36,7 +36,7 @@ export default function TrevoSelector({
         })}
       </div>
       <p className="text-xs text-muted-foreground">
-        {value.length}/2 selecionados. A matriz dos trevos é independente das 6 a 12 dezenas.
+        {value.length}/6 selecionados. A aposta simples usa 2 trevos; selecionar mais gera as combinações correspondentes.
       </p>
     </div>
   );
