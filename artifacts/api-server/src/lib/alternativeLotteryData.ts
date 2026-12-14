@@ -1,4 +1,5 @@
 import { fetchLatestDraw } from "./lotteryData";
+import { getLotteryRule } from "@workspace/lottery-engine";
 export type AlternativeLotteryId = "super6" | "super5" | "lotinha" | "chispaloto";
 
 export interface AlternativeDrawInfo {
@@ -75,7 +76,7 @@ function parseContestDate(date: string, time: string): string | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-function scheduledDrawTime(text: string, date: string): string | null {
+function scheduledDrawTime(text: string, date: string, lotteryId?: AlternativeLotteryId): string | null {
   const dateMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
   if (!dateMatch) return null;
   const [, day, month, year] = dateMatch;
@@ -97,6 +98,11 @@ function scheduledDrawTime(text: string, date: string): string | null {
       : scheduleMatches[0];
     return `${selected[1].padStart(2, "0")}:${(selected[2] ?? "00").padStart(2, "0")}`;
   }
+  // Super 6, Super 5 e Lotinha usam o calendário oficial da CAIXA.
+  // A página comercial pode omitir o texto "Horário do sorteio"; nesse
+  // caso, usa-se a regra já cadastrada no motor, sem bloquear os dados.
+  const rule = getLotteryRule(lotteryId ?? "");
+  if (rule) return weekday === 0 && rule.sundayDrawTime ? rule.sundayDrawTime : rule.drawTime;
   return null;
 }
 
@@ -123,7 +129,7 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   const minBetMatch = /APOSTAS?\s+A PARTIR DE\s+R\$\s*([0-9.,]+)/i.exec(text);
   const minBet = minBetMatch ? parseMoney(minBetMatch[1]) : null;
   const rulesMatch = /Escolha de\s*(\d+)\s*a\s*(\d+)\s*números\s*\(de\s*0?1\s*até\s*(\d+)\)/i.exec(text);
-  const scheduleTime = scheduledDrawTime(text, contest[2]);
+  const scheduleTime = scheduledDrawTime(text, contest[2], lotteryId);
   if (!scheduleTime) throw new Error(`Horário efetivo do sorteio de ${source.name} não encontrado na descrição da plataforma.`);
   const drawDate = parseContestDate(contest[2], `${scheduleTime}:00`);
   const stale = !drawDate || new Date(drawDate).getTime() <= Date.now();
@@ -199,7 +205,7 @@ export async function fetchAlternativeDrawInfo(
     // A coluna "Data do Sorteio" da grade é o encerramento das apostas
     // (20:55/10:55), não o horário efetivo do sorteio. A sessão oficial
     // ocorre às 21h em dias noturnos e às 11h aos domingos.
-    const scheduleTime = scheduledDrawTime(text, nextDate);
+    const scheduleTime = scheduledDrawTime(text, nextDate, id);
     if (!scheduleTime) throw new Error(`Horário efetivo do próximo sorteio de ${source.name} não encontrado para a data oficial.`);
     const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
     if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
