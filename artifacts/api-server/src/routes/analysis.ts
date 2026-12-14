@@ -136,6 +136,13 @@ router.post("/learning/run", requireAuth, async (req: Request, res: Response) =>
 // cada um (sem lookahead, RNG semeado) e compara com o acaso puro
 // (hipergeométrica exata). Desempenho passado não prevê sorteio futuro.
 const BACKTEST_TRAIN_WINDOW = 30;
+const HISTORY_WINDOWS = [10, 20, 30, 50, 100] as const;
+function parseHistoryWindow(raw: unknown, fallback = 30): 10 | 20 | 30 | 50 | 100 {
+  const value = typeof raw === "string" ? Number.parseInt(raw, 10) : NaN;
+  return HISTORY_WINDOWS.includes(value as (typeof HISTORY_WINDOWS)[number])
+    ? (value as (typeof HISTORY_WINDOWS)[number])
+    : fallback as 10 | 20 | 30 | 50 | 100;
+}
 const BACKTEST_SEED = 42;
 const BACKTEST_CACHE_TTL = 10 * 60 * 1000;
 const backtestCache = new Map<string, { at: number; payload: unknown }>();
@@ -161,6 +168,7 @@ router.get("/:type/backtest/compare", async (req: Request, res: Response) => {
   };
   const contests = clampInt(req.query.contests, 20, 5, 30);
   const gamesPerContest = clampInt(req.query.games, 3, 1, 5);
+  const baseWindow = parseHistoryWindow(req.query.window, BACKTEST_TRAIN_WINDOW);
 
   try {
     const latest = await fetchLatestDraw(type);
@@ -168,20 +176,20 @@ router.get("/:type/backtest/compare", async (req: Request, res: Response) => {
     const stale = latest?.stale ?? true;
     const source = latest?.source ?? "indisponível";
 
-    const cacheKey = ["compare", type, contests, gamesPerContest, latestContest ?? "?"].join("|");
+    const cacheKey = ["compare", type, contests, gamesPerContest, baseWindow, latestContest ?? "?"].join("|");
     const cached = backtestCache.get(cacheKey);
     if (cached && Date.now() - cached.at < BACKTEST_CACHE_TTL) {
       res.json(cached.payload);
       return;
     }
 
-    const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
+    const draws = await fetchHistoricalDraws(type, contests + baseWindow);
     // Chispaloto pode ter um histórico público inicial menor que 30.
     // Usa a amostra real disponível, preservando pelo menos 2 concursos
     // de treino e 1 alvo; não cria dados artificiais.
     const trainWindow = type === "chispaloto"
-      ? Math.min(BACKTEST_TRAIN_WINDOW, Math.max(2, draws.length - 1))
-      : BACKTEST_TRAIN_WINDOW;
+      ? Math.min(baseWindow, Math.max(2, draws.length - 1))
+      : baseWindow;
     const minimumTargets = type === "chispaloto" ? 1 : 5;
     const availableTargets = draws.length - trainWindow;
     if (availableTargets < minimumTargets) {
@@ -239,6 +247,7 @@ router.get("/:type/backtest", async (req: Request, res: Response) => {
   };
   const contests = clampInt(req.query.contests, 30, 5, 30);
   const gamesPerContest = clampInt(req.query.games, 3, 1, 5);
+  const baseWindow = parseHistoryWindow(req.query.window, BACKTEST_TRAIN_WINDOW);
   const gameSize = clampInt(req.query.gameSize, rule.minNumbers, rule.minNumbers, rule.maxNumbers);
   const objectiveRaw = typeof req.query.objective === "string" ? req.query.objective : "faixas";
   if (objectiveRaw !== "faixas" && objectiveRaw !== "cravar") {
@@ -253,7 +262,7 @@ router.get("/:type/backtest", async (req: Request, res: Response) => {
     const stale = latest?.stale ?? true;
     const source = latest?.source ?? "indisponível";
 
-    const cacheKey = [type, contests, gamesPerContest, objective, gameSize, latestContest ?? "?"].join("|");
+    const cacheKey = [type, contests, gamesPerContest, baseWindow, objective, gameSize, latestContest ?? "?"].join("|");
     const cached = backtestCache.get(cacheKey);
     if (cached && Date.now() - cached.at < BACKTEST_CACHE_TTL) {
       res.json(cached.payload);
@@ -262,8 +271,8 @@ router.get("/:type/backtest", async (req: Request, res: Response) => {
 
     const draws = await fetchHistoricalDraws(type, contests + BACKTEST_TRAIN_WINDOW);
     const trainWindow = type === "chispaloto"
-      ? Math.min(BACKTEST_TRAIN_WINDOW, Math.max(2, draws.length - 1))
-      : BACKTEST_TRAIN_WINDOW;
+      ? Math.min(baseWindow, Math.max(2, draws.length - 1))
+      : baseWindow;
     const minimumTargets = type === "chispaloto" ? 1 : 5;
     const availableTargets = draws.length - trainWindow;
     if (availableTargets < minimumTargets) {
@@ -334,8 +343,10 @@ router.get("/:type", async (req: Request, res: Response) => {
   }
   const explain = req.query.explain === "online" ? "online" : "engine";
   const withGames = req.query.games !== "0";
+  const historyWindow = parseHistoryWindow(req.query.window);
   try {
     const result = await runAnalysisPipeline(type, {
+      historyWindow,
       gamesCount: withGames ? 3 : 0,
       explain,
       // explain=online: com token válido usa a chave salva do usuário;
@@ -380,7 +391,7 @@ router.post("/:type/games", requireAuth, async (req: Request, res: Response) => 
       )
     : undefined;
   try {
-    const draws = await fetchHistoricalDraws(type, 30);
+    const draws = await fetchHistoricalDraws(type, body.historyWindow ?? 30);
     if (draws.length < 2) {
       res.status(503).json({ message: "Sorteios indisponíveis no momento para gerar jogos." });
       return;
@@ -461,7 +472,8 @@ router.get("/:type/heatmap", async (req: Request, res: Response) => {
   }
   try {
     const latest = await fetchLatestDraw(type);
-    const draws = await fetchHistoricalDraws(type, 30);
+    const historyWindow = parseHistoryWindow(req.query.window);
+    const draws = await fetchHistoricalDraws(type, historyWindow);
     if (draws.length === 0) {
       res.status(503).json({
         message: "Sorteios indisponíveis no momento.",
@@ -479,6 +491,7 @@ router.get("/:type/heatmap", async (req: Request, res: Response) => {
       lotteryName: rule.displayName,
       cells: analysis.heatmap,
       drawsAnalyzed: analysis.drawsAnalyzed,
+      historyWindow,
       latestContest: latest?.numero ?? latest?.contestNumber ?? null,
       latestDrawDate: latest?.dataApuracao ?? null,
       stale,
