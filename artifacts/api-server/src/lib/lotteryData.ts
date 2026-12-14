@@ -611,6 +611,48 @@ export async function fetchHistoricalDraws(lotteryId: string, count: number = 30
 }
 
 /**
+ * Histórico independente dos trevos da +Milionária. Não mistura trevos com
+ * as 6 dezenas da matriz principal. Usa o espelho que entrega concursos em
+ * array; quando a fonte não fornece o histórico, devolve apenas os registros
+ * realmente disponíveis (sem preencher concursos ausentes).
+ */
+export async function fetchHistoricalTrevos(count = 30): Promise<Array<{ contestNumber: number; trevos: number[] }>> {
+  const byContest = new Map<number, number[]>();
+  const validTrevos = (values: unknown): number[] | null => {
+    if (!Array.isArray(values)) return null;
+    const nums = [...new Set(values.map(Number))].sort((a, b) => a - b);
+    return nums.length === 2 && nums.every(n => Number.isInteger(n) && n >= 1 && n <= 6) ? nums : null;
+  };
+
+  const latest = await fetchLatestDraw("maismilionaria");
+  if (latest) {
+    const contest = Number(latest.numero ?? latest.contestNumber ?? 0);
+    const trevos = validTrevos(latest.trevosSorteados);
+    if (contest > 0 && trevos) byContest.set(contest, trevos);
+  }
+
+  const historySource = CAIXA_FALLBACKS.find(fb => fb.format === "array");
+  if (historySource) {
+    const raw = await tryFetchCaixa(`${historySource.baseUrl}/maismilionaria`, historySource.timeout);
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const record = item as Record<string, unknown>;
+        const contest = Number(record.numero ?? record.concurso ?? record.contestNumber ?? 0);
+        const normalized = drawExtras("maismilionaria", record).trevosSorteados;
+        const trevos = validTrevos(normalized);
+        if (contest > 0 && trevos) byContest.set(contest, trevos);
+      }
+    }
+  }
+
+  return [...byContest.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, Math.max(1, Math.min(100, Math.floor(count))))
+    .map(([contestNumber, trevos]) => ({ contestNumber, trevos }));
+}
+
+/**
  * Frequências por dezena — delega para o motor (@workspace/lottery-engine,
  * Fase 4) e mapeia para o formato legado que as rotas já devolvem.
  * Classificação quente/morna/fria e atraso são as mesmas de antes
