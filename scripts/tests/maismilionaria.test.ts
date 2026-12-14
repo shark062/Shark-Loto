@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLotteryRule } from "@workspace/lottery-engine";
+import { getLotteryRule, objectiveProbability } from "@workspace/lottery-engine";
 import {
   calculatePrize,
   parsePrizeTiers,
@@ -97,4 +97,25 @@ test("parsePrizeTiers identifica 1 ou nenhum trevo", () => {
   });
   assert.deepEqual(tiers[0]?.trevos, [0, 1]);
   assert.equal(tiers[0]?.hits, 3);
+});
+
+test("aposta combinada com 3 trevos calcula duas combinações de 3+1", () => {
+  const result = calculatePrize(
+    "maismilionaria",
+    [1, 2, 3, 4, 5, 6],
+    [1, 2, 3, 7, 8, 9],
+    [],
+    { specialChoice: JSON.stringify({ trevos: [1, 2, 3] }), drawnTrevos: [1, 4] },
+  );
+  assert.equal(result.hitsTrevos, 1);
+  assert.equal(result.amount, 48);
+});
+
+test("probabilidade da +Milionária inclui a segunda matriz", () => {
+  const rule = getLotteryRule("maismilionaria");
+  assert.ok(rule);
+  const result = objectiveProbability(rule, "cravar", 6, 2);
+  const expected = (1 / 15890700) * (1 / 15);
+  assert.ok(result.probability !== null);
+  assert.ok(Math.abs(result.probability - expected) < 1e-12);
 });
