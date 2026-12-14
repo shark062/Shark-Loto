@@ -173,4 +173,13 @@ test("full-wheel API schema applies defaults and validates pool, cost and budget
     ticketCost: 1,
     budget: 100,
   }).success, true);
+  assert.equal(fullWheelSchema.safeParse({
+    lotteryId: "super5",
+    poolNumbers: Array.from({ length: 80 }, (_, i) => i + 1),
+    gameSize: 60,
+    coverageStrength: 60,
+    maxGames: 1,
+    ticketCost: 1,
+    budget: 1,
+  }).success, true);
 });
