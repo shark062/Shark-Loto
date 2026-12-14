@@ -109,6 +109,9 @@ const generateGameSchema = z.object({
       if (rule && data.numbersCount > rule.totalNumbers) {
         ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.totalNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
       }
+      if (rule?.id === "maismilionaria" && data.numbersCount > rule.maxNumbers) {
+        ctx.addIssue({ code: 'custom', message: "Máximo de 12 dezenas na +Milionária", path: ['numbersCount'] });
+      }
     }
     if (!data.gamesCount  || data.gamesCount  < 1) ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de jogos',   path: ['gamesCount']  });
   }
