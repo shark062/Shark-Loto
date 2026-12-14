@@ -696,7 +696,7 @@ export default function Generator() {
                         Quantidade de dezenas
                         {selectedLottery && (
                           <span className="ml-2 text-xs text-muted-foreground font-normal">
-                            (mín. {selectedLottery.minNumbers} — máx. {selectedLottery.totalNumbers})
+                            (mín. {selectedLottery.minNumbers} — máx. {selectedLottery.id === "maismilionaria" ? selectedLottery.maxNumbers : selectedLottery.totalNumbers})
                           </span>
                         )}
                       </Label>
@@ -704,7 +704,7 @@ export default function Generator() {
                         type="number"
                         placeholder={selectedLottery ? `Mín. ${selectedLottery.minNumbers}` : "Dezenas"}
                         min={selectedLottery?.minNumbers ?? 1}
-                        max={selectedLottery?.totalNumbers ?? 60}
+                        max={selectedLottery?.id === "maismilionaria" ? selectedLottery.maxNumbers : selectedLottery?.totalNumbers ?? 60}
                         {...form.register('numbersCount', { valueAsNumber: true })}
                         className="bg-input border-border"
                         data-testid="numbers-count-input"
