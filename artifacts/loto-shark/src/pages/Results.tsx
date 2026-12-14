@@ -790,6 +790,14 @@ export default function Results() {
                           <img key={n} src={`/dezenas/dezena_${n.toString().padStart(2, '0')}.svg`} alt={n.toString().padStart(2,'0')} draggable={false} loading="lazy" decoding="async" className="w-7 h-7 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.15))]" />
                         ))}
                       </div>
+                      {item.lotteryId === "maismilionaria" && (item.drawnTrevos?.length ?? 0) > 0 && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">Trevos:</span>
+                          {item.drawnTrevos!.map((n) => (
+                            <span key={n} className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-500/15 text-xs font-bold text-emerald-300">{n}</span>
+                          ))}
+                        </div>
+                      )}
                     ) : item.available && item.stale ? (
                       <p className="text-xs text-amber-400 mt-2">⚠️ Desatualizado — aguardando publicação da Caixa.</p>
                     ) : (
