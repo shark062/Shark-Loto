@@ -120,3 +120,16 @@ test("probabilidade da +Milionária inclui a segunda matriz", () => {
   assert.ok(result.probability !== null);
   assert.ok(Math.abs(result.probability - expected) < 1e-12);
 });
+
+test("parseia a nomenclatura oficial de prognósticos certos e trevos", () => {
+  const tiers = parsePrizeTiers({
+    listaRateioPremio: [
+      { faixa: 1, descricao: "6 prognósticos certos + acerto de 2 trevos", ganhadores: 1, valorPremio: "1000000,00" },
+      { faixa: 2, descricao: "6 prognósticos certos + acerto de 1 ou nenhum trevo", ganhadores: 3, valorPremio: "50000,00" },
+    ],
+  });
+  assert.equal(tiers[0]?.hits, 6);
+  assert.deepEqual(tiers[0]?.trevos, [2]);
+  assert.equal(tiers[1]?.hits, 6);
+  assert.deepEqual(tiers[1]?.trevos, [0, 1]);
+});
