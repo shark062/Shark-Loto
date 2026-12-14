@@ -14,6 +14,7 @@ import { Router, type Request, type Response } from "express";
 import { db, userGamesTable } from "@workspace/db";
 import {
   analyzeDraws,
+  analyzePortfolio,
   getLotteryRule,
   ALL_LOTTERY_RULES,
   hitRateRatio,
@@ -392,6 +393,7 @@ router.post("/:type/games", requireAuth, async (req: Request, res: Response) => 
       diversify: true,
     });
     const games = analysis.suggestedGames;
+    const portfolio = analyzePortfolio(rule, games.map((game) => game.numbers));
 
     let nextContestNumber: number | null = null;
     try {
@@ -440,6 +442,7 @@ router.post("/:type/games", requireAuth, async (req: Request, res: Response) => 
         dataSource: g.dataSource,
         contestNumber: g.contestNumber,
         createdAt: g.createdAt.toISOString(),
+        portfolio,
       })),
     );
   } catch (err) {
