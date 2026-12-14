@@ -5,11 +5,22 @@ export default function TrevoSelector({
   value,
   onChange,
   frequencies = [],
+  numbersCount = null,
 }: {
   value: number[];
   onChange: (next: number[]) => void;
   frequencies?: Array<{ number: number; frequency: number; delay: number }>;
+  numbersCount?: number | null;
 }) {
+  const choose = (n: number, k: number) => {
+    if (k < 0 || k > n) return 0;
+    let result = 1;
+    for (let i = 1; i <= Math.min(k, n - k); i++) result = (result * (n - Math.min(k, n - k) + i)) / i;
+    return Math.round(result);
+  };
+  const betCount = numbersCount != null && numbersCount >= 6 && numbersCount <= 12 && value.length >= 2
+    ? choose(numbersCount, 6) * choose(value.length, 2)
+    : null;
   const toggle = (trevo: number) => {
     if (value.includes(trevo)) onChange(value.filter((n) => n !== trevo));
     else if (value.length < 6) onChange([...value, trevo].sort((a, b) => a - b));
@@ -45,6 +56,11 @@ export default function TrevoSelector({
         {value.length}/6 selecionados. A aposta simples usa 2 trevos; selecionar mais gera as combinações correspondentes.
         {frequencies.length > 0 ? " O número abaixo de cada trevo mostra quantas vezes saiu no histórico recuperado." : " Frequência histórica indisponível na fonte no momento."}
       </p>
+      {betCount != null && (
+        <p className="text-xs font-semibold text-foreground">
+          {betCount.toLocaleString("pt-BR")} aposta(s) simples · {(betCount * 6).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+        </p>
+      )}
     </div>
   );
 }
