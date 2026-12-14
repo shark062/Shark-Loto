@@ -330,7 +330,7 @@ export default function AIMetrics() {
             <div className="mx-auto max-w-2xl mb-4 rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-left">
               <p className="text-sm text-amber-200 font-medium flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                Valores ilustrativos — selecione uma modalidade para métricas reais
+                Sem métricas reais disponíveis
               </p>
               <p className="text-xs text-amber-200/80 mt-1">
                 Sem dados medidos, esta página mostra números de exemplo. Nenhum
