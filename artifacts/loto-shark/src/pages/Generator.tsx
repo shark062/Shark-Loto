@@ -149,6 +149,12 @@ interface GeneratedGame {
 export default function Generator() {
   const [location, setLocation] = useLocation();
   const [generatedGames, setGeneratedGames] = useState<GeneratedGame[]>([]);
+  const [wheelStrength, setWheelStrength] = useState(2);
+  const [wheelMaxGames, setWheelMaxGames] = useState(100);
+  const [wheelTicketCost, setWheelTicketCost] = useState(1);
+  const [wheelBudget, setWheelBudget] = useState(100);
+  const [wheelResult, setWheelResult] = useState<any>(null);
+  const [wheelLoading, setWheelLoading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [sharkRawGames, setSharkRawGames] = useState<any[]>([]);
@@ -347,6 +353,43 @@ export default function Generator() {
       });
     },
   });
+
+  const generateFullWheel = async () => {
+    if (!isAuthenticated) {
+      toast({ title: "Faça login", description: "Entre na sua conta para gerar e salvar combinações.", variant: "destructive" });
+      setLocation("/login");
+      return;
+    }
+    const poolNumbers = [...new Set(generatedGames.flatMap((game) => game.numbers))].sort((a, b) => a - b);
+    const gameSize = generatedGames[0]?.numbers.length ?? engineRule?.minNumbers ?? 0;
+    if (!selectedLotteryId || poolNumbers.length < gameSize || gameSize < 1) {
+      toast({ title: "Pool insuficiente", description: "Gere jogos primeiro para formar o pool de dezenas.", variant: "destructive" });
+      return;
+    }
+    setWheelLoading(true);
+    setWheelResult(null);
+    try {
+      const response = await apiRequest("POST", "/api/games/desdobramento/full-wheel", {
+        lotteryId: selectedLotteryId,
+        poolNumbers,
+        gameSize,
+        coverageStrength: wheelStrength,
+        maxGames: wheelMaxGames,
+        ticketCost: wheelTicketCost,
+        budget: wheelBudget,
+      });
+      const payload = await response.json();
+      setWheelResult(payload);
+      if (!response.ok) {
+        throw new Error(payload.reason || payload.message || "Não foi possível gerar o fechamento completo.");
+      }
+      toast({ title: "Fechamento completo gerado", description: `${payload.generatedGames} jogos • custo ${Number(payload.projectedCost).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` });
+    } catch (error) {
+      toast({ title: "Desdobramento não gerado", description: error instanceof Error ? error.message : "Verifique o limite e o orçamento.", variant: "destructive" });
+    } finally {
+      setWheelLoading(false);
+    }
+  };
 
   const onSubmit = async (data: GenerateGameForm) => {
     // Modo manual
@@ -1037,6 +1080,62 @@ export default function Generator() {
                     </>
                   );
                 })()}
+              </CardContent>
+            </Card>
+          )}
+
+          {generatedGames.length > 0 && (
+            <Card className="sk-card border-cyan-500/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Settings className="h-4 w-4" /> Desdobramento com cobertura matemática
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 p-4 pt-0">
+                <p className="text-xs text-muted-foreground">
+                  Usa a união das dezenas dos jogos gerados. O fechamento completo só é criado se todas as combinações de cobertura couberem no limite e no orçamento; não gera cobertura parcial como se fosse garantia.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <Label>Força de cobertura</Label>
+                    <Input type="number" min={1} max={generatedGames[0]?.numbers.length ?? 1} value={wheelStrength} onChange={(event) => setWheelStrength(Math.max(1, Number(event.target.value) || 1))} />
+                  </div>
+                  <div>
+                    <Label>Máximo de jogos</Label>
+                    <Input type="number" min={1} max={5000} value={wheelMaxGames} onChange={(event) => setWheelMaxGames(Math.min(5000, Math.max(1, Number(event.target.value) || 1)))} />
+                  </div>
+                  <div>
+                    <Label>Custo por jogo (R$)</Label>
+                    <Input type="number" min={0.01} step={0.01} value={wheelTicketCost} onChange={(event) => setWheelTicketCost(Math.max(0.01, Number(event.target.value) || 0.01))} />
+                  </div>
+                  <div>
+                    <Label>Orçamento (R$)</Label>
+                    <Input type="number" min={0} step={0.01} value={wheelBudget} onChange={(event) => setWheelBudget(Math.max(0, Number(event.target.value) || 0))} />
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Pool atual: {[...new Set(generatedGames.flatMap((game) => game.numbers))].length} dezenas • tamanho de cada jogo: {generatedGames[0]?.numbers.length ?? 0}
+                </div>
+                <Button onClick={generateFullWheel} disabled={wheelLoading} className="w-full" data-testid="generate-full-wheel-button">
+                  {wheelLoading ? "Calculando fechamento..." : "Calcular fechamento completo"}
+                </Button>
+                {wheelResult && (
+                  <div className="rounded-lg border border-border/50 p-3 space-y-2">
+                    {wheelResult.generated ? (
+                      <>
+                        <p className="text-sm font-semibold text-emerald-400">Cobertura completa: {wheelResult.coveragePercent}%</p>
+                        <p className="text-xs text-muted-foreground">{wheelResult.generatedGames} jogos • {wheelResult.coveredSubsets}/{wheelResult.totalSubsets} subconjuntos • cada subconjunto aparece {wheelResult.coverageMultiplicity} vez(es).</p>
+                        <p className="text-sm font-semibold">Custo estimado: {Number(wheelResult.projectedCost).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+                        <CopyGamesButton games={wheelResult.games} label="Copiar fechamento completo" />
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm font-semibold text-amber-400">{wheelResult.reason}</p>
+                        <p className="text-xs text-muted-foreground">Necessários: {wheelResult.requiredGames || "não calculado"} jogos • custo estimado: {Number(wheelResult.projectedCost || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}. Nenhum jogo parcial foi gerado.</p>
+                      </>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
