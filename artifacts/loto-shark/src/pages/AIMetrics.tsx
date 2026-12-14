@@ -837,7 +837,7 @@ export default function AIMetrics() {
                     {optimalCombination?.primaryModel || "Sem modelo medido"}
                   </div>
                   <p className="text-purple-200 text-sm mt-2">
-                    {(optimalCombination?.expectedAccuracy == null ? "—" : `${(optimalCombination.expectedAccuracy * 100).toFixed(1)}% acerto em backtest (histórico)`)
+                    {optimalCombination?.expectedAccuracy == null ? "—" : `${(optimalCombination.expectedAccuracy * 100).toFixed(1)}% acerto em backtest (histórico)`}
                   </p>
                   <Progress 
                     value={optimalCombination?.expectedAccuracy == null ? 0 : optimalCombination.expectedAccuracy * 100} 
@@ -1102,7 +1102,7 @@ export default function AIMetrics() {
                   <div className="grid grid-cols-1 gap-4">
                     <div>
                       <p className="text-purple-200 text-sm mb-2">Pesos dos Modelos:</p>
-                      {(optimalCombination?.weights ? Object.entries(optimalCombination.weights) : [])
+                      {(optimalCombination?.weights ? Object.entries(optimalCombination.weights) : []).map(([model, weight]: [string, any]) => (
                         <div key={model} className="mb-2">
                           <div className="flex justify-between text-sm mb-1">
                             <span className="text-white">{model}</span>
