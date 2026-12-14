@@ -94,7 +94,7 @@ export function probabilityAtLeastHits(
     for (let numberHits = 0; numberHits <= maxHits; numberHits++) {
       const pNumbers = probabilityExactlyHits(rule, chosen, numberHits) ?? 0;
       for (let trevoHits = 0; trevoHits <= secondary.drawCount; trevoHits++) {
-        const wins = numberHits >= 6 ||
+        const wins = numberHits >= 4 ||
           (numberHits >= 2 && trevoHits >= 1);
         if (wins) joint += pNumbers * pTrevos(trevoHits);
       }
