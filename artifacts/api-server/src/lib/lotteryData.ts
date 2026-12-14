@@ -386,7 +386,33 @@ async function fetchSpecialReserve(lotteryId: string): Promise<number | null> {
   return value;
 }
 
+// Compartilha a mesma busca quando várias rotas pedem o mesmo concurso ao mesmo tempo.
+// A chave separa leitura normal de atualização forçada para preservar o bypass do cache.
+const latestInFlight = new Map<string, Promise<LatestDraw | null>>();
+
 export async function fetchLatestDraw(
+  lotteryId: string,
+  opts?: { bypassCache?: boolean },
+): Promise<LatestDraw | null> {
+  const cached = latestCache[lotteryId];
+  if (!opts?.bypassCache && cached && Date.now() - cached.fetchedAt < LATEST_TTL) {
+    return cached.data;
+  }
+
+  const flightKey = `${lotteryId}:${opts?.bypassCache ? "refresh" : "normal"}`;
+  const pending = latestInFlight.get(flightKey);
+  if (pending) return pending;
+
+  const request = fetchLatestDrawInternal(lotteryId, opts);
+  latestInFlight.set(flightKey, request);
+  try {
+    return await request;
+  } finally {
+    if (latestInFlight.get(flightKey) === request) latestInFlight.delete(flightKey);
+  }
+}
+
+async function fetchLatestDrawInternal(
   lotteryId: string,
   opts?: { bypassCache?: boolean },
 ): Promise<LatestDraw | null> {
