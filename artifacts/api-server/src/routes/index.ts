@@ -71,7 +71,18 @@ function sanitizeSpecialChoice(
   lotteryId: string,
   choice: string | undefined,
 ): string | null | undefined {
-  if (!choice) return null;
+  if (!choice) return lotteryId === "maismilionaria" ? undefined : null;
+  if (lotteryId === "maismilionaria") {
+    try {
+      const parsed = JSON.parse(choice) as { trevos?: unknown };
+      const trevos = Array.isArray(parsed.trevos) ? parsed.trevos.map(Number) : [];
+      if (trevos.length !== 2 || new Set(trevos).size !== 2 ||
+          trevos.some((n) => !Number.isInteger(n) || n < 1 || n > 6)) return undefined;
+      return JSON.stringify({ trevos: trevos.sort((a, b) => a - b) });
+    } catch {
+      return undefined;
+    }
+  }
   if (lotteryId === "timemania") return choice.trim();
   if (lotteryId === "diadesorte") {
     if (!normalizeMonth(choice)) return undefined;
