@@ -6,11 +6,13 @@ export default function TrevoSelector({
   onChange,
   frequencies = [],
   numbersCount = null,
+  drawsAnalyzed = 0,
 }: {
   value: number[];
   onChange: (next: number[]) => void;
   frequencies?: Array<{ number: number; frequency: number; delay: number }>;
   numbersCount?: number | null;
+  drawsAnalyzed?: number;
 }) {
   const choose = (n: number, k: number) => {
     if (k < 0 || k > n) return 0;
@@ -46,7 +48,7 @@ export default function TrevoSelector({
             >
               <span className="flex flex-col leading-tight">
                 <span>{trevo}</span>
-                <span className="text-[9px] opacity-70">{stats ? `${stats.frequency}x` : "—"}</span>
+                <span className="text-[9px] opacity-70">{stats ? `${stats.frequency}x · A${stats.delay}` : "—"}</span>
               </span>
             </Button>
           );
@@ -54,7 +56,7 @@ export default function TrevoSelector({
       </div>
       <p className="text-xs text-muted-foreground">
         {value.length}/6 selecionados. A aposta simples usa 2 trevos; selecionar mais gera as combinações correspondentes.
-        {frequencies.length > 0 ? " O número abaixo de cada trevo mostra quantas vezes saiu no histórico recuperado." : " Frequência histórica indisponível na fonte no momento."}
+        {drawsAnalyzed >= 2 ? ` Histórico: ${drawsAnalyzed} concursos recuperados. A = concursos desde a última aparição.` : " Histórico de trevos insuficiente na fonte (menos de 2 concursos); não trate a frequência como tendência."}
       </p>
       {betCount != null && (
         <p className="text-xs font-semibold text-foreground">
