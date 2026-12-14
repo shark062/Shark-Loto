@@ -31,7 +31,11 @@ export default defineConfig({
       },
       output: {
         manualChunks: {
-          ui: ["framer-motion", "lucide-react", "recharts"],
+          // Separa dependências pesadas para que páginas de análise não
+          // obriguem a Home a baixar gráficos que ela não utiliza.
+          icons: ["lucide-react"],
+          motion: ["framer-motion"],
+          charts: ["recharts"],
           forms: ["react-hook-form", "@hookform/resolvers", "zod"],
           pdf: ["jspdf"],
         },
