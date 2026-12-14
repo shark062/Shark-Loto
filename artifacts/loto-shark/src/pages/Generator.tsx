@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useLotteryTypes } from "@/hooks/useLotteryData";
+import { useLotteryTypes, useTrevoFrequencies } from "@/hooks/useLotteryData";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -207,6 +207,7 @@ export default function Generator() {
 
   // Data queries
   const { data: lotteryTypes, isLoading: lotteriesLoading } = useLotteryTypes();
+  const { data: trevoFrequencyData } = useTrevoFrequencies(selectedLotteryId);
   const { data: frequenciesRaw } = useQuery({
     queryKey: ["/api/lotteries", selectedLotteryId, "frequency"],
     enabled: !!selectedLotteryId,
@@ -604,7 +605,7 @@ export default function Generator() {
                   onChange={setSpecialChoice}
                 />
                 {selectedLotteryId === "maismilionaria" && (
-                  <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} />
+                  <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} frequencies={trevoFrequencyData?.frequencies ?? []} />
                 )}
 
                 {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
