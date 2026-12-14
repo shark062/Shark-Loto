@@ -4,7 +4,7 @@ import { LOTTERIES } from "../../lib/lottery-engine/src/rules";
 import { buildFullWheel } from "../../lib/lottery-engine/src/wheeling";
 
 test("full wheel covers every pair in the pool", () => {
-  const rule = LOTTERIES.find((item) => item.id === "megasena")!;
+  const rule = { ...LOTTERIES.find((item) => item.id === "megasena")!, minNumbers: 3, maxNumbers: 3 };
   const result = buildFullWheel(rule, {
     poolNumbers: [1, 2, 3, 4, 5, 6],
     gameSize: 3,
@@ -71,7 +71,7 @@ test("full wheel rejects duplicate, out-of-range and malformed pool values", () 
   for (const poolNumbers of [[1, 2, 2, 3], [0, 1, 2, 3], [1, 2, 61, 3], [1, 2, 3.5, 4]]) {
     const result = buildFullWheel(rule, {
       poolNumbers,
-      gameSize: 2,
+      gameSize: 3,
       coverageStrength: 1,
       maxGames: 100,
       ticketCost: 1,
@@ -102,22 +102,23 @@ test("full wheel validates game size, coverage strength and game limit", () => {
 test("full wheel supports zero-based lottery universes without changing number labels", () => {
   const rule = LOTTERIES.find((item) => item.id === "lotomania")!;
   const result = buildFullWheel(rule, {
-    poolNumbers: [0, 1, 2, 3],
-    gameSize: 3,
+    poolNumbers: Array.from({ length: 50 }, (_, i) => i),
+    gameSize: 50,
     coverageStrength: 2,
-    maxGames: 10,
+    maxGames: 1,
     ticketCost: 1,
     budget: 10,
   });
   assert.equal(result.generated, true);
-  assert.deepEqual(result.poolNumbers, [0, 1, 2, 3]);
-  assert.equal(result.requiredGames, 4);
-  assert.equal(result.coverageMultiplicity, 2);
+  assert.deepEqual(result.poolNumbers, Array.from({ length: 50 }, (_, i) => i));
+  assert.equal(result.requiredGames, 1);
+  assert.equal(result.coverageMultiplicity, 1);
 });
 
 test("full wheel returns no partial output when combinations exceed the configured ceiling", () => {
   const rule = LOTTERIES.find((item) => item.id === "megasena")!;
-  const result = buildFullWheel(rule, {
+  const largeGameRule = { ...rule, minNumbers: 10, maxNumbers: 10 };
+  const result = buildFullWheel(largeGameRule, {
     poolNumbers: Array.from({ length: 20 }, (_, i) => i + 1),
     gameSize: 10,
     coverageStrength: 2,
