@@ -274,8 +274,12 @@ export default function Generator() {
   const probabilityText =
     engineRule && probabilityChosen !== null && probabilityResult?.probability != null
       ? objective === 'cravar'
-        ? `Chance de as ${engineRule.drawCount} sorteadas estarem dentro das suas ${probabilityChosen}: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
-        : `Chance de acertar pelo menos ${engineRule.minHits} dezenas: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+        ? engineRule.id === "maismilionaria"
+          ? `Chance de cobrir as 6 dezenas e os 2 trevos sorteados: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+          : `Chance de as ${engineRule.drawCount} sorteadas estarem dentro das suas ${probabilityChosen}: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+        : engineRule.id === "maismilionaria"
+          ? `Chance conjunta de atingir uma das 10 faixas (dezenas + trevos): ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+          : `Chance de acertar pelo menos ${engineRule.minHits} dezenas: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
       : null;
 
   // Os campos de dezenas e jogos começam sempre em branco e continuam em
