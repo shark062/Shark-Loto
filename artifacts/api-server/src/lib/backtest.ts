@@ -21,6 +21,7 @@
  */
 import {
   analyzeDraws,
+  analyzePortfolio,
   calculateAlternativePrize,
   calibrateSignalProfile,
   getAlternativeTable,
@@ -242,6 +243,7 @@ export interface StrategyComparisonRow {
   /** Retorno oficial: null — sem rateio histórico na fonte. */
   simulatedReturnOfficial: number | null;
   note: string | null;
+  portfolio: ReturnType<typeof analyzePortfolio>;
 }
 
 export interface StrategyComparisonResult {
@@ -290,6 +292,7 @@ function summarizeStrategy(
     tierRate: totalGames > 0 ? tierGames / totalGames : 0,
     expectedTierRate: probabilityAtLeastHits(rule, gameSize),
     distribution,
+    portfolio: analyzePortfolio(rule, games),
     simulatedCost: totalGames,
     simulatedReturnAlternative: null, // preenchido pelo chamador quando há tabela
     simulatedReturnOfficial: null,
