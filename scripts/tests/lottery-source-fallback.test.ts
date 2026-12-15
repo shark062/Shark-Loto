@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { adaptAcheConcursosQuina, adaptHerokuLatest, adaptUolQuina } from "../../artifacts/api-server/src/lib/lotteryData";
+import { adaptAcheConcursosQuina, adaptHerokuLatest, adaptRioDePremiosSuperSete, adaptUolQuina } from "../../artifacts/api-server/src/lib/lotteryData";
 
 const page = `
 <html><body>
@@ -73,4 +73,29 @@ test("adapta o endpoint Heroku /latest sem confundir objeto com histórico", () 
   assert.equal(result.numeroConcursoProximo, 7187);
   assert.equal(result.dataProximoConcurso, "15/12/2026");
   assert.equal(result.valorEstimadoProximoConcurso, 16_300_000);
+});
+
+const superSetePage = `
+<html><body>
+<h1>Resultado da Super Sete</h1>
+<p>Super Sete Concurso 934 · 14/12/2026 Acumulou!</p>
+<p>0 3 8 0 0 8 4</p>
+<p>Próximo concurso: Concurso 935, previsto para quarta-feira, 16 de dezembro de 2026, com prêmio estimado em R$ 1,4 milhões.</p>
+${"conteúdo adicional de resultados oficiais " .repeat(100)}
+</body></html>`;
+
+test("adapta o espelho secundário do Super Sete mantendo sete colunas e concurso", () => {
+  const result = adaptRioDePremiosSuperSete(superSetePage);
+  assert.ok(result);
+  assert.equal(result.numero, 934);
+  assert.deepEqual(result.dezenas, ["0", "3", "8", "0", "0", "8", "4"]);
+  assert.equal(result.dataApuracao, "14/12/2026");
+  assert.equal(result.acumulado, true);
+  assert.equal(result.numeroConcursoProximo, 935);
+  assert.equal(result.valorEstimadoProximoConcurso, 1_400_000);
+});
+
+test("rejeita espelho do Super Sete sem sete colunas válidas", () => {
+  const invalid = superSetePage.replace("0 3 8 0 0 8 4", "0 3 8 0 0 8");
+  assert.equal(adaptRioDePremiosSuperSete(invalid), null);
 });
