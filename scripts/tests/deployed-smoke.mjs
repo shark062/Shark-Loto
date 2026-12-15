@@ -22,6 +22,8 @@ const health = await json("/api/health");
 assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JSON.stringify(health.checks)}`);
 assert.equal(health.environment, "validation", "validation API must not identify itself as production");
 assert.equal(health.checks?.database?.status, "ok", "PostgreSQL connection failed");
+assert.equal(health.checks?.databaseTarget?.status, "ok", "validation must not use the Neon production database");
+assert.equal(health.checks?.databaseTarget?.detail, "render-postgres (dpg-dcfup8etlv9c73estmu0-a)", "validation must use the isolated Render PostgreSQL test database");
 for (const table of [
   "users", "user_games", "ai_providers", "app_settings", "meta_feedback",
   "draw_history", "learning_state", "learning_events", "learning_probes", "user_ai_keys",
