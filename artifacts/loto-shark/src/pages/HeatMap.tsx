@@ -363,7 +363,7 @@ export default function HeatMap() {
                   </div>
 
                   <div className="min-w-0 space-y-2">
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-start gap-2">
                       <span className="min-w-0 break-words text-muted-foreground">Frequência:</span>
                       <span className="min-w-0 break-words text-right font-mono font-bold" data-testid="selected-frequency">
                         {selected.frequency}x (esperado {selected.expected.toFixed(1)})
@@ -417,7 +417,7 @@ export default function HeatMap() {
 
         {/* Quick Actions */}
         <div className="min-w-0 text-center">
-          <div className="inline-flex gap-4">
+          <div className="flex flex-wrap justify-center gap-3 sm:gap-4">
             <Button onClick={() => setLocation("/generator")} data-testid="go-to-generator-button">
               <Zap className="h-4 w-4 mr-2" />
               Ir para Gerador
