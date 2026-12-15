@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { UserPlus, Zap } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 
 export default function Register() {
   const [, navigate] = useLocation();
@@ -59,7 +59,7 @@ export default function Register() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <Zap className="h-7 w-7 text-primary neon-glow" />
+            <img src="/logo.png" alt="Loto Shark" className="h-20 w-auto max-w-[220px] object-contain" />
           </div>
           <CardTitle className="page-title neon-text text-primary">Shark Loterias</CardTitle>
           <CardDescription>Criar nova conta</CardDescription>
