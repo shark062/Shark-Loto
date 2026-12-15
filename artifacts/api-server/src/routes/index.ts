@@ -462,6 +462,7 @@ router.get("/user/games", requireAuth, async (req: Request, res: Response) => {
       specialChoice: g.specialChoice,
       checkMode: g.checkMode,
       ticketValue: Number(g.ticketValue),
+      paidValue: g.paidValue != null ? Number(g.paidValue) : null,
       contestNumber: g.contestNumber,
       status: g.status,
       hits: g.hits,
@@ -484,7 +485,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       lotteryId, gameType, selectedNumbers, numbers,
       strategy, confidence, reasoning, dataSource,
       sharkScore, sharkOrigem, sharkContexto,
-      matches, prizeWon, contestNumber, specialChoice, checkMode, ticketValue,
+      matches, prizeWon, contestNumber, specialChoice, checkMode, ticketValue, paidValue,
     } = body;
 
     const finalLotteryId = lotteryId || gameType || 'megasena';
@@ -524,6 +525,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
         specialChoice: finalSpecialChoice,
         checkMode: modeCheck.checkMode,
         ticketValue: String(modeCheck.ticketValue),
+        paidValue: paidValue != null ? String(paidValue) : null,
         contestNumber: contestNumber || null,
         status: 'pending',
         hits: 0,
@@ -548,6 +550,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       specialChoice: inserted.specialChoice,
       checkMode: inserted.checkMode,
       ticketValue: Number(inserted.ticketValue),
+      paidValue: inserted.paidValue != null ? Number(inserted.paidValue) : null,
       contestNumber: inserted.contestNumber,
       status: inserted.status,
       hits: inserted.hits,
