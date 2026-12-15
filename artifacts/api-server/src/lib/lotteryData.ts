@@ -396,8 +396,8 @@ export function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<s
 export function adaptAcheConcursosQuina(html: string): Record<string, unknown> | null {
   if (!html || html.length < 1000) return null;
   const text = html
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -405,9 +405,9 @@ export function adaptAcheConcursosQuina(html: string): Record<string, unknown> |
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
-  const match = /Resultado da Quina de hoje,?\\s*concurso\\s+(\\d+)\\s*\\((\\d{2}\\/\\d{2}\\/\\d{4})\\)\\s*:\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})/i.exec(text);
+  const match = /Resultado da Quina de hoje,?\s*concurso\s+(\d+)\s*\((\d{2}\/\d{2}\/\d{4})\)\s*:\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})/i.exec(text);
   if (!match) return null;
   const concurso = Number(match[1]);
   const dezenas = match.slice(3, 8).map(Number);
@@ -415,7 +415,7 @@ export function adaptAcheConcursosQuina(html: string): Record<string, unknown> |
 
   const drawDate = parseDrawDate(match[2]);
   if (!drawDate) return null;
-  const upcoming = /Próximo concurso\\s+(\\d+)[\\s\\S]{0,180}?(\\d{2})\\/(\\d{2})(?:\\/(\\d{4}))?[\\s\\S]{0,180}?Prêmio estimado\\s+R\\$\\s*([\\d.,]+)\\s*(milhões?|mil)?/i.exec(text);
+  const upcoming = /Próximo concurso\s+(\d+)[\s\S]{0,180}?(\d{2})\/(\d{2})(?:\/(\d{4}))?[\s\S]{0,180}?Prêmio estimado\s+R\$\s*([\d.,]+)\s*(milhões?|mil)?/i.exec(text);
   let nextContest = concurso + 1;
   let nextDate: string | undefined;
   let estimatedPrize: number | undefined;
@@ -426,7 +426,7 @@ export function adaptAcheConcursosQuina(html: string): Record<string, unknown> |
     const year = Number(upcoming[4] ?? (month < drawDate.getUTCMonth() + 1 ? drawDate.getUTCFullYear() + 1 : drawDate.getUTCFullYear()));
     const candidate = new Date(Date.UTC(year, month - 1, day));
     if (candidate.getUTCDate() === day && candidate.getUTCMonth() === month - 1) {
-      nextDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+      nextDate = String(day).padStart(2, '0') + '/' + String(month).padStart(2, '0') + '/' + year;
     }
     const amount = parseMoney(upcoming[5]);
     const unit = (upcoming[6] ?? '').toLowerCase();
