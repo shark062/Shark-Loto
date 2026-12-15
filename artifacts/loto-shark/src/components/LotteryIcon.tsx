@@ -78,7 +78,7 @@ export default function LotteryIcon({
     return (
       <>
         <img
-          src="/lottery-icons-sprite-hd.webp"
+          src="/lottery-icons-sprite.png"
           alt=""
           aria-hidden="true"
           style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
@@ -94,7 +94,7 @@ export default function LotteryIcon({
             flexShrink: 0,
             width: size,
             height: size,
-            backgroundImage: "url(/lottery-icons-sprite-hd.webp)",
+            backgroundImage: "url(/lottery-icons-sprite.png)",
             backgroundRepeat: "no-repeat",
             backgroundSize: "400% 300%",
             backgroundPosition: `${(col / 3) * 100}% ${(row / 2) * 100}%`,
