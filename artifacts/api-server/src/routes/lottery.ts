@@ -204,7 +204,7 @@ router.get("/latest-all", async (req, res) => {
           return {
             lotteryId: l.id, displayName: l.displayName,
             contestNumber: null, drawnNumbers: [], drawDate: null,
-            estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+            estimatedPrize: '—', stale: true, source: 'indisponivel', available: false,
             nextContestNumber: null, nextDrawDate: null, accumulated: false, specialPrizeReserve: null,
           };
         }
@@ -216,7 +216,7 @@ router.get("/latest-all", async (req, res) => {
           drawnNumbers: normalized?.drawnNumbers ?? [],
           drawnTrevos: normalized?.drawnTrevos ?? [],
           drawDate: normalized?.drawDate ?? null,
-          estimatedPrize: normalized?.estimatedPrize ?? 'R$ 0,00',
+          estimatedPrize: normalized?.estimatedPrize ?? '—',
           stale: data.stale ?? false,
           source: data.source ?? 'desconhecida',
           available: true,
@@ -238,7 +238,7 @@ router.get("/latest-all", async (req, res) => {
         return {
           lotteryId: l.id, displayName: l.displayName,
           contestNumber: null, drawnNumbers: [], drawDate: null,
-          estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+          estimatedPrize: '—', stale: true, source: 'indisponivel', available: false,
           nextContestNumber: null, nextDrawDate: null, accumulated: false, specialPrizeReserve: null,
         };
       }
@@ -511,7 +511,7 @@ router.get("/:id/next-draw", async (req, res) => {
       drawDate: nextDrawDate.toISOString(),
       drawTime: (() => { const weekday = new Date(nextDrawDate.getTime() - 3 * 60 * 60 * 1000).getUTCDay(); return timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday); })(),
       timeRemaining: { days, hours, minutes, seconds },
-      estimatedPrize: 'R$ 0,00',
+      estimatedPrize: '—',
       isLive,
       nextDrawDateCaixa: null,
     });
