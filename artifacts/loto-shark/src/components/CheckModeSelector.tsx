@@ -50,8 +50,8 @@ const OPTIONS: Array<{
 /**
  * Modo de conferência do jogo + cotação alternativa da quantidade de
  * dezenas escolhida. Só aparece nas modalidades com tabela alternativa
- * (hoje Lotofácil). A cotação é a dos prints do Alex (bilhete de R$ 1);
- * valor proporcional ao bilhete é suposição a confirmar — dito na tela.
+ * publicada. As cotações são para bilhete de R$ 1; o escalonamento proporcional
+ * para outros valores é uma estimativa do motor e fica identificado na tela.
  */
 export default function CheckModeSelector({
   lotteryId,
