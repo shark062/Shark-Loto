@@ -38,6 +38,25 @@ assert.ok([200, 204].includes(preflight.status), `CORS preflight returned HTTP $
 assert.equal(preflight.headers.get("access-control-allow-origin"), frontendOrigin, "CORS did not allow the deployed frontend");
 assert.equal(preflight.headers.get("access-control-allow-credentials"), "true", "CORS credentials header missing");
 
+// Frontend HTTP smoke: verify the deployed HTML shell and its main JS/CSS assets.
+const frontendResponse = await fetch(frontendOrigin, {
+  redirect: "follow",
+  signal: AbortSignal.timeout(15_000),
+});
+assert.equal(frontendResponse.status, 200, `frontend returned HTTP ${frontendResponse.status}`);
+const frontendHtml = await frontendResponse.text();
+assert.match(frontendHtml, /<div id="root"><\\/div>/i, "frontend root element is missing");
+assert.match(frontendHtml, /<title>\\s*Loto Shark/i, "frontend title is missing");
+const frontendAssets = [...frontendHtml.matchAll(/(?:src|href)="(\\/assets\\/[^"]+\\.(?:js|css))"/g)].map((match) => match[1]);
+assert.ok(frontendAssets.some((asset) => asset.endsWith(".js")), "frontend JavaScript bundle is missing");
+assert.ok(frontendAssets.some((asset) => asset.endsWith(".css")), "frontend stylesheet is missing");
+const assetResponses = await Promise.all(frontendAssets.map((asset) =>
+  fetch(new URL(asset, frontendOrigin), { signal: AbortSignal.timeout(15_000) })
+));
+for (let i = 0; i < assetResponses.length; i++) {
+  assert.equal(assetResponses[i].status, 200, `frontend asset ${frontendAssets[i]} returned HTTP ${assetResponses[i].status}`);
+}
+
 // The consolidated feed must contain real, usable draw data for all four
 // alternative modalities and the +Milionária's two independent matrices.
 const latest = await json("/api/lotteries/latest-all");
@@ -57,6 +76,22 @@ const plus = byId.get("maismilionaria");
 assert.equal(plus.drawnNumbers.length, 6, "+Milionária must have exactly six drawn numbers");
 assert.equal(plus.drawnTrevos?.length, 2, "+Milionária must have exactly two drawn trevos");
 
+// The analysis engine must return usable frequency, delay and heat-map
+// classifications for every added modality, using the available draw history.
+const analysis = await Promise.all(["super6", "super5", "lotinha", "chispaloto"].map(async (id) => {
+  const result = await json(`/api/lotteries/${id}/frequency`);
+  assert.ok(Array.isArray(result.frequencies) && result.frequencies.length > 0, `${id} frequency data is empty`);
+  assert.equal(result.meta?.lotteryId, id, `${id} analysis metadata is incorrect`);
+  assert.ok(Number.isInteger(result.meta?.drawsAnalyzed) && result.meta.drawsAnalyzed > 0, `${id} has no analyzed draws`);
+  assert.ok(Array.isArray(result.meta?.topHot), `${id} hot-number map is missing`);
+  assert.ok(Array.isArray(result.meta?.topCold), `${id} cold-number map is missing`);
+  assert.ok(result.frequencies.every((entry) =>
+    Number.isFinite(entry.frequency) && Number.isFinite(entry.delay) &&
+    ["hot", "warm", "cold"].includes(entry.temperature)
+  ), `${id} frequency/delay/temperature values are invalid`);
+  return { id, drawsAnalyzed: result.meta.drawsAnalyzed, numbersAnalyzed: result.frequencies.length };
+}));
+
 const live = await json("/api/lotteries/live-status");
 assert.equal(typeof live.isLive, "boolean", "live-status.isLive must be boolean");
 assert.equal(typeof live.inWindow, "boolean", "live-status.inWindow must be boolean");
@@ -70,7 +105,9 @@ assert.equal(trevos.frequencies?.length, 6, "Trevo frequency must contain all si
 console.log(JSON.stringify({
   status: "passed",
   database: health.checks.database.status,
+  frontendHttp: "passed",
   cors: "passed",
+  analysis,
   modalities: ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"].map((id) => {
     const item = byId.get(id);
     return { id, contest: item.contestNumber, source: item.source, stale: item.stale, numbers: item.drawnNumbers.length };
