@@ -23,6 +23,13 @@ type LearningPayload = {
   states?: Array<{ gamesScored?: number }>;
 };
 
+function formatValidDrawDate(value: string | null | undefined): string {
+  if (!value) return "--/--/----";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "--/--/----";
+  return parsed.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+}
+
 export default function Dashboard() {
   const latestQuery = useQuery({
     queryKey: ["/api/lotteries/latest-all"],
@@ -137,7 +144,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-xl font-display font-bold text-foreground">ÚLTIMO SORTEIO — MEGA-SENA</h3>
             <span className="text-xs font-mono text-muted-foreground bg-white/5 px-2 py-1 rounded">
-              {latestMega?.drawDate ? new Date(latestMega.drawDate).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "--/--/----"}
+              {formatValidDrawDate(latestMega?.drawDate)}
             </span>
           </div>
           {latestMega?.available && latestMega.drawnNumbers.length > 0 ? (
