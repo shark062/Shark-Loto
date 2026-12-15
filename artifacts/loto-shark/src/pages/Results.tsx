@@ -70,7 +70,7 @@ function extractNumbersFromSpeech(text: string): number[] {
   return Array.from(found).sort((a, b) => a - b);
 }
 
-function LiveSorteioCard({ userGames }: { userGames: any[] }) {
+function LiveSorteioCard({ userGames, resultConfirmed }: { userGames: any[]; resultConfirmed: boolean }) {
   const { data: lotteryTypes } = useLotteryTypes();
   const [selectedLotteryCheck, setSelectedLotteryCheck] = useState<string>("");
   const [checkResults, setCheckResults] = useState<{ game: any; matches: number[] }[]>([]);
@@ -122,11 +122,7 @@ function LiveSorteioCard({ userGames }: { userGames: any[] }) {
     else startListening();
   };
 
-  useEffect(() => {
-    const timer = setTimeout(() => startListening(), 800);
-    return () => { clearTimeout(timer); recognitionRef.current?.stop(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => () => { recognitionRef.current?.stop(); }, []);
 
   const clearAll = () => {
     recognitionRef.current?.stop();
@@ -146,10 +142,12 @@ function LiveSorteioCard({ userGames }: { userGames: any[] }) {
       <CardHeader className="pb-2">
         <CardTitle className="text-red-400 flex items-center gap-2 text-base">
           <Tv2 className="h-5 w-5" />
-          Sorteio ao Vivo — Canal Oficial Caixa
+          Transmissão do Sorteio — Canal Oficial CAIXA
           <div className="ml-auto flex items-center gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-            <span className="text-xs font-normal text-red-400">AO VIVO</span>
+            <div className={`w-2 h-2 rounded-full ${resultConfirmed ? "bg-green-500" : "bg-amber-400"} ${resultConfirmed ? "animate-pulse" : ""}`} />
+            <span className={`text-xs font-normal ${resultConfirmed ? "text-green-400" : "text-amber-400"}`}>
+              {resultConfirmed ? "RESULTADO DETECTADO" : "HORÁRIO DO SORTEIO"}
+            </span>
           </div>
         </CardTitle>
       </CardHeader>
@@ -158,7 +156,7 @@ function LiveSorteioCard({ userGames }: { userGames: any[] }) {
           <iframe
             className="w-full h-full"
             style={{ minHeight: 200 }}
-            src={`https://www.youtube.com/embed/live_stream?channel=${CANAL_CAIXA_CHANNEL_ID}&autoplay=1`}
+            src={`https://www.youtube.com/embed/live_stream?channel=${CANAL_CAIXA_CHANNEL_ID}&autoplay=1&mute=1&playsinline=1&rel=0`}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             title="Sorteio ao Vivo — Canal Caixa"
@@ -180,7 +178,7 @@ function LiveSorteioCard({ userGames }: { userGames: any[] }) {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Ative o microfone e aponte para o áudio do sorteio. As dezenas pronunciadas são capturadas e conferidas automaticamente.
+            Se quiser conferir os jogos pelo áudio, toque em “Ativar Mic” e permita o microfone. Nenhuma gravação começa automaticamente.
           </p>
           <div className="flex gap-2 items-center">
             <Select value={selectedLotteryCheck} onValueChange={setSelectedLotteryCheck}>
@@ -723,31 +721,18 @@ export default function Results() {
         {/* Transmissão ao vivo — aparece sozinha na janela de sorteio (19:50–22:00).
             Com transmissão confirmada: player oficial da Caixa. Na janela mas sem
             confirmação: link do canal em vez de um player vazio. */}
-        {liveStatus.isLive ? (
-          <LiveSorteioCard userGames={gamesList} />
-        ) : inWindow ? (
-          <Card className="sk-card border-red-500/40 mb-6">
-            <CardContent className="py-4 space-y-3">
-              <div className="flex items-center gap-3 text-sm">
-                <Tv2 className="h-4 w-4 shrink-0 text-red-400" />
-                <span className="text-foreground">Sorteio em andamento — a transmissão oficial ainda não foi confirmada.</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Os resultados aparecem abaixo assim que a Caixa publicar. Enquanto isso, assista ao vivo no canal oficial.
-              </p>
-              <Button size="sm" variant="outline" onClick={() => window.open(CANAL_CAIXA_URL, '_blank')} className="gap-1.5 text-xs border-red-500/50 text-red-400 hover:bg-red-500/10">
-                <ExternalLink className="h-3.5 w-3.5" /> Abrir canal oficial no YouTube
-              </Button>
-            </CardContent>
-          </Card>
+        {inWindow ? (
+          <LiveSorteioCard userGames={gamesList} resultConfirmed={liveStatus.isLive} />
         ) : (
           <Card className="sk-card mb-6">
             <CardContent className="py-4 flex items-center gap-3 text-muted-foreground text-sm">
               <Tv2 className="h-4 w-4 shrink-0" />
               <span>
-                Nenhum sorteio ao vivo agora. O card de transmissão aparece automaticamente quando houver sorteio em andamento.
-                {liveStatus.nextDrawAt ? ` Próximo sorteio: ${new Date(liveStatus.nextDrawAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}
+                Nenhum sorteio programado neste momento. {liveStatus.nextDrawAt ? `Próximo sorteio: ${new Date(liveStatus.nextDrawAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}
               </span>
+              <Button size="sm" variant="ghost" onClick={() => window.open(CANAL_CAIXA_URL, '_blank')} className="ml-auto shrink-0 gap-1.5 text-xs">
+                <ExternalLink className="h-3.5 w-3.5" /> Canal CAIXA
+              </Button>
             </CardContent>
           </Card>
         )}
