@@ -116,6 +116,8 @@ const plusInfo = await json("/api/lotteries/alternativas/maismilionaria/info");
 assert.equal(plusInfo.lotteryId, "maismilionaria");
 assert.equal(plusInfo.stale, false, "+Milionária info must be fresh");
 assert.ok(Number(plusInfo.contestNumber) > 0, "+Milionária info contest is missing");
+assert.equal(Number(plusInfo.contestNumber), Number(plusLatest.contestNumber) + 1, "+Milionária info must describe the next contest");
+assert.ok(Number.isFinite(Date.parse(plusInfo.drawDate)) && Date.parse(plusInfo.drawDate) > Date.now(), "+Milionária info next draw date must be in the future");
 
 const plusLatest = await json("/api/lotteries/maismilionaria/latest");
 assert.equal(plusLatest.lotteryId, "maismilionaria");
