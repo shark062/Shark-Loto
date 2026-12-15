@@ -76,7 +76,8 @@ export function sanitizeDraws(rule: LotteryRule, draws: Draw[]): Draw[] {
     const nums = raw
       .map(Number)
       .filter((n) => Number.isInteger(n) && n >= min && n <= max);
-    const cleaned = allowRepeats ? [...nums].sort((a, b) => a - b) : [...new Set(nums)].sort((a, b) => a - b);
+    // Super Sete é posicional: não ordenar nem deduplicar os sete dígitos.
+    const cleaned = allowRepeats ? nums : [...new Set(nums)].sort((a, b) => a - b);
     if (cleaned.length === rule.drawCount) out.push(cleaned);
   }
   return out;
@@ -649,6 +650,10 @@ export function gameFitness(
     mix?: Record<GameLogic, number>;
     signalProfile?: SignalProfile;
     lastDraw?: number[];
+    /** Peso opcional do objetivo de moldura (0 desativa; não é previsão). */
+    frameWeight?: number;
+    /** Quantidade-alvo de dezenas na moldura; padrão: média histórica escalada. */
+    frameTarget?: number;
   } = {},
 ): number {
   const rule = analysis.rule;
@@ -698,6 +703,22 @@ export function gameFitness(
         1,
       ) * 0.05;
   }
+  const frameWeight = Math.max(0, Math.min(1, opts.frameWeight ?? 0));
+  if (frameWeight > 0 && rule.id !== "supersete") {
+    const { min } = getUniverse(rule);
+    const rows = getGridRows(rule);
+    const cols = rule.gridCols;
+    const frameCount = sorted.filter((number) => {
+      const index = number - min;
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      return row === 0 || row === rows - 1 || col === 0 || col === cols - 1;
+    }).length;
+    const historicalTarget = analysis.grid.zones.frame * (sorted.length / Math.max(rule.drawCount, 1));
+    const target = opts.frameTarget ?? historicalTarget;
+    const deviation = Math.min(Math.abs(frameCount - target) / Math.max(sorted.length, 1), 1);
+    fit -= deviation * 0.1 * frameWeight;
+  }
   fit -= popularityPenalty(sorted);
   return fit;
 }
@@ -716,6 +737,8 @@ export function rankGamesByConstruction<T extends { jogo: number[] }>(
     mix?: Record<GameLogic, number>;
     signalProfile?: SignalProfile;
     lastDraw?: number[];
+    frameWeight?: number;
+    frameTarget?: number;
   } = {},
 ): T[] {
   return candidates
@@ -844,6 +867,9 @@ function buildSuggestedGames(
   }
 
   function fitScore(game: number[]): number {
+    // No Super Sete as posições são colunas independentes: soma/paridade
+    // do vetor não são critérios de construção combinatória.
+    if (allowRepeats) return 0.5;
     const sum = game.reduce((a, b) => a + b, 0);
     const sumTarget = analysis.sums.mean * scale;
     const sumSpan = Math.max(sumHi - sumLo, 1);
@@ -874,6 +900,7 @@ function buildSuggestedGames(
   }
 
   function inObservedRanges(game: number[], strict: boolean): boolean {
+    if (allowRepeats) return true;
     const sum = game.reduce((a, b) => a + b, 0);
     const ev = evensOf(game);
     if (strict) return sum >= sumLo && sum <= sumHi && ev >= evLo && ev <= evHi;
@@ -960,7 +987,7 @@ function buildSuggestedGames(
           }
           candidate.push(pick);
         }
-        candidate.sort((a, b) => a - b);
+        // A ordem representa as sete colunas oficiais; não ordenar os dígitos.
       } else {
         candidate = weightedSample(pool, size, random);
       }
@@ -1331,15 +1358,16 @@ export function validateGame(
 ): { valid: boolean; issues: string[] } {
   const issues: string[] = [];
   const { min, max } = getUniverse(rule);
-  if (numbers.length !== rule.minNumbers) {
-    issues.push(`O jogo deve ter ${rule.minNumbers} dezenas (tem ${numbers.length}).`);
+  if (numbers.length < rule.minNumbers || numbers.length > rule.maxNumbers ||
+      (rule.id === "supersete" && numbers.length !== rule.minNumbers)) {
+    issues.push(`O tamanho do jogo deve respeitar ${rule.minNumbers} a ${rule.maxNumbers} dezenas (tem ${numbers.length}).`);
   }
   const outOfRange = numbers.filter((n) => !Number.isInteger(n) || n < min || n > max);
   if (outOfRange.length) issues.push(`Dezenas fora do universo ${min}–${max}: ${outOfRange.join(", ")}.`);
   if (rule.id !== "supersete" && new Set(numbers).size !== numbers.length) {
     issues.push("O jogo tem dezenas repetidas.");
   }
-  if (analysis && analysis.drawsAnalyzed >= 2 && numbers.length === rule.minNumbers) {
+  if (rule.id !== "supersete" && analysis && analysis.drawsAnalyzed >= 2 && numbers.length === rule.minNumbers) {
     // O jogo pode ter tamanho diferente do sorteio (ex.: Lotomania: jogo de
     // 50 dezenas, sorteio de 20). Escala as faixas observadas pelo tamanho.
     const scale = numbers.length / rule.drawCount;

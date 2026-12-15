@@ -2,17 +2,11 @@ import { z } from "zod";
 import type { Request, Response } from "express";
 
 /**
- * Validação de corpos de requisição com zod (2.6).
- *
- * Todas as rotas que leem req.body devem passar por parseBody() com um dos
- * esquemas abaixo, em vez de desestruturar o corpo cru.
- *
- * Teto de jogos por requisição (2.6): 20 — antes era 100 em
- * POST /api/games/generate e 50 em POST /api/lottery/generate. O desdobramento
- * aceita no máximo 100 combinações por chamada.
+ * Sem teto comercial fixo de jogos por requisição. O limite efetivo é a
+ * capacidade disponível do servidor; valores devem continuar inteiros positivos.
  */
 export const MAX_GAMES_PER_REQUEST = 20;
-export const MAX_DESDOBRAMENTO = 100;
+export const MAX_DESDOBRAMENTO = 50;
 
 const lotteryIdSchema = z
   .string()

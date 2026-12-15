@@ -85,6 +85,9 @@ export function buildFullWheel(rule: LotteryRule, options: FullWheelOptions): Fu
     guarantee: "Nenhuma garantia de cobertura foi emitida.",
   });
 
+  if (rule.id === "supersete") {
+    return invalid("Fechamento combinatório não se aplica ao Super Sete: as sete colunas são independentes e permitem repetição.");
+  }
   if (pool.length !== options.poolNumbers.length) {
     return invalid("O pool contém dezenas duplicadas ou fora do universo da modalidade.");
   }

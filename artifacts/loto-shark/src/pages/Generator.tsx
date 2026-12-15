@@ -93,24 +93,19 @@ const optionalCount = (min: number, max: number) =>
 const generateGameSchema = z.object({
   lotteryId: z.string().min(1, "Selecione uma modalidade"),
   numbersCount: optionalCount(1, 100),
-  gamesCount: optionalCount(1, 20),
+  gamesCount: optionalCount(1, Number.MAX_SAFE_INTEGER),
   strategy: z.enum(['hot', 'cold', 'mixed', 'ai', 'shark', 'manual']),
 }).superRefine((data, ctx) => {
   if (data.strategy !== 'manual') {
     if (!data.numbersCount || data.numbersCount < 1) {
       ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de dezenas', path: ['numbersCount'] });
     } else if (data.lotteryId) {
-      // Qualquer quantidade acima do padrão, até o total da modalidade
-      // (ex.: Lotofácil de 15 a 25 dezenas).
       const rule = LOTTERY_RULES.find((l) => l.id === data.lotteryId);
       if (rule && data.numbersCount < rule.minNumbers) {
         ctx.addIssue({ code: 'custom', message: `Mínimo de ${rule.minNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
       }
-      if (rule && data.numbersCount > rule.totalNumbers) {
-        ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.totalNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
-      }
-      if (rule?.id === "maismilionaria" && data.numbersCount > rule.maxNumbers) {
-        ctx.addIssue({ code: 'custom', message: "Máximo de 12 dezenas na +Milionária", path: ['numbersCount'] });
+      if (rule && data.numbersCount > rule.maxNumbers) {
+        ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.maxNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
       }
     }
     if (!data.gamesCount  || data.gamesCount  < 1) ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de jogos',   path: ['gamesCount']  });
@@ -312,8 +307,18 @@ export default function Generator() {
       if (data.strategy === 'shark') {
         payload.pesos = carregarPesos();
       }
-      const response = await apiRequest('POST', '/api/games/generate', payload);
-      return response.json();
+      const requestedCount = Math.max(1, Math.floor(Number(data.gamesCount) || 1));
+      const batchSize = 20;
+      const allGames: any[] = [];
+      for (let offset = 0; offset < requestedCount; offset += batchSize) {
+        const batchPayload = { ...payload, gamesCount: Math.min(batchSize, requestedCount - offset) };
+        const response = await apiRequest('POST', '/api/games/generate', batchPayload);
+        const batch = await response.json();
+        if (!response.ok) throw new Error(batch?.message || `Falha ao gerar o lote ${Math.floor(offset / batchSize) + 1}.`);
+        if (!Array.isArray(batch)) throw new Error('Resposta inválida do servidor ao gerar jogos.');
+        allGames.push(...batch);
+      }
+      return allGames;
     },
     onSuccess: (data) => {
       const isShark = data[0]?.strategy === 'shark';

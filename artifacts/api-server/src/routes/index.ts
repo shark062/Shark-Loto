@@ -319,10 +319,11 @@ function ajustarPesosPorObjetivo(
  * por aqui (intactos).
  */
 const CANDIDATE_FACTOR = 3;
-const MAX_CANDIDATES = 60;
 function candidateCountFor(count: number, strategy: string): number {
   if (count <= 1 || strategy === "manual") return count;
-  return Math.min(count * CANDIDATE_FACTOR, MAX_CANDIDATES);
+  // Para lotes grandes, não multiplicar a memória/trabalho por 3:
+  // cada jogo solicitado é gerado; lotes pequenos mantêm a seleção diversificada.
+  return count <= 20 ? count * CANDIDATE_FACTOR : count;
 }
 function selectFinalGames<T extends { jogo: number[] }>(
   candidatos: T[],
@@ -379,12 +380,14 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
   const finalNumbers    = numbersCount || quantity;
 
   const lottery = getLotteryRule(finalLotteryId) || LOTTERIES[0];
-  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(finalLotteryId) ? "engine" : strategy;
-  const qty     = finalNumbers
-    ? Math.min(Math.max(finalNumbers, lottery.minNumbers), lottery.totalNumbers)
-    : lottery.minNumbers;
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria", "lotomania", "supersete"].includes(finalLotteryId) ? "engine" : strategy;
+  const qty = finalNumbers ?? lottery.minNumbers;
+  if (qty < lottery.minNumbers || qty > lottery.maxNumbers) {
+    res.status(400).json({ message: `A ${lottery.displayName} permite apostas de ${lottery.minNumbers} a ${lottery.maxNumbers} dezenas.` });
+    return;
+  }
   // (2.6) teto de jogos por requisição: 20 (antes 50).
-  const count = Math.min(Math.max(finalGamesCount, 1), MAX_GAMES_PER_REQUEST);
+  const count = finalGamesCount;
 
   try {
     const draws     = await fetchAnalysisHistoricalDraws(finalLotteryId, 30);
@@ -1033,23 +1036,26 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   }
 
   const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
-  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"].includes(lotteryId) ? "engine" : strategy;
-  // A +Milionária permite no máximo 12 dezenas na matriz principal; não
-  // aceitar nem truncar silenciosamente pedidos acima do limite oficial.
-  if (lotteryId === "maismilionaria" && numbersCount != null && numbersCount > lottery.maxNumbers) {
-    res.status(400).json({ message: "A +Milionária permite de 6 a 12 dezenas na matriz principal." });
+  // Formatos com universo zero ou posições independentes não podem passar
+  // pelo Shark legado, que pressupõe dezenas distintas no intervalo 1..N.
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria", "lotomania", "supersete"].includes(lotteryId) ? "engine" : strategy;
+  // A quantidade solicitada deve respeitar exatamente os limites da modalidade.
+  // Nunca truncar nem elevar silenciosamente uma aposta pedida pelo usuário.
+  const requestedQty = numbersCount ?? lottery.minNumbers;
+  if (requestedQty < lottery.minNumbers || requestedQty > lottery.maxNumbers) {
+    res.status(400).json({
+      message: `A ${lottery.displayName} permite apostas de ${lottery.minNumbers} a ${lottery.maxNumbers} dezenas.`,
+    });
     return;
   }
-  // Nas demais modalidades mantém-se o comportamento histórico do motor.
-  const maxQty = lotteryId === "maismilionaria" ? lottery.maxNumbers : lottery.totalNumbers;
-  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), maxQty);
+  const qty = requestedQty;
   const modeCheck = sanitizeCheckMode(lotteryId, qty, checkMode, ticketValue);
   if ("error" in modeCheck) {
     res.status(400).json({ message: modeCheck.error });
     return;
   }
   // (2.6) teto de jogos por requisição: 20 (antes 100).
-  const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
+  const count = gamesCount;
 
   try {
     // SEMPRE busca os 30 últimos sorteios reais para TODAS as estratégias
@@ -1237,6 +1243,10 @@ router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request,
   const rule = getLotteryRule(lotteryId);
   if (!rule) {
     res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  if (lotteryId === "supersete") {
+    res.status(400).json({ message: "Fechamento combinatório não se aplica ao Super Sete: as sete colunas são independentes e permitem repetição." });
     return;
   }
   if (body.gameSize < rule.minNumbers || body.gameSize > rule.maxNumbers) {
