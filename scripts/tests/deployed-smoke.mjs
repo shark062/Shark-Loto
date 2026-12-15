@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
 
 const base = (process.env.SHARK_LOTO_API_BASE_URL ?? "").replace(/\/$/, "");
 const frontendOrigin = process.env.SHARK_LOTO_FRONTEND_ORIGIN ?? "";
@@ -30,6 +31,55 @@ for (const table of [
 ]) {
   assert.equal(health.checks?.[`table:${table}`]?.status, "ok", `${table} table missing`);
 }
+
+// Authentication/history/finance smoke uses a disposable account. This runs
+// only after the health check has proved the API is connected to the isolated
+// Render validation database (never the production Neon database).
+const smokeEmail = `shark-loto-smoke+${randomUUID()}@example.com`;
+const smokePassword = randomBytes(24).toString("base64url");
+const registerResponse = await fetch(`${base}/api/auth/register`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "application/json" },
+  body: JSON.stringify({ email: smokeEmail, password: smokePassword, firstName: "Shark Loto Smoke" }),
+  signal: AbortSignal.timeout(15_000),
+});
+const registered = await registerResponse.json().catch(() => null);
+assert.equal(registerResponse.status, 201, `disposable registration returned HTTP ${registerResponse.status}: ${JSON.stringify(registered)}`);
+assert.ok(registered?.token, "registration did not return a session token");
+
+const loginResponse = await fetch(`${base}/api/auth/login`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "application/json" },
+  body: JSON.stringify({ email: smokeEmail, password: smokePassword }),
+  signal: AbortSignal.timeout(15_000),
+});
+const loggedIn = await loginResponse.json().catch(() => null);
+assert.equal(loginResponse.status, 200, `login returned HTTP ${loginResponse.status}: ${JSON.stringify(loggedIn)}`);
+assert.ok(loggedIn?.token, "login did not return a JWT");
+const token = loggedIn.token;
+async function authenticatedJson(path) {
+  const response = await fetch(`${base}${path}`, {
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await response.json().catch(() => null);
+  assert.equal(response.status, 200, `${path} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
+  return body;
+}
+const authUser = await authenticatedJson("/api/auth/user");
+assert.equal(authUser.email, smokeEmail, "authenticated user identity does not match");
+const savedGames = await authenticatedJson("/api/user/games");
+assert.ok(Array.isArray(savedGames), "user history endpoint must return an array");
+const finance = await authenticatedJson("/api/user/finance?period=all");
+assert.equal(finance.period, "all", "finance endpoint did not honor requested period");
+const userStats = await authenticatedJson("/api/users/stats");
+assert.equal(userStats.totalGames, 0, "new disposable user should have an empty history");
+const logoutResponse = await fetch(`${base}/api/auth/logout`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${token}` },
+  signal: AbortSignal.timeout(15_000),
+});
+assert.equal(logoutResponse.status, 200, "logout endpoint failed");
 
 // Browser cross-origin preflight must allow the deployed frontend.
 const preflight = await fetch(`${base}/api/lotteries/latest-all`, {
