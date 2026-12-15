@@ -223,8 +223,8 @@ function nextDrawDateStr(rule: EngineLotteryRule, from: Date): string | null {
 }
 
 // Data do sorteio mais recente que já deveria ter sido publicado, segundo o
-// calendário da modalidade (dias de sorteio às drawTime, com 30 min de
-// tolerância para a publicação). Serve para detectar mirror desatualizado:
+// calendário da modalidade (dias de sorteio às drawTime, com 90 min de
+// tolerância para a publicação, evitando falso stale durante a apuração). Serve para detectar mirror desatualizado:
 // se o último concurso do mirror é anterior a essa data, o mirror está
 // atrasado e o dado é marcado como desatualizado — nunca apresentado como novo.
 // (Em feriado sem sorteio pode marcar como desatualizado por engano; o dado
@@ -242,8 +242,9 @@ function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null
     const drawTime = weekday === 0 && rule.sundayDrawTime ? rule.sundayDrawTime : rule.drawTime;
     const [h, m] = drawTime.split(':').map(Number);
     const drawMinutes = h * 60 + m;
-    // No dia do sorteio, só conta depois do horário + 30 min (publicação).
-    if (back === 0 && todayMin < drawMinutes + 30) continue;
+    // No dia do sorteio, só conta depois do horário + 90 min para permitir
+    // o tempo real de apuração/publicação nos espelhos.
+    if (back === 0 && todayMin < drawMinutes + 90) continue;
     return cand;
   }
   return null;
@@ -440,6 +441,7 @@ async function fetchLatestDrawInternal(
   // Tenta cada fallback em ordem de prioridade, adaptando o formato de cada mirror
   let data: Record<string, unknown> | null = null;
   let source = "";
+  let staleCandidate: { data: Record<string, unknown>; source: string; drawDate: number } | null = null;
   const rule = LOTTERIES.find(l => l.id === lotteryId);
   for (const fb of CAIXA_FALLBACKS) {
     const sourceId = lotteryId === "maismilionaria" ? "maismilionaria" : lotteryId;
@@ -464,10 +466,31 @@ async function fetchLatestDrawInternal(
     }
     if (data) {
       source = fb.name;
+      const candidateDate = typeof data.dataApuracao === "string" ? parseDrawDate(data.dataApuracao) : null;
+      const expectedDate = rule ? expectedLatestDrawDate(rule, new Date()) : null;
+      const candidateIsStale = source !== "caixa-principal" && Boolean(
+        rule && candidateDate && expectedDate && candidateDate.getTime() < expectedDate.getTime(),
+      );
+      if (candidateIsStale && candidateDate) {
+        console.warn(`[Caixa] ${fb.name} → resultado atrasado para ${lotteryId} (${data.dataApuracao}); tentando próxima fonte...`);
+        if (!staleCandidate || candidateDate.getTime() > staleCandidate.drawDate) {
+          staleCandidate = { data, source, drawDate: candidateDate.getTime() };
+        }
+        data = null;
+        source = "";
+        continue;
+      }
       console.info(`[Caixa] ${fb.name} → OK para ${lotteryId}`);
       break;
     }
     console.warn(`[Caixa] ${fb.name} → resposta inválida, tentando próximo...`);
+  }
+
+  // Se nenhuma fonte trouxe concurso atual, preserva a fonte com o dado
+  // mais recente, mas mantém stale=true para o frontend nunca tratá-lo como atual.
+  if (!data && staleCandidate) {
+    data = staleCandidate.data;
+    source = staleCandidate.source;
   }
 
   if (data) {
