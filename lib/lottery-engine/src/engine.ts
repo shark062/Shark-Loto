@@ -737,6 +737,8 @@ export function rankGamesByConstruction<T extends { jogo: number[] }>(
     mix?: Record<GameLogic, number>;
     signalProfile?: SignalProfile;
     lastDraw?: number[];
+    frameWeight?: number;
+    frameTarget?: number;
   } = {},
 ): T[] {
   return candidates
