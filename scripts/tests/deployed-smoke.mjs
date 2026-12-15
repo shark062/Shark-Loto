@@ -20,6 +20,7 @@ async function json(path) {
 // Readiness check includes a real SELECT 1 and verifies the required tables.
 const health = await json("/api/health");
 assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JSON.stringify(health.checks)}`);
+assert.equal(health.environment, "validation", "validation API must not identify itself as production");
 assert.equal(health.checks?.database?.status, "ok", "PostgreSQL connection failed");
 for (const table of [
   "users", "user_games", "ai_providers", "app_settings", "meta_feedback",
