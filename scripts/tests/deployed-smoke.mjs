@@ -119,7 +119,7 @@ for (let i = 0; i < assetResponses.length; i++) {
 const latest = await json("/api/lotteries/latest-all");
 assert.ok(Array.isArray(latest.lotteries), "latest-all.lotteries is missing");
 const byId = new Map(latest.lotteries.map((item) => [item.lotteryId, item]));
-for (const id of ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"]) {
+for (const id of ["supersete", "super6", "super5", "lotinha", "chispaloto", "maismilionaria"]) {
   const item = byId.get(id);
   assert.ok(item, `latest-all is missing ${id}`);
   assert.equal(item.available, true, `${id} has no available result (source: ${item.source})`);
@@ -129,6 +129,10 @@ for (const id of ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"]
   assert.equal(item.stale, false, `${id} is returning stale data from ${item.source}`);
   assert.ok(typeof item.source === "string" && item.source.length > 0, `${id} source is missing`);
 }
+const superSete = byId.get("supersete");
+assert.equal(superSete.drawnNumbers.length, 7, "Super Sete must return exactly seven column digits");
+assert.ok(superSete.drawnNumbers.every((number) => Number.isInteger(number) && number >= 0 && number <= 9), "Super Sete columns must contain digits 0–9");
+
 const plus = byId.get("maismilionaria");
 assert.equal(plus.drawnNumbers.length, 6, "+Milionária must have exactly six drawn numbers");
 assert.equal(plus.drawnTrevos?.length, 2, "+Milionária must have exactly two drawn trevos");
