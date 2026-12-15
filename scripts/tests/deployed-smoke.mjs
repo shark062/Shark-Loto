@@ -73,10 +73,48 @@ const authUser = await authenticatedJson("/api/auth/user");
 assert.equal(authUser.email, smokeEmail, "authenticated user identity does not match");
 const savedGames = await authenticatedJson("/api/user/games");
 assert.ok(Array.isArray(savedGames), "user history endpoint must return an array");
-const finance = await authenticatedJson("/api/user/finance?period=all");
-assert.equal(finance.period, "all", "finance endpoint did not honor requested period");
+assert.equal(savedGames.length, 0, "new disposable user should start with empty history");
+const emptyFinance = await authenticatedJson("/api/user/finance?period=all");
+assert.equal(emptyFinance.period, "all", "finance endpoint did not honor requested period");
+assert.equal(emptyFinance.games, 0, "new disposable user should start with zero finance entries");
+
+const createGameResponse = await fetch(`${base}/api/user/games`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
+  body: JSON.stringify({
+    lotteryId: "super6",
+    selectedNumbers: [1, 2, 3, 4, 5, 6],
+    strategy: "manual",
+    checkMode: "alternative",
+    ticketValue: 1,
+  }),
+  signal: AbortSignal.timeout(15_000),
+});
+const createdGame = await createGameResponse.json().catch(() => null);
+assert.equal(createGameResponse.status, 201, `disposable game save returned HTTP ${createGameResponse.status}: ${JSON.stringify(createdGame)}`);
+assert.ok(createdGame?.id, "saved game did not return an ID");
+
+const historyAfterSave = await authenticatedJson("/api/user/games");
+assert.equal(historyAfterSave.length, 1, "saved game was not added to user history");
+assert.equal(historyAfterSave[0].id, createdGame.id, "history returned a different user's game");
+const financeAfterSave = await authenticatedJson("/api/user/finance?period=all");
+assert.equal(financeAfterSave.games, 1, "finance did not count the saved alternative game");
+assert.equal(financeAfterSave.gamesWithValue, 1, "finance did not recognize the alternative ticket value");
+assert.equal(financeAfterSave.totalSpent, 1, "finance did not total the alternative ticket value");
+
+const deleteGameResponse = await fetch(`${base}/api/games/${createdGame.id}`, {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${token}` },
+  signal: AbortSignal.timeout(15_000),
+});
+assert.equal(deleteGameResponse.status, 200, "disposable game cleanup failed");
+const historyAfterDelete = await authenticatedJson("/api/user/games");
+assert.equal(historyAfterDelete.length, 0, "deleted disposable game remains in history");
+const financeAfterDelete = await authenticatedJson("/api/user/finance?period=all");
+assert.equal(financeAfterDelete.games, 0, "finance did not clear deleted disposable game");
+
 const userStats = await authenticatedJson("/api/users/stats");
-assert.equal(userStats.totalGames, 0, "new disposable user should have an empty history");
+assert.equal(userStats.totalGames, 0, "disposable user should have no games after cleanup");
 const logoutResponse = await fetch(`${base}/api/auth/logout`, {
   method: "POST",
   headers: { Authorization: `Bearer ${token}` },
