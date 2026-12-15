@@ -16,14 +16,17 @@ const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
 // 4 - API alternativa loteria-alt (Vercel)
 // 5 - Mirror loteriascaixa (Heroku, devolve o histórico em array; usa-se o
 //     concurso mais recente — formato próprio, adaptado em fetchLatestDraw)
-export type FallbackFormat = 'caixa' | 'superfacil' | 'array';
-export interface CaixaFallback { name: string; baseUrl: string; timeout: number; path?: (lotteryId: string) => string; format?: FallbackFormat }
+export type FallbackFormat = 'caixa' | 'superfacil' | 'array' | 'acheconcursos';
+export interface CaixaFallback { name: string; baseUrl: string; timeout: number; path?: (lotteryId: string) => string; format?: FallbackFormat; exactUrl?: boolean; onlyFor?: string[] }
 export const CAIXA_FALLBACKS: CaixaFallback[] = [
   { name: 'caixa-principal',  baseUrl: 'https://servicebus2.caixa.gov.br/portaldeloterias/api', timeout: 10000 },
   { name: 'superfacil',       baseUrl: 'https://loteria.superfacil.site/api/v1',                    timeout: 10000, path: (id) => `/${id}/ultimo/`, format: 'superfacil' },
   { name: 'loteriasapi',      baseUrl: 'https://loteriasapi.vercel.app/api',                    timeout: 8000  },
   { name: 'loteria-alt',      baseUrl: 'https://loterias-api.vercel.app/api',                   timeout: 8000  },
   { name: 'loteriascaixa',    baseUrl: 'https://loteriascaixa-api.herokuapp.com/api',            timeout: 10000, format: 'array' },
+  // Fallback secundário para a Quina: página atualizada após o sorteio, usada
+  // somente quando os endpoints JSON oficiais/mirrors não entregam concurso novo.
+  { name: 'acheconcursos',    baseUrl: 'https://www.acheconcursos.com.br/loterias/quina',       timeout: 8000,  format: 'acheconcursos', exactUrl: true, onlyFor: ['quina'] },
 ];
 
 const CAIXA_HEADERS = {
@@ -169,6 +172,20 @@ async function tryFetchCaixa(url: string, timeout = 10000): Promise<unknown> {
       signal: AbortSignal.timeout(timeout),
     });
     if (resp.ok) return (await resp.json()) as unknown;
+    console.error(`[Caixa] ${url} → HTTP ${resp.status}`);
+  } catch (err) {
+    console.error(`[Caixa] ${url} → ERRO: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  return null;
+}
+
+async function tryFetchText(url: string, timeout = 8000): Promise<string | null> {
+  try {
+    const resp = await fetch(url, {
+      headers: { ...CAIXA_HEADERS, Accept: 'text/html,application/xhtml+xml' },
+      signal: AbortSignal.timeout(timeout),
+    });
+    if (resp.ok) return await resp.text();
     console.error(`[Caixa] ${url} → HTTP ${resp.status}`);
   } catch (err) {
     console.error(`[Caixa] ${url} → ERRO: ${err instanceof Error ? err.message : String(err)}`);
@@ -372,6 +389,63 @@ export function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<s
   };
 }
 
+/** Adapta a página de resultados da Quina para o formato comum da CAIXA.
+ *  É uma fonte secundária: o campo source identifica a origem e o controle
+ *  stale do fetchLatestDraw continua obrigatório antes de exibir como atual.
+ */
+export function adaptAcheConcursosQuina(html: string): Record<string, unknown> | null {
+  if (!html || html.length < 1000) return null;
+  const text = html
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\\s+/g, ' ')
+    .trim();
+  const match = /Resultado da Quina de hoje,?\\s*concurso\\s+(\\d+)\\s*\\((\\d{2}\\/\\d{2}\\/\\d{4})\\)\\s*:\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})\\s*,\\s*(\\d{1,2})/i.exec(text);
+  if (!match) return null;
+  const concurso = Number(match[1]);
+  const dezenas = match.slice(3, 8).map(Number);
+  if (!Number.isInteger(concurso) || concurso <= 0 || new Set(dezenas).size !== 5 || dezenas.some(n => !Number.isInteger(n) || n < 1 || n > 80)) return null;
+
+  const drawDate = parseDrawDate(match[2]);
+  if (!drawDate) return null;
+  const upcoming = /Próximo concurso\\s+(\\d+)[\\s\\S]{0,180}?(\\d{2})\\/(\\d{2})(?:\\/(\\d{4}))?[\\s\\S]{0,180}?Prêmio estimado\\s+R\\$\\s*([\\d.,]+)\\s*(milhões?|mil)?/i.exec(text);
+  let nextContest = concurso + 1;
+  let nextDate: string | undefined;
+  let estimatedPrize: number | undefined;
+  if (upcoming) {
+    nextContest = Number(upcoming[1]);
+    const day = Number(upcoming[2]);
+    const month = Number(upcoming[3]);
+    const year = Number(upcoming[4] ?? (month < drawDate.getUTCMonth() + 1 ? drawDate.getUTCFullYear() + 1 : drawDate.getUTCFullYear()));
+    const candidate = new Date(Date.UTC(year, month - 1, day));
+    if (candidate.getUTCDate() === day && candidate.getUTCMonth() === month - 1) {
+      nextDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+    }
+    const amount = parseMoney(upcoming[5]);
+    const unit = (upcoming[6] ?? '').toLowerCase();
+    estimatedPrize = amount * (unit.startsWith('milh') ? 1_000_000 : unit === 'mil' ? 1_000 : 1);
+  }
+  const rule = LOTTERIES.find(l => l.id === 'quina');
+  if (!nextDate && rule) nextDate = nextDrawDateStr(rule, drawDate) ?? undefined;
+  const nearbyText = text.slice(match.index, match.index + 500);
+  return {
+    numero: concurso,
+    dezenas: dezenas.map(n => String(n).padStart(2, '0')),
+    dataApuracao: match[2],
+    acumulado: /acumulou|ninguém acertou a faixa principal/i.test(nearbyText),
+    valorEstimadoProximoConcurso: estimatedPrize,
+    numeroConcursoProximo: Number.isFinite(nextContest) && nextContest > concurso ? nextContest : concurso + 1,
+    dataProximoConcurso: nextDate,
+  };
+}
+
 // Reserva do concurso especial: nem toda fonte expõe
 // valorAcumuladoConcursoEspecial (o superfacil, fonte principal, não traz;
 // o mirror loteriascaixa/Heroku traz, direto dos dados da Caixa). Quando o
@@ -444,14 +518,19 @@ async function fetchLatestDrawInternal(
   let staleCandidate: { data: Record<string, unknown>; source: string; drawDate: number } | null = null;
   const rule = LOTTERIES.find(l => l.id === lotteryId);
   for (const fb of CAIXA_FALLBACKS) {
+    if (fb.onlyFor && !fb.onlyFor.includes(lotteryId)) continue;
     const sourceId = lotteryId === "maismilionaria" ? "maismilionaria" : lotteryId;
-    const url = fb.path ? `${fb.baseUrl}${fb.path(sourceId)}` : `${fb.baseUrl}/${sourceId}`;
-    const raw = await tryFetchCaixa(url, fb.timeout);
+    const url = fb.exactUrl ? fb.baseUrl : fb.path ? `${fb.baseUrl}${fb.path(sourceId)}` : `${fb.baseUrl}/${sourceId}`;
+    const raw = fb.format === 'acheconcursos'
+      ? await tryFetchText(url, fb.timeout)
+      : await tryFetchCaixa(url, fb.timeout);
     if (!raw) {
       console.warn(`[Caixa] ${fb.name} → falhou, tentando próximo...`);
       continue;
     }
-    if (fb.format === 'superfacil') {
+    if (fb.format === 'acheconcursos') {
+      data = adaptAcheConcursosQuina(raw as string);
+    } else if (fb.format === 'superfacil') {
       data = adaptSuperfacil(raw as Record<string, unknown>, lotteryId);
     } else if (fb.format === 'array') {
       data = adaptArrayDraw(raw, rule);
