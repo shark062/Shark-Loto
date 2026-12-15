@@ -179,13 +179,24 @@ async function tryFetchCaixa(url: string, timeout = 10000): Promise<unknown> {
   return null;
 }
 
+const HTML_SOURCE_CACHE = new Map<string, { text: string; fetchedAt: number }>();
+const HTML_SOURCE_CACHE_TTL_MS = 60_000;
+
 async function tryFetchText(url: string, timeout = 8000): Promise<string | null> {
+  const cached = HTML_SOURCE_CACHE.get(url);
+  if (cached && Date.now() - cached.fetchedAt < HTML_SOURCE_CACHE_TTL_MS) {
+    return cached.text;
+  }
   try {
     const resp = await fetch(url, {
       headers: { ...CAIXA_HEADERS, Accept: 'text/html,application/xhtml+xml' },
       signal: AbortSignal.timeout(timeout),
     });
-    if (resp.ok) return await resp.text();
+    if (resp.ok) {
+      const text = await resp.text();
+      if (text.length >= 1000) HTML_SOURCE_CACHE.set(url, { text, fetchedAt: Date.now() });
+      return text;
+    }
     console.error(`[Caixa] ${url} → HTTP ${resp.status}`);
   } catch (err) {
     console.error(`[Caixa] ${url} → ERRO: ${err instanceof Error ? err.message : String(err)}`);
