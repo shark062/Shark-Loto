@@ -95,7 +95,7 @@ function sanitizeSpecialChoice(
 
 /**
  * Modo de conferência + bilhete: oficial é o padrão. Alternativa só onde
- * há tabela (hoje Lotofácil); bilhete acima da aposta máxima da linha é
+ * há tabela publicada para a modalidade; bilhete acima do limite da linha é
  * recusado com mensagem honesta. Combinação fora da tabela pode salvar
  * (prêmio zero com aviso na tela), mas o bilhete continua limitado a
  * R$ 100 (maior aposta máxima da tabela conhecida).
@@ -108,7 +108,7 @@ function sanitizeCheckMode(
 ): { checkMode: CheckMode; ticketValue: number } | { error: string } {
   if (checkMode !== "alternative") return { checkMode: "official", ticketValue: 1 };
   if (!getAlternativeTable(lotteryId)) {
-    return { error: "A loteria alternativa ainda não tem cotação para esta modalidade — só Lotofácil por enquanto." };
+    return { error: "A loteria alternativa ainda não tem tabela de premiação cadastrada para esta modalidade." };
   }
   const ticket = ticketValue ?? 1;
   const row = getAlternativeRow(lotteryId, numbersCount);
