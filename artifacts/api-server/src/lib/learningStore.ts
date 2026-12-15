@@ -272,6 +272,34 @@ export async function getStoredDraws(lotteryId: string, count: number): Promise<
   }
 }
 
+export async function getStoredDrawRecords(
+  lotteryId: string,
+  count: number,
+): Promise<Array<{ contestNumber: number; numbers: number[]; date: string | null; source: string | null }>> {
+  try {
+    const rows = await db
+      .select({
+        contestNumber: drawHistoryTable.contestNumber,
+        numbers: drawHistoryTable.numbers,
+        date: drawHistoryTable.drawDate,
+        source: drawHistoryTable.source,
+      })
+      .from(drawHistoryTable)
+      .where(and(eq(drawHistoryTable.lotteryId, lotteryId), eq(drawHistoryTable.stale, false)))
+      .orderBy(desc(drawHistoryTable.contestNumber))
+      .limit(Math.max(1, Math.min(100, Math.floor(count))));
+    return rows.map((row) => ({
+      contestNumber: row.contestNumber,
+      numbers: row.numbers as number[],
+      date: row.date ?? null,
+      source: row.source ?? null,
+    }));
+  } catch (err) {
+    logger.warn({ err, lotteryId }, "learningStore: não foi possível ler histórico persistido");
+    return [];
+  }
+}
+
 export interface PendingStoredContest {
   contestNumber: number;
   numbers: number[];

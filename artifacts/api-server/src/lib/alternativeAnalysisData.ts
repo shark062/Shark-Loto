@@ -4,6 +4,7 @@ import {
   fetchLatestDraw,
   type LatestDraw,
 } from "./lotteryData";
+import { getStoredDrawRecords } from "./learningStore";
 
 const OFFICIAL_SOURCE: Record<string, string> = {
   super6: "megasena",
@@ -109,8 +110,23 @@ export async function fetchAnalysisLatestDraw(
 /** Histórico mais recente primeiro. Cada alternativa mantém seu próprio ID no banco. */
 export async function fetchAnalysisHistoricalDraws(lotteryId: string, count = 30): Promise<number[][]> {
   if (lotteryId === "chispaloto") {
-    const data = await getChispalotoData();
-    return data.draws.slice(0, count);
+    // Une os resultados publicados com o histórico real já salvo no banco.
+    // A página pode mostrar menos de 30 concursos; os registros persistidos
+    // continuam alimentando frequência, atrasos e mapa de calor.
+    const stored = await getStoredDrawRecords("chispaloto", count);
+    let published: ParsedPlatformDraw[] = [];
+    try {
+      published = (await getChispalotoData()).records;
+    } catch {
+      // Se a fonte estiver fora do ar, preserva o histórico persistido.
+    }
+    const byContest = new Map<number, number[]>();
+    for (const draw of stored) byContest.set(draw.contestNumber, draw.numbers);
+    for (const draw of published) if (!byContest.has(draw.contest)) byContest.set(draw.contest, draw.numbers);
+    return [...byContest.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, Math.max(1, count))
+      .map(([, numbers]) => numbers);
   }
   const sourceId = OFFICIAL_SOURCE[lotteryId];
   return fetchHistoricalDraws(sourceId ?? lotteryId, count);
@@ -119,13 +135,31 @@ export async function fetchAnalysisHistoricalDraws(lotteryId: string, count = 30
 /** Histórico verificável com metadados para persistir cada concurso sem inferir números ou datas. */
 export async function fetchAnalysisHistoricalRecords(lotteryId: string, count = 30): Promise<Array<{ contest: number; date: string; numbers: number[]; source: string }>> {
   if (lotteryId !== "chispaloto") return [];
-  const data = await getChispalotoData();
-  return data.records.slice(0, count).map((draw) => ({
-    contest: draw.contest,
-    date: draw.date,
-    numbers: draw.numbers,
-    source: "superjogo-chispaloto",
-  }));
+  const stored = await getStoredDrawRecords("chispaloto", count);
+  let published: ParsedPlatformDraw[] = [];
+  try {
+    published = (await getChispalotoData()).records;
+  } catch {
+    // A fonte indisponível não apaga o histórico já persistido.
+  }
+  const byContest = new Map<number, { contest: number; date: string; numbers: number[]; source: string }>();
+  for (const draw of stored) {
+    byContest.set(draw.contestNumber, {
+      contest: draw.contestNumber,
+      date: draw.date ?? "",
+      numbers: draw.numbers,
+      source: draw.source ?? "draw_history",
+    });
+  }
+  for (const draw of published) {
+    if (!byContest.has(draw.contest)) byContest.set(draw.contest, {
+      contest: draw.contest,
+      date: draw.date,
+      numbers: draw.numbers,
+      source: "superjogo-chispaloto",
+    });
+  }
+  return [...byContest.values()].sort((a, b) => b.contest - a.contest).slice(0, Math.max(1, count));
 }
 
 /** Busca concurso exato para catch-up, sem inferir o número pela posição. */
