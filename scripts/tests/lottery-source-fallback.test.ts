@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { adaptAcheConcursosQuina } from "../../artifacts/api-server/src/lib/lotteryData";
+import { adaptAcheConcursosQuina, adaptUolQuina } from "../../artifacts/api-server/src/lib/lotteryData";
 
 const page = `
 <html><body>
@@ -32,4 +32,26 @@ test("rejeita resultado da Quina com dezenas repetidas ou fora do intervalo", ()
   const outOfRange = page.replace("22, 23, 39, 41, 72", "22, 23, 39, 41, 81");
   assert.equal(adaptAcheConcursosQuina(repeated), null);
   assert.equal(adaptAcheConcursosQuina(outOfRange), null);
+});
+
+const uolPage = `
+<html><head><title>Quina acumula, e prêmio sobe para R$ 16,3 milhões; confira dezenas</title></head><body>
+<p>A Caixa realizou hoje o sorteio do concurso 7186 da Quina.</p>
+<p>Os números sorteados foram 22-23-39-41-72.</p>
+<p>O prêmio é de R$ 15.086.711,57.</p>
+<p>Texto adicional de contexto para simular a matéria completa.</p>
+${"informação complementar ".repeat(100)}
+</body></html>`;
+
+test("adapta o fallback UOL apenas para o concurso esperado da Quina", () => {
+  const expectedDate = new Date(Date.UTC(2026, 11, 14));
+  const result = adaptUolQuina(uolPage, expectedDate, 7186);
+  assert.ok(result);
+  assert.equal(result.numero, 7186);
+  assert.deepEqual(result.dezenas, ["22", "23", "39", "41", "72"]);
+  assert.equal(result.dataApuracao, "14/12/2026");
+  assert.equal(result.valorEstimadoProximoConcurso, 16_300_000);
+  assert.equal(result.numeroConcursoProximo, 7187);
+  assert.equal(result.dataProximoConcurso, "15/12/2026");
+  assert.equal(adaptUolQuina(uolPage, expectedDate, 7187), null);
 });
