@@ -85,6 +85,45 @@ export default function LotteryIcon({
     fill: i % 2 === 0 ? `url(#petalLight-${uid})` : `url(#petalWhite-${uid})`,
   }));
 
+  // Identidade exclusiva da +Milionária: trevo verde neon em medalhão de vidro,
+  // com aro ciano/roxo e detalhe dourado, alinhado à identidade visual do Shark-Loto.
+  if (lotteryId === "maismilionaria") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 256 256" className={className}
+        role="img" aria-hidden="true" shapeRendering="geometricPrecision"
+        style={{ flexShrink: 0, display: "block" }} data-lottery-icon={lotteryId}>
+        <defs>
+          <radialGradient id={`plus-glass-${uid}`} cx="30%" cy="18%" r="85%">
+            <stop offset="0%" stopColor="#18334A" />
+            <stop offset="58%" stopColor="#071421" />
+            <stop offset="100%" stopColor="#020711" />
+          </radialGradient>
+          <linearGradient id={`plus-ring-${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#22E8F5" />
+            <stop offset="48%" stopColor="#8B5CF6" />
+            <stop offset="78%" stopColor="#E9B949" />
+            <stop offset="100%" stopColor="#22E8F5" />
+          </linearGradient>
+          <linearGradient id={`plus-leaf-${uid}`} x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stopColor="#A7FF65" />
+            <stop offset="48%" stopColor="#20E65A" />
+            <stop offset="100%" stopColor="#008C35" />
+          </linearGradient>
+        </defs>
+        <circle cx="128" cy="128" r="119" fill={`url(#plus-glass-${uid})`} stroke={`url(#plus-ring-${uid})`} strokeWidth="7" />
+        <circle cx="128" cy="128" r="108" fill="none" stroke="#A7D9E8" strokeOpacity=".2" strokeWidth="2" />
+        <g fill={`url(#plus-leaf-${uid})`} stroke="#8CFF5D" strokeWidth="2.5" style={{ filter: "drop-shadow(0 0 7px rgba(30,255,90,.8))" }}>
+          <ellipse cx="94" cy="91" rx="29" ry="38" transform="rotate(-38 94 91)" />
+          <ellipse cx="162" cy="91" rx="29" ry="38" transform="rotate(38 162 91)" />
+          <ellipse cx="94" cy="151" rx="29" ry="38" transform="rotate(38 94 151)" />
+          <ellipse cx="162" cy="151" rx="29" ry="38" transform="rotate(-38 162 151)" />
+        </g>
+        <path d="M128 119 C121 151 137 177 111 204" fill="none" stroke="#8CFF45" strokeWidth="8" strokeLinecap="round" />
+        <path d="M42 54 Q82 20 132 24" fill="none" stroke="#FFFFFF" strokeOpacity=".22" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
   return (
     <svg
       width={size}
