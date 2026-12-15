@@ -26,20 +26,39 @@ router.get("/health", async (_req: Request, res: Response) => {
         SELECT table_name
         FROM information_schema.tables
         WHERE table_schema = 'public'
-          AND table_name IN ('ai_providers', 'user_games')
+          AND table_name IN (
+            'users', 'user_games', 'ai_providers', 'app_settings',
+            'meta_feedback', 'draw_history', 'learning_state',
+            'learning_events', 'learning_probes', 'user_ai_keys'
+          )
         ORDER BY table_name
       `);
 
       const existingTables = tablesResult.rows.map((r: { table_name: string }) => r.table_name) as string[];
-      const expectedTables = ["ai_providers", "user_games"];
+      const expectedTables = [
+        "users",
+        "user_games",
+        "ai_providers",
+        "app_settings",
+        "meta_feedback",
+        "draw_history",
+        "learning_state",
+        "learning_events",
+        "learning_probes",
+        "user_ai_keys",
+      ];
 
       for (const t of expectedTables) {
         if (existingTables.includes(t)) {
-          const countResult = await client.query(`SELECT COUNT(*) AS total FROM "${t}"`);
-          checks[`table:${t}`] = {
-            status: "ok",
-            detail: `${countResult.rows[0].total} registros`,
-          };
+          if (t === "ai_providers" || t === "user_games") {
+            const countResult = await client.query(`SELECT COUNT(*) AS total FROM "${t}"`);
+            checks[`table:${t}`] = {
+              status: "ok",
+              detail: `${countResult.rows[0].total} registros`,
+            };
+          } else {
+            checks[`table:${t}`] = { status: "ok", detail: "tabela disponível" };
+          }
         } else {
           checks[`table:${t}`] = { status: "error", detail: "tabela não encontrada" };
         }
