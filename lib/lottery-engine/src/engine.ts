@@ -1364,7 +1364,7 @@ export function validateGame(
   if (rule.id !== "supersete" && new Set(numbers).size !== numbers.length) {
     issues.push("O jogo tem dezenas repetidas.");
   }
-  if (analysis && analysis.drawsAnalyzed >= 2 && numbers.length === rule.minNumbers) {
+  if (rule.id !== "supersete" && analysis && analysis.drawsAnalyzed >= 2 && numbers.length === rule.minNumbers) {
     // O jogo pode ter tamanho diferente do sorteio (ex.: Lotomania: jogo de
     // 50 dezenas, sorteio de 20). Escala as faixas observadas pelo tamanho.
     const scale = numbers.length / rule.drawCount;
