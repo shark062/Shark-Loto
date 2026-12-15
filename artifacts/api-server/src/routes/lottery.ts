@@ -252,6 +252,33 @@ router.get("/latest-all", async (req, res) => {
 // O cache é curto e a fonte nunca é substituída por valores simulados.
 router.get("/alternativas/:id/info", async (req, res) => {
   try {
+    if (req.params.id === "maismilionaria") {
+      const data = await fetchLatestDraw("maismilionaria", { bypassCache: req.query.refresh === "1" });
+      const rule = getLotteryRule("maismilionaria");
+      if (!data || data.stale || data.source === "static-fallback" || data.source === "cache-expirado") {
+        res.status(503).json({ message: "Informações oficiais da +Milionária indisponíveis ou desatualizadas.", stale: true });
+        return;
+      }
+      const prize = Number(data.valorEstimadoProximoConcurso ?? 0);
+      res.setHeader("Cache-Control", "public, max-age=30");
+      res.json({
+        lotteryId: "maismilionaria",
+        displayName: "+Milionária",
+        contestNumber: String(data.numero ?? data.contestNumber ?? ""),
+        drawDate: data.dataApuracao ?? null,
+        drawTime: rule?.drawTime ?? "21:00",
+        prizeDisplay: prize > 0 ? formatBRL(prize) : "A consultar",
+        maxPrize: prize,
+        minimumBet: null,
+        minNumbers: rule?.minNumbers ?? 6,
+        maxNumbers: rule?.maxNumbers ?? 12,
+        totalNumbers: rule?.totalNumbers ?? 50,
+        sourceUrl: "https://loterias.caixa.gov.br/Paginas/+milionaria.aspx",
+        fetchedAt: new Date().toISOString(),
+        stale: false,
+      });
+      return;
+    }
     const info = await fetchAlternativeDrawInfo(
       req.params.id,
       { bypassCache: req.query.refresh === "1" },
@@ -270,6 +297,47 @@ router.get("/:id", async (req, res) => {
   const lottery = LOTTERIES.find(l => l.id === req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   res.json(lottery);
+});
+
+// GET /api/lotteries/:id/latest — último resultado oficial de uma modalidade.
+router.get("/:id/latest", async (req, res) => {
+  const lotteryId = req.params.id;
+  if (!getLotteryRule(lotteryId)) {
+    res.status(404).json({ message: "Lottery not found" });
+    return;
+  }
+  try {
+    const data = await fetchLatestDraw(lotteryId, { bypassCache: req.query.refresh === "1" });
+    if (!data || data.stale || data.source === "static-fallback" || data.source === "cache-expirado") {
+      res.status(503).json({ message: "Resultado indisponível ou desatualizado.", stale: true });
+      return;
+    }
+    res.setHeader("Cache-Control", "public, max-age=30");
+    res.json({
+      ...normalizeDrawData(data, lotteryId),
+      stale: false,
+      source: data.source ?? "desconhecida",
+      estimatedPrize: formatBRL(data.valorEstimadoProximoConcurso),
+      nextDrawDate: data.dataProximoConcurso ?? null,
+    });
+  } catch {
+    res.status(503).json({ message: "Resultado indisponível no momento." });
+  }
+});
+
+// GET /api/lotteries/maismilionaria/trevos — histórico real da matriz de trevos.
+router.get("/:id/trevos", async (req, res) => {
+  if (req.params.id !== "maismilionaria") {
+    res.status(404).json({ message: "Matriz de trevos disponível somente na +Milionária." });
+    return;
+  }
+  try {
+    const draws = await fetchHistoricalTrevos(30);
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json({ lotteryId: "maismilionaria", matrix: "trevos", drawsAnalyzed: draws.length, draws });
+  } catch {
+    res.status(503).json({ message: "Histórico de trevos indisponível no momento." });
+  }
 });
 
 async function drawsHandler(req: Request<{ id: string }>, res: Response) {
