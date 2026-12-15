@@ -12,6 +12,26 @@ if (!connectionString) {
   );
 }
 
+// Identificação segura do destino: nunca registra nem devolve usuário, senha,
+// host completo ou nome do banco. Usado para impedir que a validação grave no Neon.
+export function getDatabaseTargetInfo(): { provider: "neon" | "render-postgres" | "other-postgres" | "unknown"; resourceId: string | null } {
+  try {
+    const hostname = new URL(connectionString).hostname.toLowerCase();
+    if (hostname.includes("neon.tech") || hostname.includes("neon")) {
+      return { provider: "neon", resourceId: null };
+    }
+    if (hostname.startsWith("dpg-")) {
+      return { provider: "render-postgres", resourceId: hostname.split(".")[0] };
+    }
+    if (hostname.includes("render.com")) {
+      return { provider: "render-postgres", resourceId: null };
+    }
+    return { provider: "other-postgres", resourceId: null };
+  } catch {
+    return { provider: "unknown", resourceId: null };
+  }
+}
+
 const isLocalhost =
   connectionString.includes("localhost") ||
   connectionString.includes("127.0.0.1");
