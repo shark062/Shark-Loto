@@ -72,12 +72,16 @@ router.get("/health", async (_req: Request, res: Response) => {
 
   const allOk = Object.values(checks).every((c) => c.status === "ok");
   const httpStatus = allOk ? 200 : 503;
+  const deployBranch = process.env.RENDER_GIT_BRANCH;
+  const environment = deployBranch
+    ? (deployBranch === "main" ? "production" : "validation")
+    : process.env.NODE_ENV ?? "unknown";
 
   res.status(httpStatus).json({
     status: allOk ? "ok" : "degraded",
     timestamp: startedAt,
     uptime: Math.floor(process.uptime()),
-    environment: process.env.NODE_ENV ?? "production",
+    environment,
     checks,
   });
 });
