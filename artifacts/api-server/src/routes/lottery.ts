@@ -256,18 +256,27 @@ router.get("/alternativas/:id/info", async (req, res) => {
     if (req.params.id === "maismilionaria") {
       const data = await fetchLatestDraw("maismilionaria", { bypassCache: req.query.refresh === "1" });
       const rule = getLotteryRule("maismilionaria");
-      if (!data || data.stale || data.source === "static-fallback" || data.source === "cache-expirado") {
+      const lottery = LOTTERIES.find((item) => item.id === "maismilionaria");
+      if (!data || data.stale || data.source === "static-fallback" || data.source === "cache-expirado" || !lottery) {
         res.status(503).json({ message: "Informações oficiais da +Milionária indisponíveis ou desatualizadas.", stale: true });
         return;
       }
       const prize = Number(data.valorEstimadoProximoConcurso ?? 0);
+      const nextContest = Number(data.numeroConcursoProximo ?? Number(data.numero ?? 0) + 1);
+      const nextDraw = getNextDrawDate(
+        lottery.drawDays,
+        lottery.drawTime,
+        data.dataProximoConcurso ?? null,
+        lottery.sundayDrawTime,
+      );
+      const weekday = new Date(nextDraw.getTime() - 3 * 60 * 60 * 1000).getUTCDay();
       res.setHeader("Cache-Control", "public, max-age=30");
       res.json({
         lotteryId: "maismilionaria",
         displayName: "+Milionária",
-        contestNumber: String(data.numero ?? data.contestNumber ?? ""),
-        drawDate: data.dataApuracao ?? null,
-        drawTime: rule?.drawTime ?? "21:00",
+        contestNumber: String(nextContest),
+        drawDate: nextDraw.toISOString(),
+        drawTime: timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday),
         prizeDisplay: prize > 0 ? formatBRL(prize) : "A consultar",
         maxPrize: prize,
         minimumBet: null,
