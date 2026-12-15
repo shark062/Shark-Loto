@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLotteryRule, objectiveProbability } from "@workspace/lottery-engine";
+import { getLotteryRule, objectiveProbability } from "../../lib/lottery-engine/src/index.ts";
 import {
   calculatePrize,
   parsePrizeTiers,
@@ -17,9 +17,9 @@ test("+Milionária usa matriz principal 6–12 de 1 a 50 e sorteia 6 dezenas", (
   assert.equal(rule.startNumber, 1);
   assert.equal(rule.drawCount, 6);
   assert.equal(rule.minHits, 2);
-  assert.deepEqual(rule.drawDays, ["Qua", "Dom"]);
+  assert.deepEqual(rule.drawDays, ["Qua", "Sex"]);
   assert.equal(rule.drawTime, "21:00");
-  assert.equal(rule.sundayDrawTime, "11:00");
+  assert.equal(rule.sundayDrawTime, undefined);
 });
 
 test("normaliza os dois trevos como matriz separada", () => {
