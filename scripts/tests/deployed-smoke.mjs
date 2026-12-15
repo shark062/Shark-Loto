@@ -3,11 +3,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 const base = (process.env.SHARK_LOTO_API_BASE_URL ?? "").replace(/\/$/, "");
 const frontendOrigin = process.env.SHARK_LOTO_FRONTEND_ORIGIN ?? "";
+const timings = {};
 
 assert.ok(base, "SHARK_LOTO_API_BASE_URL is required");
 assert.ok(frontendOrigin, "SHARK_LOTO_FRONTEND_ORIGIN is required");
 
 async function json(path) {
+  const startedAt = performance.now();
   const response = await fetch(`${base}${path}`, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(30_000),
@@ -15,6 +17,7 @@ async function json(path) {
   const body = await response.json().catch(() => null);
   assert.equal(response.status, 200, `${path} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
   assert.ok(body && typeof body === "object", `${path} did not return JSON`);
+  timings[path] = Math.round(performance.now() - startedAt);
   return body;
 }
 
@@ -96,20 +99,24 @@ assert.equal(preflight.headers.get("access-control-allow-origin"), frontendOrigi
 assert.equal(preflight.headers.get("access-control-allow-credentials"), "true", "CORS credentials header missing");
 
 // Frontend HTTP smoke: verify the deployed HTML shell and its main JS/CSS assets.
+const frontendStartedAt = performance.now();
 const frontendResponse = await fetch(frontendOrigin, {
   redirect: "follow",
   signal: AbortSignal.timeout(15_000),
 });
 assert.equal(frontendResponse.status, 200, `frontend returned HTTP ${frontendResponse.status}`);
 const frontendHtml = await frontendResponse.text();
+timings.frontendShellMs = Math.round(performance.now() - frontendStartedAt);
 assert.match(frontendHtml, /<div id="root"><\/div>/i, "frontend root element is missing");
 assert.match(frontendHtml, /<title>\s*Loto Shark/i, "frontend title is missing");
 const frontendAssets = [...frontendHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((match) => match[1]);
 assert.ok(frontendAssets.some((asset) => asset.endsWith(".js")), "frontend JavaScript bundle is missing");
 assert.ok(frontendAssets.some((asset) => asset.endsWith(".css")), "frontend stylesheet is missing");
+const assetsStartedAt = performance.now();
 const assetResponses = await Promise.all(frontendAssets.map((asset) =>
   fetch(new URL(asset, frontendOrigin), { signal: AbortSignal.timeout(15_000) })
 ));
+timings.frontendAssetsMs = Math.round(performance.now() - assetsStartedAt);
 for (let i = 0; i < assetResponses.length; i++) {
   assert.equal(assetResponses[i].status, 200, `frontend asset ${frontendAssets[i]} returned HTTP ${assetResponses[i].status}`);
 }
@@ -191,8 +198,11 @@ assert.equal(trevos.lotteryId, "maismilionaria");
 assert.equal(trevos.matrix, "trevos");
 assert.equal(trevos.frequencies?.length, 6, "Trevo frequency must contain all six trevos");
 
+assert.ok(timings["/api/lotteries/latest-all"] < 15_000, `latest-all API response took ${timings["/api/lotteries/latest-all"]}ms`);
+
 console.log(JSON.stringify({
   status: "passed",
+  timings,
   database: health.checks.database.status,
   frontendHttp: "passed",
   cors: "passed",
