@@ -20,13 +20,13 @@ export type FallbackFormat = 'caixa' | 'superfacil' | 'array' | 'acheconcursos';
 export interface CaixaFallback { name: string; baseUrl: string; timeout: number; path?: (lotteryId: string) => string; format?: FallbackFormat; exactUrl?: boolean; onlyFor?: string[] }
 export const CAIXA_FALLBACKS: CaixaFallback[] = [
   { name: 'caixa-principal',  baseUrl: 'https://servicebus2.caixa.gov.br/portaldeloterias/api', timeout: 10000 },
+  // Para Quina, consulta primeiro a página secundária que já publica o resultado
+  // após a extração; evita aceitar o espelho JSON anterior como se fosse atual.
+  { name: 'acheconcursos',    baseUrl: 'https://www.acheconcursos.com.br/loterias/quina',       timeout: 8000,  format: 'acheconcursos', exactUrl: true, onlyFor: ['quina'] },
   { name: 'superfacil',       baseUrl: 'https://loteria.superfacil.site/api/v1',                    timeout: 10000, path: (id) => `/${id}/ultimo/`, format: 'superfacil' },
   { name: 'loteriasapi',      baseUrl: 'https://loteriasapi.vercel.app/api',                    timeout: 8000  },
   { name: 'loteria-alt',      baseUrl: 'https://loterias-api.vercel.app/api',                   timeout: 8000  },
   { name: 'loteriascaixa',    baseUrl: 'https://loteriascaixa-api.herokuapp.com/api',            timeout: 10000, format: 'array' },
-  // Fallback secundário para a Quina: página atualizada após o sorteio, usada
-  // somente quando os endpoints JSON oficiais/mirrors não entregam concurso novo.
-  { name: 'acheconcursos',    baseUrl: 'https://www.acheconcursos.com.br/loterias/quina',       timeout: 8000,  format: 'acheconcursos', exactUrl: true, onlyFor: ['quina'] },
 ];
 
 const CAIXA_HEADERS = {
@@ -240,8 +240,8 @@ function nextDrawDateStr(rule: EngineLotteryRule, from: Date): string | null {
 }
 
 // Data do sorteio mais recente que já deveria ter sido publicado, segundo o
-// calendário da modalidade (dias de sorteio às drawTime, com 90 min de
-// tolerância para a publicação, evitando falso stale durante a apuração). Serve para detectar mirror desatualizado:
+// calendário da modalidade (dias de sorteio às drawTime, com 45 min de
+// tolerância para a publicação, sem esconder por muito tempo um espelho atrasado). Serve para detectar mirror desatualizado:
 // se o último concurso do mirror é anterior a essa data, o mirror está
 // atrasado e o dado é marcado como desatualizado — nunca apresentado como novo.
 // (Em feriado sem sorteio pode marcar como desatualizado por engano; o dado
@@ -259,9 +259,9 @@ function expectedLatestDrawDate(rule: EngineLotteryRule, now: Date): Date | null
     const drawTime = weekday === 0 && rule.sundayDrawTime ? rule.sundayDrawTime : rule.drawTime;
     const [h, m] = drawTime.split(':').map(Number);
     const drawMinutes = h * 60 + m;
-    // No dia do sorteio, só conta depois do horário + 90 min para permitir
-    // o tempo real de apuração/publicação nos espelhos.
-    if (back === 0 && todayMin < drawMinutes + 90) continue;
+    // No dia do sorteio, só conta depois do horário + 45 min para permitir
+    // a apuração, mas sem tratar um concurso anterior como atual por tempo excessivo.
+    if (back === 0 && todayMin < drawMinutes + 45) continue;
     return cand;
   }
   return null;
