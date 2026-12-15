@@ -16,7 +16,7 @@ if (!connectionString) {
 // host completo ou nome do banco. Usado para impedir que a validação grave no Neon.
 export function getDatabaseTargetInfo(): { provider: "neon" | "render-postgres" | "other-postgres" | "unknown"; resourceId: string | null } {
   try {
-    const hostname = new URL(connectionString).hostname.toLowerCase();
+    const hostname = new URL(connectionString!).hostname.toLowerCase();
     if (hostname.includes("neon.tech") || hostname.includes("neon")) {
       return { provider: "neon", resourceId: null };
     }
