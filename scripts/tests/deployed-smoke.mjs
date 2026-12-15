@@ -50,6 +50,7 @@ for (const id of ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"]
   assert.ok(Number.isInteger(item.contestNumber) && item.contestNumber > 0, `${id} contest number is invalid`);
   assert.ok(Array.isArray(item.drawnNumbers) && item.drawnNumbers.length > 0, `${id} drawn numbers are missing`);
   assert.equal(typeof item.stale, "boolean", `${id} freshness flag is missing`);
+  assert.equal(item.stale, false, `${id} is returning stale data from ${item.source}`);
   assert.ok(typeof item.source === "string" && item.source.length > 0, `${id} source is missing`);
 }
 const plus = byId.get("maismilionaria");
