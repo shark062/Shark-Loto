@@ -1033,16 +1033,19 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   }
 
   const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
-  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"].includes(lotteryId) ? "engine" : strategy;
-  // A +Milionária permite no máximo 12 dezenas na matriz principal; não
-  // aceitar nem truncar silenciosamente pedidos acima do limite oficial.
-  if (lotteryId === "maismilionaria" && numbersCount != null && numbersCount > lottery.maxNumbers) {
-    res.status(400).json({ message: "A +Milionária permite de 6 a 12 dezenas na matriz principal." });
+  // Formatos com universo zero ou posições independentes não podem passar
+  // pelo Shark legado, que pressupõe dezenas distintas no intervalo 1..N.
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria", "lotomania", "supersete"].includes(lotteryId) ? "engine" : strategy;
+  // A quantidade solicitada deve respeitar exatamente os limites da modalidade.
+  // Nunca truncar nem elevar silenciosamente uma aposta pedida pelo usuário.
+  const requestedQty = numbersCount ?? lottery.minNumbers;
+  if (requestedQty < lottery.minNumbers || requestedQty > lottery.maxNumbers) {
+    res.status(400).json({
+      message: `A ${lottery.displayName} permite apostas de ${lottery.minNumbers} a ${lottery.maxNumbers} dezenas.`,
+    });
     return;
   }
-  // Nas demais modalidades mantém-se o comportamento histórico do motor.
-  const maxQty = lotteryId === "maismilionaria" ? lottery.maxNumbers : lottery.totalNumbers;
-  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), maxQty);
+  const qty = requestedQty;
   const modeCheck = sanitizeCheckMode(lotteryId, qty, checkMode, ticketValue);
   if ("error" in modeCheck) {
     res.status(400).json({ message: modeCheck.error });
