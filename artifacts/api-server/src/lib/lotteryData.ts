@@ -507,7 +507,7 @@ function buildUolQuinaUrl(contest: number, date: Date): string {
   const monthName = months[month - 1];
   return 'https://noticias.uol.com.br/ultimas-noticias/redacao/' +
     year + '/' + String(month).padStart(2, '0') + '/' + String(day).padStart(2, '0') +
-    '/quina-concurso-' + contest + '-sorteio-' + day + '-de-' + monthName + '.amp.htm';
+    '/quina-concurso-' + contest + '-sorteio-' + day + '-de-' + monthName + '.ghtm';
 }
 
 // Reserva do concurso especial: nem toda fonte expõe
