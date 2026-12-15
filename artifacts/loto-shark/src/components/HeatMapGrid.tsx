@@ -178,15 +178,15 @@ export default function HeatMapGrid({
             </div>
             <div className="min-w-0 rounded-xl border border-yellow-500/20 bg-yellow-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-amber-400">{warmCount}</div>
-              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Mornos</div>
+              <div className="mt-0.5 break-words text-[10px] text-muted-foreground sm:text-xs">Mornos</div>
             </div>
             <div className="min-w-0 rounded-xl border border-blue-500/20 bg-blue-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-primary">{coldCount}</div>
-              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Frios</div>
+              <div className="mt-0.5 break-words text-[10px] text-muted-foreground sm:text-xs">Frios</div>
             </div>
             <div className="min-w-0 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-amber-400">{overdueCount}</div>
-              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Atrasadas</div>
+              <div className="mt-0.5 break-words text-[10px] text-muted-foreground sm:text-xs">Atrasadas</div>
             </div>
           </div>
         )}
