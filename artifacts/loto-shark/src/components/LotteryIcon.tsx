@@ -1,68 +1,129 @@
 import { useId } from "react";
 
-/**
- * Ícone oficial das modalidades da Caixa: o trevo de 4 pétalas em forma de
- * coração (pontas voltadas pro centro, alternando branco e tom claro da cor
- * da modalidade) sobre tile na cor oficial dela, renderizado em estilo 4D
- * (volume, sombra e brilho).
- *
- * Qualidade máxima em qualquer tamanho/densidade:
- * - Vetor puro em grade fina (viewBox 256) com curvas de alta precisão —
- *   nítido de 18px a telas retina, sem serrilhado nem borrão.
- * - Sem filtros SVG (feDropShadow rasteriza e "treme"/borra no celular):
- *   sombra e volume são formas vetoriais (silhuetas deslocadas + brilhos).
- * - shapeRendering="geometricPrecision" e gradientes multi-stop suaves.
- *
- * Mega da Virada: trevo verde da Mega-Sena com pétalas douradas.
- */
+type ReferenceIcon = {
+  color: string;
+  symbol: "clover" | "grid" | "5" | "6" | "T" | "star" | "7" | "+M" | "horseshoe";
+};
 
-const OFFICIAL_COLORS: Record<string, string> = {
-  megasena: "#009444",
-  lotofacil: "#930089",
-  quina: "#260085",
-  lotomania: "#F78100",
-  duplasena: "#A61324",
-  timemania: "#00A859",
-  diadesorte: "#CB852B",
-  supersete: "#8DC63F",
-  milionaria: "#2E3078",
-  maismilionaria: "#2E3078",
-  loteca: "#009444",
-  // Identidade visual das modalidades alternativas.
-  super6: "#38BDF8",
-  super5: "#FB923C",
-  lotinha: "#A3E635",
-  chispaloto: "#E879F9",
+// Símbolos e cores seguem a referência visual enviada: cada modalidade tem
+// um emblema próprio. O restante da interface (cards, títulos e navegação)
+// permanece inalterado.
+const REFERENCE_ICONS: Record<string, ReferenceIcon> = {
+  megasena: { color: "#00C853", symbol: "clover" },
+  lotofacil: { color: "#A000D8", symbol: "grid" },
+  quina: { color: "#087BFF", symbol: "5" },
+  lotomania: { color: "#F58A00", symbol: "6" },
+  timemania: { color: "#00C7D4", symbol: "T" },
+  diadesorte: { color: "#F6B900", symbol: "star" },
+  supersete: { color: "#22C55E", symbol: "7" },
+  maismilionaria: { color: "#5724D8", symbol: "+M" },
+  super6: { color: "#F01822", symbol: "6" },
+  super5: { color: "#087BFF", symbol: "5" },
+  lotinha: { color: "#E81791", symbol: "star" },
+  chispaloto: { color: "#E8A000", symbol: "horseshoe" },
 };
 
 const FALLBACK_COLOR = "#009444";
 
-/** Mistura a cor com branco (amt 0..1) para o tom claro da pétala. */
-function lighten(hex: string, amt: number): string {
+function lighten(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1), 16);
-  const r = Math.round(((n >> 16) & 255) + (255 - ((n >> 16) & 255)) * amt);
-  const g = Math.round(((n >> 8) & 255) + (255 - ((n >> 8) & 255)) * amt);
-  const b = Math.round((n & 255) + (255 - (n & 255)) * amt);
+  const r = Math.round(((n >> 16) & 255) + (255 - ((n >> 16) & 255)) * amount);
+  const g = Math.round(((n >> 8) & 255) + (255 - ((n >> 8) & 255)) * amount);
+  const b = Math.round((n & 255) + (255 - (n & 255)) * amount);
   return `rgb(${r},${g},${b})`;
 }
 
-/** Escurece a cor (amt 0..1) para a base do gradiente do tile. */
-function darken(hex: string, amt: number): string {
+function darken(hex: string, amount: number): string {
   const n = parseInt(hex.slice(1), 16);
-  const r = Math.round(((n >> 16) & 255) * (1 - amt));
-  const g = Math.round(((n >> 8) & 255) * (1 - amt));
-  const b = Math.round((n & 255) * (1 - amt));
+  const r = Math.round(((n >> 16) & 255) * (1 - amount));
+  const g = Math.round(((n >> 8) & 255) * (1 - amount));
+  const b = Math.round((n & 255) * (1 - amount));
   return `rgb(${r},${g},${b})`;
 }
 
-// Pétala-coração com a ponta na origem e o corpo subindo (-y), em grade
-// fina de 256; girada em 45°/135°/225°/315° forma o trevo com as pontas
-// pro centro. Pétala grande e cheia, ocupando ~76% do tile, como na
-// referência aprovada (trevo bem definido, não pequeno nem lavado).
-const PETAL_PATH =
-  "M0 0 C-5.6 -24 -36 -33 -44 -56 C-50 -79 -31 -98 -15 -91.5 " +
-  "C-5.4 -87.4 0 -79 0 -69 C0 -79 5.4 -87.4 15 -91.5 " +
-  "C31 -98 50 -79 44 -56 C36 -33 5.6 -24 0 0 Z";
+function LotterySymbol({ symbol, uid, color }: { symbol: ReferenceIcon["symbol"]; uid: string; color: string }) {
+  const shine = lighten(color, 0.72);
+  if (symbol === "clover") {
+    return (
+      <g fill={shine} stroke="#D7FFE3" strokeWidth="3" strokeOpacity=".8">
+        <ellipse cx="103" cy="91" rx="29" ry="43" transform="rotate(-38 103 91)" />
+        <ellipse cx="153" cy="91" rx="29" ry="43" transform="rotate(38 153 91)" />
+        <ellipse cx="103" cy="141" rx="29" ry="43" transform="rotate(38 103 141)" />
+        <ellipse cx="153" cy="141" rx="29" ry="43" transform="rotate(-38 153 141)" />
+        <path d="M128 119 C119 151 138 174 111 204" fill="none" stroke="#A7FFB9" strokeWidth="8" strokeLinecap="round" />
+      </g>
+    );
+  }
+  if (symbol === "grid") {
+    return (
+      <g transform="rotate(-12 128 128)">
+        <rect x="48" y="69" width="160" height="118" rx="9" fill="#FFF9FF" stroke="#4A145B" strokeWidth="7" />
+        {Array.from({ length: 15 }, (_, i) => {
+          const col = i % 5;
+          const row = Math.floor(i / 5);
+          return (
+            <g key={i}>
+              <rect x={54 + col * 30} y={75 + row * 36} width="28" height="33" rx="3" fill="#FFFFFF" stroke="#6D3A7A" strokeWidth="1.5" />
+              <text x={68 + col * 30} y={98 + row * 36} textAnchor="middle" fontSize="20" fontWeight="900" fill="#29122F">{i + 1}</text>
+            </g>
+          );
+        })}
+      </g>
+    );
+  }
+  if (symbol === "star") {
+    return (
+      <g>
+        <path d="M128 34 L151 91 L213 95 L165 135 L181 197 L128 163 L75 197 L91 135 L43 95 L105 91 Z"
+          fill={shine} stroke="#FFF2B2" strokeWidth="8" strokeLinejoin="round" />
+        <path d="M128 62 L145 105 L190 108 L155 137 L166 179 L128 155 L90 179 L101 137 L66 108 L111 105 Z"
+          fill="none" stroke="#FFFFFF" strokeOpacity=".55" strokeWidth="4" />
+        <g fill="#20E65A" stroke="#B7FF83" strokeWidth="2">
+          <ellipse cx="115" cy="118" rx="13" ry="19" transform="rotate(-35 115 118)" />
+          <ellipse cx="141" cy="118" rx="13" ry="19" transform="rotate(35 141 118)" />
+          <ellipse cx="115" cy="143" rx="13" ry="19" transform="rotate(35 115 143)" />
+          <ellipse cx="141" cy="143" rx="13" ry="19" transform="rotate(-35 141 143)" />
+        </g>
+      </g>
+    );
+  }
+  if (symbol === "horseshoe") {
+    return (
+      <g>
+        <path d="M72 55 C55 55 45 68 49 88 L69 181 C73 201 91 214 111 208 L111 176 C102 178 96 173 94 164 L78 91 C77 85 80 81 86 81 L170 81 C176 81 179 85 178 91 L162 164 C160 173 154 178 145 176 L145 208 C165 214 183 201 187 181 L207 88 C211 68 201 55 184 55 Z"
+          fill={shine} stroke="#FFF0A6" strokeWidth="8" strokeLinejoin="round" />
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <g key={i} fill="#9A5A00" stroke="#FFE7A0" strokeWidth="3">
+            <circle cx={68 + i * 3} cy={89 + i * 16} r="5" />
+            <circle cx={188 - i * 3} cy={89 + i * 16} r="5" />
+          </g>
+        ))}
+        <g fill="#20E65A">
+          <ellipse cx="115" cy="116" rx="13" ry="19" transform="rotate(-35 115 116)" />
+          <ellipse cx="141" cy="116" rx="13" ry="19" transform="rotate(35 141 116)" />
+          <ellipse cx="115" cy="142" rx="13" ry="19" transform="rotate(35 115 142)" />
+          <ellipse cx="141" cy="142" rx="13" ry="19" transform="rotate(-35 141 142)" />
+        </g>
+      </g>
+    );
+  }
+  const label = symbol === "T" ? "T" : symbol;
+  return (
+    <g>
+      <text x="132" y="163" textAnchor="middle" fontSize={symbol === "+M" ? "104" : "154"}
+        fontWeight="900" fontStyle="italic" letterSpacing="-7"
+        fill={shine} stroke="#FFFFFF" strokeWidth="4" paintOrder="stroke"
+        style={{ filter: `drop-shadow(5px 8px 2px ${darken(color, 0.65)})` }}>{label}</text>
+      <path d="M67 75 Q105 49 174 62" fill="none" stroke="#FFFFFF" strokeOpacity=".7" strokeWidth="7" strokeLinecap="round" />
+      <g fill="#20E65A" stroke="#A7FF7B" strokeWidth="2">
+        <ellipse cx="172" cy="166" rx="13" ry="18" transform="rotate(35 172 166)" />
+        <ellipse cx="195" cy="166" rx="13" ry="18" transform="rotate(-35 195 166)" />
+        <ellipse cx="172" cy="189" rx="13" ry="18" transform="rotate(-35 172 189)" />
+        <ellipse cx="195" cy="189" rx="13" ry="18" transform="rotate(35 195 189)" />
+      </g>
+    </g>
+  );
+}
 
 export default function LotteryIcon({
   lotteryId,
@@ -74,139 +135,74 @@ export default function LotteryIcon({
   className?: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const isVirada = lotteryId === "mega-da-virada";
-  const base = isVirada ? OFFICIAL_COLORS.megasena : OFFICIAL_COLORS[lotteryId] ?? FALLBACK_COLOR;
-  const light = lighten(base, 0.42);
-  const petalAlt = isVirada ? "#D9A93B" : light;
-  const petalEdge = isVirada ? "rgba(122,90,10,0.45)" : darken(base, 0.28);
+  const reference = REFERENCE_ICONS[lotteryId];
 
-  const petals = [45, 135, 225, 315].map((deg, i) => ({
-    deg,
-    fill: i % 2 === 0 ? `url(#petalLight-${uid})` : `url(#petalWhite-${uid})`,
-  }));
-
-  // Identidade exclusiva da +Milionária: trevo verde neon em medalhão de vidro,
-  // com aro ciano/roxo e detalhe dourado, alinhado à identidade visual do Shark-Loto.
-  if (lotteryId === "maismilionaria") {
+  // As 12 modalidades da referência usam esferas e símbolos próprios.
+  // Mantém os ícones legados das demais modalidades sem alterar seus IDs.
+  if (reference) {
+    const color = reference.color;
     return (
       <svg width={size} height={size} viewBox="0 0 256 256" className={className}
-        role="img" aria-hidden="true" shapeRendering="geometricPrecision"
+        role="img" aria-label={lotteryId} shapeRendering="geometricPrecision"
         style={{ flexShrink: 0, display: "block" }} data-lottery-icon={lotteryId}>
         <defs>
-          <radialGradient id={`plus-glass-${uid}`} cx="30%" cy="18%" r="85%">
-            <stop offset="0%" stopColor="#18334A" />
-            <stop offset="58%" stopColor="#071421" />
-            <stop offset="100%" stopColor="#020711" />
+          <radialGradient id={`orb-${uid}`} cx="30%" cy="17%" r="86%">
+            <stop offset="0%" stopColor={lighten(color, 0.55)} />
+            <stop offset="42%" stopColor={color} />
+            <stop offset="100%" stopColor={darken(color, 0.62)} />
           </radialGradient>
-          <linearGradient id={`plus-ring-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#22E8F5" />
-            <stop offset="48%" stopColor="#8B5CF6" />
-            <stop offset="78%" stopColor="#E9B949" />
-            <stop offset="100%" stopColor="#22E8F5" />
+          <linearGradient id={`rim-${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".95" />
+            <stop offset="28%" stopColor={lighten(color, 0.7)} />
+            <stop offset="62%" stopColor={darken(color, 0.12)} />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity=".72" />
           </linearGradient>
-          <linearGradient id={`plus-leaf-${uid}`} x1="0" y1="0" x2="0.8" y2="1">
-            <stop offset="0%" stopColor="#A7FF65" />
-            <stop offset="48%" stopColor="#20E65A" />
-            <stop offset="100%" stopColor="#008C35" />
-          </linearGradient>
+          <radialGradient id={`glass-${uid}`} cx="28%" cy="15%" r="78%">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".62" />
+            <stop offset="35%" stopColor="#FFFFFF" stopOpacity=".13" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </radialGradient>
         </defs>
-        <circle cx="128" cy="128" r="119" fill={`url(#plus-glass-${uid})`} stroke={`url(#plus-ring-${uid})`} strokeWidth="7" />
-        <circle cx="128" cy="128" r="108" fill="none" stroke="#A7D9E8" strokeOpacity=".2" strokeWidth="2" />
-        <g fill={`url(#plus-leaf-${uid})`} stroke="#8CFF5D" strokeWidth="2.5" style={{ filter: "drop-shadow(0 0 7px rgba(30,255,90,.8))" }}>
-          <ellipse cx="94" cy="91" rx="29" ry="38" transform="rotate(-38 94 91)" />
-          <ellipse cx="162" cy="91" rx="29" ry="38" transform="rotate(38 162 91)" />
-          <ellipse cx="94" cy="151" rx="29" ry="38" transform="rotate(38 94 151)" />
-          <ellipse cx="162" cy="151" rx="29" ry="38" transform="rotate(-38 162 151)" />
-        </g>
-        <path d="M128 119 C121 151 137 177 111 204" fill="none" stroke="#8CFF45" strokeWidth="8" strokeLinecap="round" />
-        <path d="M42 54 Q82 20 132 24" fill="none" stroke="#FFFFFF" strokeOpacity=".22" strokeWidth="5" strokeLinecap="round" />
+        <circle cx="128" cy="128" r="119" fill={`url(#orb-${uid})`} stroke={`url(#rim-${uid})`} strokeWidth="8" />
+        <circle cx="128" cy="128" r="108" fill="none" stroke="#FFFFFF" strokeOpacity=".25" strokeWidth="3" />
+        <ellipse cx="91" cy="48" rx="48" ry="15" fill="#FFFFFF" opacity=".18" transform="rotate(-28 91 48)" />
+        <g><LotterySymbol symbol={reference.symbol} uid={uid} color={color} /></g>
+        <circle cx="128" cy="128" r="115" fill={`url(#glass-${uid})`} pointerEvents="none" />
+        <path d="M43 75 Q58 35 112 25" fill="none" stroke="#FFFFFF" strokeOpacity=".72" strokeWidth="7" strokeLinecap="round" />
+        <path d="M164 225 Q211 205 225 158" fill="none" stroke="#FFFFFF" strokeOpacity=".2" strokeWidth="4" strokeLinecap="round" />
       </svg>
     );
   }
 
+  const isVirada = lotteryId === "mega-da-virada";
+  const legacyColors: Record<string, string> = {
+    megasena: "#009444", lotofacil: "#930089", quina: "#260085",
+    lotomania: "#F78100", duplasena: "#A61324", timemania: "#00A859",
+    diadesorte: "#CB852B", supersete: "#8DC63F", milionaria: "#2E3078",
+    maismilionaria: "#2E3078", loteca: "#009444",
+  };
+  const base = isVirada ? "#009444" : legacyColors[lotteryId] ?? FALLBACK_COLOR;
+  const light = lighten(base, 0.42);
+  const petals = [45, 135, 225, 315];
+
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 256 256"
-      className={className}
-      role="img"
-      aria-hidden="true"
-      shapeRendering="geometricPrecision"
-      style={{ flexShrink: 0, display: "block" }}
-      data-lottery-icon={lotteryId}
-    >
+    <svg width={size} height={size} viewBox="0 0 256 256" className={className}
+      role="img" aria-hidden="true" shapeRendering="geometricPrecision"
+      style={{ flexShrink: 0, display: "block" }} data-lottery-icon={lotteryId}>
       <defs>
-        <linearGradient id={`tile-${uid}`} x1="0" y1="0" x2="0.65" y2="1">
+        <linearGradient id={`legacy-tile-${uid}`} x1="0" y1="0" x2=".65" y2="1">
           <stop offset="0%" stopColor={lighten(base, 0.2)} />
-          <stop offset="35%" stopColor={lighten(base, 0.07)} />
-          <stop offset="62%" stopColor={base} />
+          <stop offset="55%" stopColor={base} />
           <stop offset="100%" stopColor={darken(base, 0.24)} />
         </linearGradient>
-        {/* Tom claro saturado: bem distinto do branco, como na referência */}
-        <linearGradient id={`petalLight-${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={isVirada ? "#F7E08B" : lighten(base, 0.62)} />
-          <stop offset="50%" stopColor={isVirada ? "#EBC65E" : lighten(base, 0.42)} />
-          <stop offset="100%" stopColor={petalAlt} />
-        </linearGradient>
-        <linearGradient id={`petalWhite-${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="60%" stopColor={isVirada ? "#FFF6DC" : lighten(base, 0.93)} />
-          <stop offset="100%" stopColor={isVirada ? "#F6E7BC" : lighten(base, 0.85)} />
-        </linearGradient>
-        <radialGradient id={`sheen-${uid}`} cx="0.3" cy="0.16" r="0.8">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.26" />
-          <stop offset="40%" stopColor="#ffffff" stopOpacity="0.09" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`goldRing-${uid}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F6E27A" />
-          <stop offset="45%" stopColor="#D4AF37" />
-          <stop offset="75%" stopColor="#B8912A" />
-          <stop offset="100%" stopColor="#F1D97E" />
-        </linearGradient>
       </defs>
-
-      {/* Tile na cor oficial, com aro dourado fino */}
-      <rect x="6" y="6" width="244" height="244" rx="60" fill={`url(#tile-${uid})`} />
-      <rect
-        x="6" y="6" width="244" height="244" rx="60" fill="none"
-        stroke={`url(#goldRing-${uid})`} strokeOpacity="0.9" strokeWidth="5"
-      />
-      <rect
-        x="13" y="13" width="230" height="230" rx="54" fill="none"
-        stroke="#ffffff" strokeOpacity="0.22" strokeWidth="2.4"
-      />
-
-      {/* Sombra vetorial do trevo (sem filtro: nada rasteriza nem treme) */}
-      <g opacity="0.28">
-        {petals.map(({ deg }) => (
-          <path
-            key={`s-${deg}`}
-            d={PETAL_PATH}
-            fill="#000000"
-            transform={`translate(128 135) rotate(${deg})`}
-          />
+      <rect x="6" y="6" width="244" height="244" rx="60" fill={`url(#legacy-tile-${uid})`} stroke="#D4AF37" strokeWidth="5" />
+      <g transform="translate(128 128)" fill={light} stroke="#FFFFFF" strokeOpacity=".65" strokeWidth="3">
+        {petals.map((deg) => (
+          <path key={deg} d="M0 0 C-5 -24 -36 -33 -44 -56 C-50 -79 -31 -98 -15 -91 C-5 -87 0 -79 0 -69 C0 -79 5 -87 15 -91 C31 -98 50 -79 44 -56 C36 -33 5 -24 0 0 Z" transform={`rotate(${deg})`} />
         ))}
       </g>
-
-      {/* Trevo: 4 pétalas-coração com volume e brilho 4D por pétala */}
-      {petals.map(({ deg, fill }) => (
-        <g key={deg} transform={`translate(128 128) rotate(${deg})`}>
-          <path
-            d={PETAL_PATH}
-            fill={fill}
-            stroke={petalEdge}
-            strokeOpacity="0.45"
-            strokeWidth="2.6"
-            strokeLinejoin="round"
-          />
-          <ellipse cx="-13" cy="-66" rx="13" ry="20" fill="#ffffff" opacity="0.32" transform="rotate(-18 -13 -66)" />
-        </g>
-      ))}
-
-      {/* Brilho de vidro sobre o tile */}
-      <rect x="6" y="6" width="244" height="244" rx="60" fill={`url(#sheen-${uid})`} pointerEvents="none" />
+      <ellipse cx="82" cy="48" rx="45" ry="12" fill="#FFFFFF" opacity=".24" transform="rotate(-25 82 48)" />
     </svg>
   );
 }
