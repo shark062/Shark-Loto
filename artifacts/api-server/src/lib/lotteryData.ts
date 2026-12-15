@@ -16,7 +16,7 @@ const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
 // 4 - API alternativa loteria-alt (Vercel)
 // 5 - Mirror loteriascaixa (Heroku, devolve o histórico em array; usa-se o
 //     concurso mais recente — formato próprio, adaptado em fetchLatestDraw)
-export type FallbackFormat = 'caixa' | 'superfacil' | 'array' | 'acheconcursos' | 'heroku';
+export type FallbackFormat = 'caixa' | 'superfacil' | 'array' | 'acheconcursos' | 'heroku' | 'riodepremios';
 export interface CaixaFallback { name: string; baseUrl: string; timeout: number; path?: (lotteryId: string) => string; format?: FallbackFormat; exactUrl?: boolean; onlyFor?: string[] }
 export const CAIXA_FALLBACKS: CaixaFallback[] = [
   { name: 'caixa-principal',  baseUrl: 'https://servicebus2.caixa.gov.br/portaldeloterias/api', timeout: 10000 },
@@ -31,6 +31,10 @@ export const CAIXA_FALLBACKS: CaixaFallback[] = [
   { name: 'loteriasapi',      baseUrl: 'https://loteriasapi.vercel.app/api',                    timeout: 8000  },
   { name: 'loteria-alt',      baseUrl: 'https://loterias-api.vercel.app/api',                   timeout: 8000  },
   { name: 'loteriascaixa',    baseUrl: 'https://loteriascaixa-api.herokuapp.com/api',            timeout: 10000, format: 'array' },
+  // Espelho editorial secundário para Super Sete. Só é aceito quando a data
+  // coincide com o último sorteio previsto no calendário; a origem permanece
+  // identificada como terceira parte, nunca como CAIXA oficial.
+  { name: 'riodepremios-super-sete', baseUrl: 'https://www.riodepremios.com.br/super-sete/', timeout: 4000, format: 'riodepremios', exactUrl: true, onlyFor: ['supersete'] },
 ];
 
 const CAIXA_HEADERS = {
@@ -404,6 +408,49 @@ export function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<s
   };
 }
 
+/** Adapta a página secundária do Rio de Prêmios para Super Sete.
+ *  A origem é identificada como terceiro, e o fetchLatestDraw só aceita
+ *  resultado fresco se a data corresponder ao calendário oficial.
+ */
+export function adaptRioDePremiosSuperSete(html: string): Record<string, unknown> | null {
+  if (!html || html.length < 1000) return null;
+  const text = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+  const match = /Super Sete\s+Concurso\s+(\d+)\s*[·-]\s*(\d{2}\/\d{2}\/\d{4})\s+Acumulou!?\s+(\d)\s+(\d)\s+(\d)\s+(\d)\s+(\d)\s+(\d)\s+(\d)/i.exec(text);
+  if (!match) return null;
+  const contest = Number(match[1]);
+  const numbers = match.slice(3, 10).map(Number);
+  if (!Number.isInteger(contest) || contest <= 0 || numbers.length !== 7 ||
+      numbers.some((number) => !Number.isInteger(number) || number < 0 || number > 9)) return null;
+
+  const nextMatch = /Próximo concurso\s*:?\s*Concurso\s+(\d+)/i.exec(text);
+  const prizeMatch = /Próximo concurso[\s\S]{0,260}?prêmio estimado(?: em)?\s+R\$\s*([\d.,]+)\s*(milhões?|mil)?/i.exec(text);
+  let estimatedPrize: number | undefined;
+  if (prizeMatch) {
+    const amount = Number(prizeMatch[1].replace(/\./g, "").replace(",", "."));
+    const unit = (prizeMatch[2] ?? "").toLowerCase();
+    if (Number.isFinite(amount) && amount > 0) {
+      estimatedPrize = amount * (unit.startsWith("milh") ? 1_000_000 : unit === "mil" ? 1_000 : 1);
+    }
+  }
+  return {
+    numero: contest,
+    dezenas: numbers.map(String),
+    dataApuracao: match[2],
+    acumulado: true,
+    ...(estimatedPrize ? { valorEstimadoProximoConcurso: estimatedPrize } : {}),
+    numeroConcursoProximo: nextMatch && Number(nextMatch[1]) > contest ? Number(nextMatch[1]) : contest + 1,
+  };
+}
+
 /** Adapta o objeto JSON do endpoint Heroku /{loteria}/latest. */
 export function adaptHerokuLatest(raw: unknown, rule?: EngineLotteryRule): Record<string, unknown> | null {
   return adaptArrayDraw([raw], rule);
@@ -594,7 +641,7 @@ async function fetchLatestDrawInternal(
     if (fb.onlyFor && !fb.onlyFor.includes(lotteryId)) continue;
     const sourceId = lotteryId === "maismilionaria" ? "maismilionaria" : lotteryId;
     const url = fb.exactUrl ? fb.baseUrl : fb.path ? `${fb.baseUrl}${fb.path(sourceId)}` : `${fb.baseUrl}/${sourceId}`;
-    const raw = fb.format === 'acheconcursos'
+    const raw = fb.format === 'acheconcursos' || fb.format === 'riodepremios'
       ? await tryFetchText(url, fb.timeout)
       : await tryFetchCaixa(url, fb.timeout);
     if (!raw) {
@@ -603,6 +650,8 @@ async function fetchLatestDrawInternal(
     }
     if (fb.format === 'acheconcursos') {
       data = adaptAcheConcursosQuina(raw as string);
+    } else if (fb.format === 'riodepremios') {
+      data = adaptRioDePremiosSuperSete(raw as string);
     } else if (fb.format === 'heroku') {
       data = adaptHerokuLatest(raw, rule);
     } else if (fb.format === 'superfacil') {
