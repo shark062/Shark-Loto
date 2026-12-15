@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { HealthCheckResponse } from "@workspace/api-zod";
-import { pool } from "@workspace/db";
+import { getDatabaseTargetInfo, pool } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -12,6 +12,9 @@ router.get("/healthz", (_req, res) => {
 router.get("/health", async (_req: Request, res: Response) => {
   const startedAt = new Date().toISOString();
   const checks: Record<string, { status: "ok" | "error"; detail?: string }> = {};
+  const deployBranch = process.env.RENDER_GIT_BRANCH;
+  const isValidation = Boolean(deployBranch && deployBranch !== "main");
+  const databaseTarget = getDatabaseTargetInfo();
 
   let dbOk = false;
 
@@ -21,6 +24,12 @@ router.get("/health", async (_req: Request, res: Response) => {
       await client.query("SELECT 1");
       dbOk = true;
       checks.database = { status: "ok" };
+      checks.databaseTarget = {
+        status: !isValidation || databaseTarget.provider === "render-postgres" ? "ok" : "error",
+        detail: databaseTarget.resourceId
+          ? `${databaseTarget.provider} (${databaseTarget.resourceId})`
+          : databaseTarget.provider,
+      };
 
       const tablesResult = await client.query(`
         SELECT table_name
@@ -72,7 +81,6 @@ router.get("/health", async (_req: Request, res: Response) => {
 
   const allOk = Object.values(checks).every((c) => c.status === "ok");
   const httpStatus = allOk ? 200 : 503;
-  const deployBranch = process.env.RENDER_GIT_BRANCH;
   const environment = deployBranch
     ? (deployBranch === "main" ? "production" : "validation")
     : process.env.NODE_ENV ?? "unknown";
