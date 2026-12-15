@@ -21,8 +21,12 @@ async function json(path) {
 const health = await json("/api/health");
 assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JSON.stringify(health.checks)}`);
 assert.equal(health.checks?.database?.status, "ok", "PostgreSQL connection failed");
-assert.equal(health.checks?.["table:user_games"]?.status, "ok", "user_games table missing");
-assert.equal(health.checks?.["table:ai_providers"]?.status, "ok", "ai_providers table missing");
+for (const table of [
+  "users", "user_games", "ai_providers", "app_settings", "meta_feedback",
+  "draw_history", "learning_state", "learning_events", "learning_probes", "user_ai_keys",
+]) {
+  assert.equal(health.checks?.[`table:${table}`]?.status, "ok", `${table} table missing`);
+}
 
 // Browser cross-origin preflight must allow the deployed frontend.
 const preflight = await fetch(`${base}/api/lotteries/latest-all`, {
