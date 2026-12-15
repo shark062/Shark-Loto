@@ -1,13 +1,12 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
 type ReferenceIcon = {
   color: string;
   symbol: "clover" | "grid" | "5" | "6" | "T" | "star" | "7" | "+M" | "horseshoe";
 };
 
-// Símbolos e cores seguem a referência visual enviada: cada modalidade tem
-// um emblema próprio. O restante da interface (cards, títulos e navegação)
-// permanece inalterado.
+// Os 12 emblemas da arte de referência. Dupla Sena mantém o ícone legado,
+// pois não existe uma 13ª célula nessa composição.
 const REFERENCE_ICONS: Record<string, ReferenceIcon> = {
   megasena: { color: "#00C853", symbol: "clover" },
   lotofacil: { color: "#A000D8", symbol: "grid" },
@@ -51,31 +50,42 @@ export default function LotteryIcon({
   className?: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const [spriteFailed, setSpriteFailed] = useState(false);
   const reference = REFERENCE_ICONS[lotteryId];
 
-  // As 12 modalidades da referência usam esferas e símbolos próprios.
-  // Mantém os ícones legados das demais modalidades sem alterar seus IDs.
-  if (reference) {
+  // Pré-carrega o mesmo arquivo usado no sprite CSS. Diferente de
+  // background-image isolado, <img> permite detectar 404/arquivo inválido
+  // e trocar para o SVG visível em vez de deixar o espaço do emblema vazio.
+  if (reference && !spriteFailed) {
     const index = Object.keys(REFERENCE_ICONS).indexOf(lotteryId);
     const col = index % 4;
     const row = Math.floor(index / 4);
     return (
-      <span
-        role="img"
-        aria-label={lotteryId}
-        className={className}
-        data-lottery-icon={lotteryId}
-        style={{
-          display: "inline-block",
-          flexShrink: 0,
-          width: size,
-          height: size,
-          backgroundImage: "url(/lottery-icons-sprite.webp)",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "400% 300%",
-          backgroundPosition: `${(col / 3) * 100}% ${(row / 2) * 100}%`,
-        }}
-      />
+      <>
+        <img
+          src="/lottery-icons-sprite.webp"
+          alt=""
+          aria-hidden="true"
+          style={{ display: "none" }}
+          onError={() => setSpriteFailed(true)}
+        />
+        <span
+          role="img"
+          aria-label={lotteryId}
+          className={className}
+          data-lottery-icon={lotteryId}
+          style={{
+            display: "inline-block",
+            flexShrink: 0,
+            width: size,
+            height: size,
+            backgroundImage: "url(/lottery-icons-sprite.webp)",
+            backgroundRepeat: "no-repeat",
+            backgroundSize: "400% 300%",
+            backgroundPosition: `${(col / 3) * 100}% ${(row / 2) * 100}%`,
+          }}
+        />
+      </>
     );
   }
 
@@ -86,13 +96,14 @@ export default function LotteryIcon({
     diadesorte: "#CB852B", supersete: "#8DC63F", milionaria: "#2E3078",
     maismilionaria: "#2E3078", loteca: "#009444",
   };
-  const base = isVirada ? "#009444" : legacyColors[lotteryId] ?? FALLBACK_COLOR;
+  const base = isVirada ? "#009444" : legacyColors[lotteryId] ?? reference?.color ?? FALLBACK_COLOR;
   const light = lighten(base, 0.42);
   const petals = [45, 135, 225, 315];
+  const symbol = reference?.symbol;
 
   return (
     <svg width={size} height={size} viewBox="0 0 256 256" className={className}
-      role="img" aria-hidden="true" shapeRendering="geometricPrecision"
+      role="img" aria-label={lotteryId} shapeRendering="geometricPrecision"
       style={{ flexShrink: 0, display: "block" }} data-lottery-icon={lotteryId}>
       <defs>
         <linearGradient id={`legacy-tile-${uid}`} x1="0" y1="0" x2=".65" y2="1">
@@ -102,11 +113,17 @@ export default function LotteryIcon({
         </linearGradient>
       </defs>
       <rect x="6" y="6" width="244" height="244" rx="60" fill={`url(#legacy-tile-${uid})`} stroke="#D4AF37" strokeWidth="5" />
-      <g transform="translate(128 128)" fill={light} stroke="#FFFFFF" strokeOpacity=".65" strokeWidth="3">
-        {petals.map((deg) => (
-          <path key={deg} d="M0 0 C-5 -24 -36 -33 -44 -56 C-50 -79 -31 -98 -15 -91 C-5 -87 0 -79 0 -69 C0 -79 5 -87 15 -91 C31 -98 50 -79 44 -56 C36 -33 5 -24 0 0 Z" transform={`rotate(${deg})`} />
-        ))}
-      </g>
+      {symbol === "clover" || !symbol ? (
+        <g transform="translate(128 128)" fill={light} stroke="#FFFFFF" strokeOpacity=".65" strokeWidth="3">
+          {petals.map((deg) => (
+            <path key={deg} d="M0 0 C-5 -24 -36 -33 -44 -56 C-50 -79 -31 -98 -15 -91 C-5 -87 0 -79 0 -69 C0 -79 5 -87 15 -91 C31 -98 50 -79 44 -56 C36 -33 5 -24 0 0 Z" transform={`rotate(${deg})`} />
+          ))}
+        </g>
+      ) : (
+        <g fill="#FFFFFF" stroke="#FFFFFF" strokeWidth="2" textAnchor="middle" dominantBaseline="central">
+          <text x="128" y="132" fontSize={symbol === "+M" ? 82 : symbol.length > 1 ? 86 : 112} fontWeight="900">{symbol === "star" ? "★" : symbol === "horseshoe" ? "U" : symbol}</text>
+        </g>
+      )}
       <ellipse cx="82" cy="48" rx="45" ry="12" fill="#FFFFFF" opacity=".24" transform="rotate(-25 82 48)" />
     </svg>
   );
