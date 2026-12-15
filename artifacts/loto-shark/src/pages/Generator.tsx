@@ -100,17 +100,12 @@ const generateGameSchema = z.object({
     if (!data.numbersCount || data.numbersCount < 1) {
       ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de dezenas', path: ['numbersCount'] });
     } else if (data.lotteryId) {
-      // Qualquer quantidade acima do padrão, até o total da modalidade
-      // (ex.: Lotofácil de 15 a 25 dezenas).
       const rule = LOTTERY_RULES.find((l) => l.id === data.lotteryId);
       if (rule && data.numbersCount < rule.minNumbers) {
         ctx.addIssue({ code: 'custom', message: `Mínimo de ${rule.minNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
       }
-      if (rule && data.numbersCount > rule.totalNumbers) {
-        ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.totalNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
-      }
-      if (rule?.id === "maismilionaria" && data.numbersCount > rule.maxNumbers) {
-        ctx.addIssue({ code: 'custom', message: "Máximo de 12 dezenas na +Milionária", path: ['numbersCount'] });
+      if (rule && data.numbersCount > rule.maxNumbers) {
+        ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.maxNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
       }
     }
     if (!data.gamesCount  || data.gamesCount  < 1) ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de jogos',   path: ['gamesCount']  });
