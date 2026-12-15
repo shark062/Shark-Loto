@@ -307,8 +307,18 @@ export default function Generator() {
       if (data.strategy === 'shark') {
         payload.pesos = carregarPesos();
       }
-      const response = await apiRequest('POST', '/api/games/generate', payload);
-      return response.json();
+      const requestedCount = Math.max(1, Math.floor(Number(data.gamesCount) || 1));
+      const batchSize = 20;
+      const allGames: any[] = [];
+      for (let offset = 0; offset < requestedCount; offset += batchSize) {
+        const batchPayload = { ...payload, gamesCount: Math.min(batchSize, requestedCount - offset) };
+        const response = await apiRequest('POST', '/api/games/generate', batchPayload);
+        const batch = await response.json();
+        if (!response.ok) throw new Error(batch?.message || `Falha ao gerar o lote ${Math.floor(offset / batchSize) + 1}.`);
+        if (!Array.isArray(batch)) throw new Error('Resposta inválida do servidor ao gerar jogos.');
+        allGames.push(...batch);
+      }
+      return allGames;
     },
     onSuccess: (data) => {
       const isShark = data[0]?.strategy === 'shark';
