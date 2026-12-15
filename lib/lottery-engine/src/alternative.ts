@@ -22,8 +22,8 @@
  * - A linha de 17 dezenas também estava com o título cortado, inferida
  *   pela sequência (16 → 18); os valores estavam visíveis.
  *
- * Estrutura por modalidade para outras entrarem depois com os prints
- * delas; hoje só a Lotofácil está preenchida.
+ * Tabelas de Super 6, Super 5, Lotinha e Chispaloto usam as cotações
+ * publicadas nas páginas de cada modalidade do SuperJogo.
  */
 import { getLotteryRule } from "./rules";
 import { probabilityExactlyHits } from "./strategy";
@@ -85,6 +85,77 @@ export const ALTERNATIVE_TABLES: Record<string, AlternativeTable> = {
       { numbers: 21, maxBet: 30, maxPrize: 75000, tiers: { 15: 51 } },
       { numbers: 22, maxBet: 30, maxPrize: 75000, tiers: { 15: 15 } },
       { numbers: 23, maxBet: 100, maxPrize: 75000, tiers: { 15: 5 } },
+    ],
+  },
+  // Valores por bilhete de R$ 1,00 publicados nas páginas de cotação
+  // do SuperJogo. A faixa só paga quando o apostador acerta todas as
+  // dezenas sorteadas da modalidade; as linhas dependem da quantidade marcada.
+  super6: {
+    lotteryId: "super6",
+    baseTicket: 1,
+    rows: [
+      { numbers: 14, maxBet: 100, maxPrize: 75000, tiers: { 6: 8000 } },
+      { numbers: 15, maxBet: 100, maxPrize: 75000, tiers: { 6: 6000 } },
+      { numbers: 16, maxBet: 100, maxPrize: 75000, tiers: { 6: 4000 } },
+      { numbers: 17, maxBet: 100, maxPrize: 75000, tiers: { 6: 2500 } },
+      { numbers: 18, maxBet: 100, maxPrize: 75000, tiers: { 6: 1500 } },
+      { numbers: 19, maxBet: 100, maxPrize: 75000, tiers: { 6: 1000 } },
+      { numbers: 20, maxBet: 100, maxPrize: 75000, tiers: { 6: 750 } },
+      { numbers: 25, maxBet: 100, maxPrize: 75000, tiers: { 6: 170 } },
+      { numbers: 30, maxBet: 100, maxPrize: 75000, tiers: { 6: 52 } },
+      { numbers: 35, maxBet: 100, maxPrize: 75000, tiers: { 6: 19 } },
+      { numbers: 40, maxBet: 100, maxPrize: 75000, tiers: { 6: 10 } },
+      { numbers: 50, maxBet: 100, maxPrize: 75000, tiers: { 6: 2 } },
+    ],
+  },
+  super5: {
+    lotteryId: "super5",
+    baseTicket: 1,
+    rows: [
+      { numbers: 13, maxBet: 100, maxPrize: 75000, tiers: { 5: 10000 } },
+      { numbers: 14, maxBet: 100, maxPrize: 75000, tiers: { 5: 6000 } },
+      { numbers: 15, maxBet: 100, maxPrize: 75000, tiers: { 5: 5000 } },
+      { numbers: 16, maxBet: 100, maxPrize: 75000, tiers: { 5: 4000 } },
+      { numbers: 17, maxBet: 100, maxPrize: 75000, tiers: { 5: 3000 } },
+      { numbers: 18, maxBet: 100, maxPrize: 75000, tiers: { 5: 1300 } },
+      { numbers: 19, maxBet: 100, maxPrize: 75000, tiers: { 5: 1000 } },
+      { numbers: 20, maxBet: 100, maxPrize: 75000, tiers: { 5: 900 } },
+      { numbers: 25, maxBet: 100, maxPrize: 75000, tiers: { 5: 250 } },
+      { numbers: 30, maxBet: 100, maxPrize: 75000, tiers: { 5: 121 } },
+      { numbers: 35, maxBet: 100, maxPrize: 75000, tiers: { 5: 38 } },
+      { numbers: 40, maxBet: 100, maxPrize: 75000, tiers: { 5: 22 } },
+      { numbers: 45, maxBet: 100, maxPrize: 75000, tiers: { 5: 12 } },
+      { numbers: 50, maxBet: 100, maxPrize: 75000, tiers: { 5: 3 } },
+      { numbers: 60, maxBet: 100, maxPrize: 75000, tiers: { 5: 2.5 } },
+    ],
+  },
+  lotinha: {
+    lotteryId: "lotinha",
+    baseTicket: 1,
+    rows: [
+      { numbers: 15, maxBet: 100, maxPrize: 75000, tiers: { 15: 75000 } },
+      { numbers: 16, maxBet: 100, maxPrize: 75000, tiers: { 15: 50000 } },
+      { numbers: 17, maxBet: 100, maxPrize: 75000, tiers: { 15: 8000 } },
+      { numbers: 18, maxBet: 100, maxPrize: 75000, tiers: { 15: 1550 } },
+      { numbers: 19, maxBet: 100, maxPrize: 75000, tiers: { 15: 500 } },
+      { numbers: 20, maxBet: 100, maxPrize: 75000, tiers: { 15: 120 } },
+      { numbers: 21, maxBet: 100, maxPrize: 75000, tiers: { 15: 30 } },
+      { numbers: 22, maxBet: 100, maxPrize: 75000, tiers: { 15: 9 } },
+      { numbers: 23, maxBet: 100, maxPrize: 75000, tiers: { 15: 3 } },
+      { numbers: 24, maxBet: 100, maxPrize: 75000, tiers: { 15: 1.5 } },
+    ],
+  },
+  chispaloto: {
+    lotteryId: "chispaloto",
+    baseTicket: 1,
+    rows: [
+      { numbers: 6, maxBet: 100, maxPrize: 50000, tiers: { 5: 3000 } },
+      { numbers: 7, maxBet: 100, maxPrize: 50000, tiers: { 5: 1200 } },
+      { numbers: 8, maxBet: 100, maxPrize: 50000, tiers: { 5: 700 } },
+      { numbers: 9, maxBet: 100, maxPrize: 50000, tiers: { 5: 300 } },
+      { numbers: 10, maxBet: 100, maxPrize: 50000, tiers: { 5: 150 } },
+      { numbers: 15, maxBet: 100, maxPrize: 50000, tiers: { 5: 15 } },
+      { numbers: 19, maxBet: 100, maxPrize: 50000, tiers: { 5: 4 } },
     ],
   },
 };
