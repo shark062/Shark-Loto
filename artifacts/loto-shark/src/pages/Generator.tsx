@@ -93,7 +93,7 @@ const optionalCount = (min: number, max: number) =>
 const generateGameSchema = z.object({
   lotteryId: z.string().min(1, "Selecione uma modalidade"),
   numbersCount: optionalCount(1, 100),
-  gamesCount: optionalCount(1, 20),
+  gamesCount: optionalCount(1, Number.MAX_SAFE_INTEGER),
   strategy: z.enum(['hot', 'cold', 'mixed', 'ai', 'shark', 'manual']),
 }).superRefine((data, ctx) => {
   if (data.strategy !== 'manual') {
