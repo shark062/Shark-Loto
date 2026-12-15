@@ -117,12 +117,7 @@ assert.equal(financeAfterDelete.games, 0, "finance did not clear deleted disposa
 
 const userStats = await authenticatedJson("/api/users/stats");
 assert.equal(userStats.totalGames, 0, "disposable user should have no games after cleanup");
-const logoutResponse = await fetch(`${base}/api/auth/logout`, {
-  method: "POST",
-  headers: { Authorization: `Bearer ${token}` },
-  signal: AbortSignal.timeout(15_000),
-});
-assert.equal(logoutResponse.status, 200, "logout endpoint failed");
+
 
 // Browser cross-origin preflight must allow the deployed frontend.
 const preflight = await fetch(`${base}/api/lotteries/latest-all`, {
@@ -193,6 +188,52 @@ for (const id of ["supersete", "super6", "super5", "lotinha", "chispaloto", "mai
 const superSete = byId.get("supersete");
 assert.equal(superSete.drawnNumbers.length, 7, "Super Sete must return exactly seven column digits");
 assert.ok(superSete.drawnNumbers.every((number) => Number.isInteger(number) && number >= 0 && number <= 9), "Super Sete columns must contain digits 0–9");
+
+// Result-checking flow: choose six numbers guaranteed not to match the latest
+// Mega-Sena result, check the disposable ticket, then delete it.
+const megaLatest = byId.get("megasena");
+const megaDrawSet = new Set(megaLatest.drawnNumbers.map(Number));
+const safeMegaNumbers = Array.from({ length: 60 }, (_, index) => index + 1)
+  .filter((number) => !megaDrawSet.has(number))
+  .slice(0, 6);
+assert.equal(safeMegaNumbers.length, 6, "could not construct a non-winning disposable Mega-Sena ticket");
+const checkGameResponse = await fetch(`${base}/api/user/games`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ lotteryId: "megasena", selectedNumbers: safeMegaNumbers, strategy: "manual", paidValue: 5 }),
+  signal: AbortSignal.timeout(15_000),
+});
+const checkGame = await checkGameResponse.json().catch(() => null);
+assert.equal(checkGameResponse.status, 201, "could not create disposable result-check ticket");
+const checkResponse = await fetch(`${base}/api/user/games/check`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+  body: JSON.stringify({}),
+  signal: AbortSignal.timeout(30_000),
+});
+const checked = await checkResponse.json().catch(() => null);
+assert.equal(checkResponse.status, 200, `result-check endpoint returned HTTP ${checkResponse.status}: ${JSON.stringify(checked)}`);
+assert.equal(checked.updatedCount, 1, "result-check did not process the disposable ticket");
+const checkedHistory = await authenticatedJson("/api/user/games");
+assert.equal(checkedHistory.length, 1, "result-check history did not contain exactly one disposable ticket");
+assert.equal(checkedHistory[0].status, "lost", "non-winning disposable ticket was not marked lost");
+assert.equal(Number(checkedHistory[0].contestNumber), Number(megaLatest.contestNumber), "result-check used a different contest");
+const checkedFinance = await authenticatedJson("/api/user/finance?period=all");
+assert.equal(checkedFinance.totalSpent, 5, "finance did not include the checked ticket's paid value");
+const deleteCheckedGame = await fetch(`${base}/api/games/${checkGame.id}`, {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${token}` },
+  signal: AbortSignal.timeout(15_000),
+});
+assert.equal(deleteCheckedGame.status, 200, "could not remove disposable checked ticket");
+assert.equal((await authenticatedJson("/api/user/games")).length, 0, "disposable checked ticket remained in history");
+
+const logoutResponse = await fetch(`${base}/api/auth/logout`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${token}` },
+  signal: AbortSignal.timeout(15_000),
+});
+assert.equal(logoutResponse.status, 200, "logout endpoint failed");
 
 const plus = byId.get("maismilionaria");
 assert.equal(plus.drawnNumbers.length, 6, "+Milionária must have exactly six drawn numbers");
