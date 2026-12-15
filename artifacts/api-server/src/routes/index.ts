@@ -319,10 +319,11 @@ function ajustarPesosPorObjetivo(
  * por aqui (intactos).
  */
 const CANDIDATE_FACTOR = 3;
-const MAX_CANDIDATES = 60;
 function candidateCountFor(count: number, strategy: string): number {
   if (count <= 1 || strategy === "manual") return count;
-  return Math.min(count * CANDIDATE_FACTOR, MAX_CANDIDATES);
+  // Para lotes grandes, não multiplicar a memória/trabalho por 3:
+  // cada jogo solicitado é gerado; lotes pequenos mantêm a seleção diversificada.
+  return count <= 20 ? count * CANDIDATE_FACTOR : count;
 }
 function selectFinalGames<T extends { jogo: number[] }>(
   candidatos: T[],
@@ -386,7 +387,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
     return;
   }
   // (2.6) teto de jogos por requisição: 20 (antes 50).
-  const count = Math.min(Math.max(finalGamesCount, 1), MAX_GAMES_PER_REQUEST);
+  const count = finalGamesCount;
 
   try {
     const draws     = await fetchAnalysisHistoricalDraws(finalLotteryId, 30);
@@ -1054,7 +1055,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     return;
   }
   // (2.6) teto de jogos por requisição: 20 (antes 100).
-  const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
+  const count = gamesCount;
 
   try {
     // SEMPRE busca os 30 últimos sorteios reais para TODAS as estratégias
