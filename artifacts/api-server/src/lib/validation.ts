@@ -2,17 +2,11 @@ import { z } from "zod";
 import type { Request, Response } from "express";
 
 /**
- * Validação de corpos de requisição com zod (2.6).
- *
- * Todas as rotas que leem req.body devem passar por parseBody() com um dos
- * esquemas abaixo, em vez de desestruturar o corpo cru.
- *
- * Teto de jogos por requisição (2.6): 20 — antes era 100 em
- * POST /api/games/generate e 50 em POST /api/lottery/generate. O desdobramento
- * aceita no máximo 100 combinações por chamada.
+ * Sem teto comercial fixo de jogos por requisição. O limite efetivo é a
+ * capacidade disponível do servidor; valores devem continuar inteiros positivos.
  */
-export const MAX_GAMES_PER_REQUEST = 20;
-export const MAX_DESDOBRAMENTO = 100;
+export const MAX_GAMES_PER_REQUEST = Number.MAX_SAFE_INTEGER;
+export const MAX_DESDOBRAMENTO = Number.MAX_SAFE_INTEGER;
 
 const lotteryIdSchema = z
   .string()
@@ -58,7 +52,7 @@ const pesosSchema = z
 export const generateGamesSchema = z.object({
   lotteryId: lotteryIdSchema.default("megasena"),
   numbersCount: z.number().int().min(1).max(100).optional(),
-  gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional().default(1),
+  gamesCount: z.number().int().positive().safe().optional().default(1),
   strategy: strategySchema.optional().default("mixed"),
   pesos: pesosSchema.optional(),
   objective: objectiveSchema.optional(),
@@ -73,8 +67,8 @@ export const legacyGenerateSchema = z.object({
   lotteryId: lotteryIdSchema.optional(),
   quantity: z.number().int().min(1).max(100).optional(),
   numbersCount: z.number().int().min(1).max(100).optional(),
-  amountOfGames: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional(),
-  gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional(),
+  amountOfGames: z.number().int().positive().safe().optional(),
+  gamesCount: z.number().int().positive().safe().optional(),
   strategy: strategySchema.optional().default("mixed"),
   objective: objectiveSchema.optional(),
 });
