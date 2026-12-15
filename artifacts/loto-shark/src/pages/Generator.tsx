@@ -177,7 +177,7 @@ export default function Generator() {
   const [specialChoice, setSpecialChoice] = useState("");
   const [selectedTrevos, setSelectedTrevos] = useState<number[]>([]);
   // Modo de conferência: oficial (Caixa, padrão) ou alternativa (tabela
-  // fixa, hoje só Lotofácil) + valor do bilhete na alternativa.
+  // fixa publicada pela plataforma) + valor do bilhete na alternativa.
   const [checkMode, setCheckMode] = useState<CheckMode>("official");
   const [ticketValue, setTicketValue] = useState(1);
   const { toast } = useToast();
@@ -612,7 +612,7 @@ export default function Generator() {
                   <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} frequencies={trevoFrequencyData?.frequencies ?? []} drawsAnalyzed={trevoFrequencyData?.drawsAnalyzed ?? 0} numbersCount={numbersCountFilled ? watchedNumbersCount : selectedNumbers.length} />
                 )}
 
-                {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
+                {/* Conferência oficial × alternativa + cotação publicada */}
                 <CheckModeSelector
                   lotteryId={selectedLotteryId}
                   numbersCount={numbersCountFilled ? watchedNumbersCount : null}
