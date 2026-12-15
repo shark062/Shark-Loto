@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { adaptAcheConcursosQuina, adaptUolQuina } from "../../artifacts/api-server/src/lib/lotteryData";
+import { adaptAcheConcursosQuina, adaptHerokuLatest, adaptUolQuina } from "../../artifacts/api-server/src/lib/lotteryData";
 
 const page = `
 <html><body>
@@ -54,4 +54,23 @@ test("adapta o fallback UOL apenas para o concurso esperado da Quina", () => {
   assert.equal(result.numeroConcursoProximo, 7187);
   assert.equal(result.dataProximoConcurso, "15/12/2026");
   assert.equal(adaptUolQuina(uolPage, expectedDate, 7187), null);
+});
+
+test("adapta o endpoint Heroku /latest sem confundir objeto com histórico", () => {
+  const result = adaptHerokuLatest({
+    concurso: 7186,
+    data: "14/12/2026",
+    dezenas: ["22", "23", "39", "41", "72"],
+    acumulou: true,
+    proximoConcurso: 7187,
+    dataProximoConcurso: "15/12/2026",
+    valorEstimadoProximoConcurso: 16_300_000,
+  });
+  assert.ok(result);
+  assert.equal(result.numero, 7186);
+  assert.deepEqual(result.dezenas, ["22", "23", "39", "41", "72"]);
+  assert.equal(result.dataApuracao, "14/12/2026");
+  assert.equal(result.numeroConcursoProximo, 7187);
+  assert.equal(result.dataProximoConcurso, "15/12/2026");
+  assert.equal(result.valorEstimadoProximoConcurso, 16_300_000);
 });
