@@ -93,13 +93,13 @@ export default function HeatMapGrid({
   }
 
   return (
-    <Card data-testid="heat-map-grid">
+    <Card className="w-full min-w-0 overflow-hidden" data-testid="heat-map-grid">
       <CardHeader>
         <CardTitle className="text-primary flex items-center gap-2">
           <Flame className="h-5 w-5 text-destructive" />
           Mapa de Calor dos Números
         </CardTitle>
-        <p className="text-xs text-muted-foreground font-normal">
+        <p className="break-words text-xs font-normal leading-relaxed text-muted-foreground">
           Cor = desvio normalizado em relação ao esperado (z-score), não só contagem bruta.
           Anel âmbar = dezena atrasada. Passe o mouse (ou toque e segure) para ver os valores.
         </p>
@@ -112,7 +112,7 @@ export default function HeatMapGrid({
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
             gap: "clamp(2px, 1vw, 6px)",
             width: "100%",
-            maxWidth: "min(100%, 520px)",
+            maxWidth: "min(100%, 680px)",
           }}
         >
           {Array.from({ length: maxNumbers }, (_, i) => {
@@ -151,7 +151,7 @@ export default function HeatMapGrid({
           })}
         </div>
 
-        <div className="flex justify-center gap-x-3 gap-y-2 text-xs sm:text-sm flex-wrap">
+        <div className="flex flex-wrap justify-center gap-x-3 gap-y-2 text-xs sm:text-sm">
           <div className="flex items-center gap-2">
             <span className="flex items-center justify-center w-5 h-5 rounded-md bg-red-500/80 border border-red-400 text-[10px]">🔥</span>
             <span className="text-muted-foreground">Quentes ({hotCount})</span>
@@ -171,20 +171,20 @@ export default function HeatMapGrid({
         </div>
 
         {cells.length > 0 && (
-          <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-3 text-center">
-            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+          <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-4 sm:gap-3">
+            <div className="min-w-0 rounded-xl border border-red-500/20 bg-red-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-red-400">{hotCount}</div>
-              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Quentes</div>
+              <div className="mt-0.5 break-words text-[10px] text-muted-foreground sm:text-xs">Quentes</div>
             </div>
-            <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3">
+            <div className="min-w-0 rounded-xl border border-yellow-500/20 bg-yellow-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-amber-400">{warmCount}</div>
               <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Mornos</div>
             </div>
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3">
+            <div className="min-w-0 rounded-xl border border-blue-500/20 bg-blue-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-primary">{coldCount}</div>
               <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Frios</div>
             </div>
-            <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+            <div className="min-w-0 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2 sm:p-3">
               <div className="text-base sm:text-xl font-bold text-amber-400">{overdueCount}</div>
               <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Atrasadas</div>
             </div>
