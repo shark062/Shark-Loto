@@ -1,29 +1,38 @@
 import { useId, useState } from "react";
 
-// Ordem fixa da arte original em alta resolução (grade 4 × 3).
-// Cada célula tem 256 × 256 px; o CSS reduz a imagem para o tamanho do card.
-const ICON_ORDER = [
-  "megasena",
-  "lotofacil",
-  "quina",
-  "lotomania",
-  "timemania",
-  "diadesorte",
-  "supersete",
-  "maismilionaria",
-  "super6",
-  "super5",
-  "lotinha",
-  "chispaloto",
-] as const;
+// Emblemas PNG individuais com transparência, armazenados em /public.
+const ICON_FILES: Record<string, string> = {
+  megasena: "/megasena.png",
+  lotofacil: "/lotofacil.png",
+  quina: "/quina.png",
+  lotomania: "/lotomania.png",
+  timemania: "/timemania.png",
+  diadesorte: "/diadesorte.png",
+  supersete: "/supersete.png",
+  maismilionaria: "/maismilionaria.png",
+  super6: "/super6.png",
+  super5: "/super5.png",
+  lotinha: "/lotinha.png",
+  chispaloto: "/chispaloto.png",
+  "mega-da-virada": "/mega-da-virada.png",
+};
 
-const ICON_ALIASES: Record<string, (typeof ICON_ORDER)[number]> = {
-  "mega-da-virada": "megasena",
-  "mega-da-virada-2026": "megasena",
-  "mega_virada": "megasena",
-  "mega-virada": "megasena",
+const ICON_ALIASES: Record<string, string> = {
+  "mega-sena": "megasena",
+  "mega_sena": "megasena",
+  "mega-da-virada-2026": "mega-da-virada",
+  mega_virada: "mega-da-virada",
+  "mega-virada": "mega-da-virada",
+  "dia-de-sorte": "diadesorte",
+  "dia de sorte": "diadesorte",
   "super-sete": "supersete",
   "super sete": "supersete",
+  "mais-milionaria": "maismilionaria",
+  "mais milionaria": "maismilionaria",
+  "mais milionária": "maismilionaria",
+  milionaria: "maismilionaria",
+  "super-6": "super6",
+  "super-5": "super5",
 };
 
 const LEGACY_COLORS: Record<string, string> = {
@@ -67,46 +76,40 @@ export default function LotteryIcon({
   className?: string;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const [spriteFailed, setSpriteFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const normalizedId = lotteryId.trim().toLowerCase();
   const iconId = ICON_ALIASES[normalizedId] ?? normalizedId;
-  const index = ICON_ORDER.indexOf(iconId as (typeof ICON_ORDER)[number]);
+  const imageSrc = ICON_FILES[iconId];
 
-  if (index >= 0 && !spriteFailed) {
-    const col = index % 4;
-    const row = Math.floor(index / 4);
+  if (imageSrc && !imageFailed) {
     return (
-      <>
-        <img
-          src="/Grade%20de%20%C3%8Dcones%20das%20Loterias%20Brasileiras.png"
-          alt=""
-          aria-hidden="true"
-          style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
-          onError={() => setSpriteFailed(true)}
-        />
-        <span
-          role="img"
-          aria-label={lotteryId}
-          className={className}
-          data-lottery-icon={lotteryId}
-          style={{
-            display: "inline-block",
-            flexShrink: 0,
-            width: size,
-            height: size,
-            backgroundImage: "url(/Grade%20de%20%C3%8Dcones%20das%20Loterias%20Brasileiras.png)",
-            backgroundRepeat: "no-repeat",
-            backgroundSize: "400% 300%",
-            backgroundPosition: `${(col / 3) * 100}% ${(row / 2) * 100}%`,
-            imageRendering: "auto",
-          }}
-        />
-      </>
+      <img
+        src={imageSrc}
+        alt={lotteryId}
+        aria-label={lotteryId}
+        role="img"
+        className={className}
+        data-lottery-icon={lotteryId}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onError={() => setImageFailed(true)}
+        style={{
+          display: "block",
+          flexShrink: 0,
+          width: size,
+          height: size,
+          objectFit: "contain",
+          background: "transparent",
+        }}
+      />
     );
   }
 
-  // Dupla Sena e modalidades sem emblema próprio continuam com o fallback vetorial.
-  const base = LEGACY_COLORS[normalizedId] ?? "#009444";
+  // Modalidades sem PNG próprio mantêm o fallback vetorial existente.
+  const base = LEGACY_COLORS[iconId] ?? LEGACY_COLORS[normalizedId] ?? "#009444";
   const light = lighten(base, 0.42);
   const petals = [45, 135, 225, 315];
 

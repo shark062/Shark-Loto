@@ -80,8 +80,8 @@ export default function HeatMapGrid({
         </CardHeader>
         <CardContent>
           <div
-            className="number-grid gap-1.5 mb-4 mx-auto"
-            style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, maxWidth: `${cols * 52}px` }}
+            className="number-grid mb-4 mx-auto w-full"
+            style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: "clamp(2px, 1vw, 6px)", maxWidth: "min(100%, 520px)" }}
           >
             {[...Array(maxNumbers || 25)].map((_, i) => (
               <div key={i} className="aspect-square bg-white/[0.07] rounded-lg animate-pulse" />
@@ -105,14 +105,14 @@ export default function HeatMapGrid({
         </p>
       </CardHeader>
       <CardContent>
-        {/* Numbers Grid */}
         <div
-          className="number-grid mb-6 mx-auto"
+          className="number-grid mb-4 sm:mb-6 mx-auto w-full"
           style={{
             display: "grid",
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-            gap: "6px",
-            maxWidth: `${cols * 52}px`,
+            gap: "clamp(2px, 1vw, 6px)",
+            width: "100%",
+            maxWidth: "min(100%, 520px)",
           }}
         >
           {Array.from({ length: maxNumbers }, (_, i) => {
@@ -142,7 +142,7 @@ export default function HeatMapGrid({
                   draggable={false}
                 />
                 {cell && (
-                  <span className="absolute bottom-0 inset-x-0 text-center text-[9px] leading-3 font-bold text-white bg-black/55">
+                  <span className="absolute bottom-0 inset-x-0 text-center text-[clamp(5px,1.4vw,9px)] leading-[1.1] font-bold text-white bg-black/55">
                     {cell.z >= 0 ? `+${cell.z.toFixed(1)}` : cell.z.toFixed(1)}σ
                   </span>
                 )}
@@ -151,8 +151,7 @@ export default function HeatMapGrid({
           })}
         </div>
 
-        {/* Legend */}
-        <div className="flex justify-center gap-6 text-sm flex-wrap">
+        <div className="flex justify-center gap-x-3 gap-y-2 text-xs sm:text-sm flex-wrap">
           <div className="flex items-center gap-2">
             <span className="flex items-center justify-center w-5 h-5 rounded-md bg-red-500/80 border border-red-400 text-[10px]">🔥</span>
             <span className="text-muted-foreground">Quentes ({hotCount})</span>
@@ -171,24 +170,23 @@ export default function HeatMapGrid({
           </div>
         </div>
 
-        {/* Statistics */}
         {cells.length > 0 && (
-          <div className="mt-5 grid grid-cols-4 gap-3 text-center">
+          <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-3 text-center">
             <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3">
-              <div className="text-xl font-bold text-red-400">{hotCount}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">Quentes</div>
+              <div className="text-base sm:text-xl font-bold text-red-400">{hotCount}</div>
+              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Quentes</div>
             </div>
             <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3">
-              <div className="text-xl font-bold text-amber-400">{warmCount}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">Mornos</div>
+              <div className="text-base sm:text-xl font-bold text-amber-400">{warmCount}</div>
+              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Mornos</div>
             </div>
             <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3">
-              <div className="text-xl font-bold text-primary">{coldCount}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">Frios</div>
+              <div className="text-base sm:text-xl font-bold text-primary">{coldCount}</div>
+              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Frios</div>
             </div>
             <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
-              <div className="text-xl font-bold text-amber-400">{overdueCount}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">Atrasadas</div>
+              <div className="text-base sm:text-xl font-bold text-amber-400">{overdueCount}</div>
+              <div className="text-[9px] sm:text-xs text-muted-foreground mt-0.5">Atrasadas</div>
             </div>
           </div>
         )}
