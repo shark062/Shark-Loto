@@ -1242,6 +1242,10 @@ router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request,
     res.status(404).json({ message: "Loteria não encontrada" });
     return;
   }
+  if (lotteryId === "supersete") {
+    res.status(400).json({ message: "Fechamento combinatório não se aplica ao Super Sete: as sete colunas são independentes e permitem repetição." });
+    return;
+  }
   if (body.gameSize < rule.minNumbers || body.gameSize > rule.maxNumbers) {
     res.status(400).json({ message: `O jogo deve ter entre ${rule.minNumbers} e ${rule.maxNumbers} dezenas nesta modalidade.` });
     return;
