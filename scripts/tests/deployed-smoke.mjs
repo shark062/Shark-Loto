@@ -87,6 +87,7 @@ const createGameResponse = await fetch(`${base}/api/user/games`, {
     strategy: "manual",
     checkMode: "alternative",
     ticketValue: 1,
+    paidValue: 5,
   }),
   signal: AbortSignal.timeout(15_000),
 });
@@ -97,10 +98,11 @@ assert.ok(createdGame?.id, "saved game did not return an ID");
 const historyAfterSave = await authenticatedJson("/api/user/games");
 assert.equal(historyAfterSave.length, 1, "saved game was not added to user history");
 assert.equal(historyAfterSave[0].id, createdGame.id, "history returned a different user's game");
+assert.equal(historyAfterSave[0].paidValue, 5, "history did not preserve the actual paid ticket value");
 const financeAfterSave = await authenticatedJson("/api/user/finance?period=all");
 assert.equal(financeAfterSave.games, 1, "finance did not count the saved alternative game");
 assert.equal(financeAfterSave.gamesWithValue, 1, "finance did not recognize the alternative ticket value");
-assert.equal(financeAfterSave.totalSpent, 1, "finance did not total the alternative ticket value");
+assert.equal(financeAfterSave.totalSpent, 5, "finance did not total the actual paid ticket value");
 
 const deleteGameResponse = await fetch(`${base}/api/games/${createdGame.id}`, {
   method: "DELETE",
