@@ -16,13 +16,17 @@ const CAIXA_API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api';
 // 4 - API alternativa loteria-alt (Vercel)
 // 5 - Mirror loteriascaixa (Heroku, devolve o histórico em array; usa-se o
 //     concurso mais recente — formato próprio, adaptado em fetchLatestDraw)
-export type FallbackFormat = 'caixa' | 'superfacil' | 'array' | 'acheconcursos';
+export type FallbackFormat = 'caixa' | 'superfacil' | 'array' | 'acheconcursos' | 'heroku';
 export interface CaixaFallback { name: string; baseUrl: string; timeout: number; path?: (lotteryId: string) => string; format?: FallbackFormat; exactUrl?: boolean; onlyFor?: string[] }
 export const CAIXA_FALLBACKS: CaixaFallback[] = [
   { name: 'caixa-principal',  baseUrl: 'https://servicebus2.caixa.gov.br/portaldeloterias/api', timeout: 10000 },
-  // Para Quina, consulta primeiro a página secundária que já publica o resultado
-  // após a extração; evita aceitar o espelho JSON anterior como se fosse atual.
-  { name: 'acheconcursos',    baseUrl: 'https://www.acheconcursos.com.br/loterias/quina',       timeout: 8000,  format: 'acheconcursos', exactUrl: true, onlyFor: ['quina'] },
+  // O Heroku documenta /{loteria}/latest; o endpoint sem /latest era o histórico
+  // e podia devolver um concurso anterior. Mirrors alternativos têm timeout curto.
+  { name: 'loteriascaixa-latest', baseUrl: 'https://loteriascaixa-api.herokuapp.com/api', timeout: 2500, path: (id) => `/${id}/latest`, format: 'heroku', onlyFor: ['quina'] },
+  { name: 'loterias-gutotech',   baseUrl: 'https://loterias-gutotech.herokuapp.com/api',      timeout: 2500, path: (id) => `/${id}/latest`, format: 'heroku', onlyFor: ['quina'] },
+  { name: 'loterias-caixa-gov',  baseUrl: 'https://loterias-caixa-gov.herokuapp.com/api',      timeout: 2500, path: (id) => `/${id}/latest`, format: 'heroku', onlyFor: ['quina'] },
+  // Para Quina, a página secundária é tentada antes do espelho JSON histórico.
+  { name: 'acheconcursos',    baseUrl: 'https://www.acheconcursos.com.br/loterias/quina',       timeout: 2500, format: 'acheconcursos', exactUrl: true, onlyFor: ['quina'] },
   { name: 'superfacil',       baseUrl: 'https://loteria.superfacil.site/api/v1',                    timeout: 10000, path: (id) => `/${id}/ultimo/`, format: 'superfacil' },
   { name: 'loteriasapi',      baseUrl: 'https://loteriasapi.vercel.app/api',                    timeout: 8000  },
   { name: 'loteria-alt',      baseUrl: 'https://loterias-api.vercel.app/api',                   timeout: 8000  },
@@ -400,6 +404,11 @@ export function adaptArrayDraw(raw: unknown, rule?: EngineLotteryRule): Record<s
   };
 }
 
+/** Adapta o objeto JSON do endpoint Heroku /{loteria}/latest. */
+export function adaptHerokuLatest(raw: unknown, rule?: EngineLotteryRule): Record<string, unknown> | null {
+  return adaptArrayDraw([raw], rule);
+}
+
 /** Adapta a página de resultados da Quina para o formato comum da CAIXA.
  *  É uma fonte secundária: o campo source identifica a origem e o controle
  *  stale do fetchLatestDraw continua obrigatório antes de exibir como atual.
@@ -594,6 +603,8 @@ async function fetchLatestDrawInternal(
     }
     if (fb.format === 'acheconcursos') {
       data = adaptAcheConcursosQuina(raw as string);
+    } else if (fb.format === 'heroku') {
+      data = adaptHerokuLatest(raw, rule);
     } else if (fb.format === 'superfacil') {
       data = adaptSuperfacil(raw as Record<string, unknown>, lotteryId);
     } else if (fb.format === 'array') {
@@ -637,7 +648,7 @@ async function fetchLatestDrawInternal(
     if (expected && previousContest > 0) {
       const targetContest = previousContest + 1;
       const url = buildUolQuinaUrl(targetContest, expected);
-      const html = await tryFetchText(url, 8000);
+      const html = await tryFetchText(url, 2500);
       const parsed = html ? adaptUolQuina(html, expected, targetContest) : null;
       if (parsed) {
         data = parsed;
