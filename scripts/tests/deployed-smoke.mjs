@@ -121,6 +121,20 @@ for (let i = 0; i < assetResponses.length; i++) {
   assert.equal(assetResponses[i].status, 200, `frontend asset ${frontendAssets[i]} returned HTTP ${assetResponses[i].status}`);
 }
 
+// Each alternative card must have its own next contest, real prize quote,
+// future draw date, and non-stale source data.
+const alternativeInfo = [];
+for (const id of ["super6", "super5", "lotinha", "chispaloto"]) {
+  const info = await json(`/api/lotteries/alternativas/${id}/info`);
+  assert.equal(info.lotteryId, id, `${id} info returned the wrong modality`);
+  assert.equal(info.stale, false, `${id} next contest information is stale`);
+  assert.ok(String(info.contestNumber).length > 0, `${id} next contest number is missing`);
+  assert.ok(Number(info.maxPrize) > 0, `${id} alternative prize quote is missing or zero`);
+  assert.ok(typeof info.prizeDisplay === "string" && info.prizeDisplay.includes("R$"), `${id} prize display is missing`);
+  assert.ok(Number.isFinite(Date.parse(info.drawDate)) && Date.parse(info.drawDate) > Date.now(), `${id} next draw date is not in the future`);
+  alternativeInfo.push({ id, contest: info.contestNumber, prize: info.prizeDisplay, drawDate: info.drawDate, stale: info.stale });
+}
+
 // The consolidated feed must contain real, usable draw data for all four
 // alternative modalities and the +Milionária's two independent matrices.
 const latest = await json("/api/lotteries/latest-all");
@@ -203,6 +217,7 @@ assert.ok(timings["/api/lotteries/latest-all"] < 15_000, `latest-all API respons
 console.log(JSON.stringify({
   status: "passed",
   timings,
+  alternativeInfo,
   database: health.checks.database.status,
   frontendHttp: "passed",
   cors: "passed",
