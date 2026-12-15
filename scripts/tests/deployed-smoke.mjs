@@ -222,9 +222,17 @@ console.log(JSON.stringify({
   frontendHttp: "passed",
   cors: "passed",
   analysis,
-  modalities: ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"].map((id) => {
+  modalities: ["supersete", "super6", "super5", "lotinha", "chispaloto", "maismilionaria"].map((id) => {
     const item = byId.get(id);
-    return { id, contest: item.contestNumber, source: item.source, stale: item.stale, numbers: item.drawnNumbers.length };
+    return {
+      id,
+      contest: item.contestNumber,
+      drawDate: item.drawDate,
+      source: item.source,
+      stale: item.stale,
+      numbers: item.drawnNumbers,
+      estimatedPrize: item.estimatedPrize,
+    };
   }),
   trevosAnalyzed: trevos.drawsAnalyzed,
   liveWindow: live.inWindow,
