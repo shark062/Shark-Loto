@@ -428,7 +428,7 @@ export function adaptAcheConcursosQuina(html: string): Record<string, unknown> |
     if (candidate.getUTCDate() === day && candidate.getUTCMonth() === month - 1) {
       nextDate = String(day).padStart(2, '0') + '/' + String(month).padStart(2, '0') + '/' + year;
     }
-    const amount = Number(upcoming[5].replace(/\\./g, '').replace(',', '.'));
+    const amount = Number(upcoming[5].replace(/\./g, '').replace(',', '.'));
     const unit = (upcoming[6] ?? '').toLowerCase();
     estimatedPrize = amount * (unit.startsWith('milh') ? 1_000_000 : unit === 'mil' ? 1_000 : 1);
   }
