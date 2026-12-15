@@ -3,13 +3,14 @@ import { LOTTERIES, fetchLatestDraw, fetchHistoricalTrevos, type LatestDraw } fr
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
 import { getLotteryRule, analyzeDraws, ALTERNATIVE_LOTTERIES } from "@workspace/lottery-engine";
-import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisHistoricalRecords, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 
 const router = Router();
 
 function formatBRL(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
-  if (!n || n <= 0) return 'R$ 0,00';
+  if (!Number.isFinite(n) || n <= 0) return "—";
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(n);
 }
 
@@ -344,6 +345,21 @@ async function drawsHandler(req: Request<{ id: string }>, res: Response) {
   const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   try {
+    if (req.params.id === "chispaloto") {
+      const records = await fetchAnalysisHistoricalRecords("chispaloto", 30);
+      res.setHeader("Cache-Control", "public, max-age=60");
+      res.json(records.map((record) => ({
+        id: record.contest,
+        lotteryId: "chispaloto",
+        contestNumber: record.contest,
+        drawnNumbers: record.numbers,
+        drawDate: record.date,
+        prizeAmount: "Não informado pela fonte",
+        source: record.source,
+        stale: false,
+      })));
+      return;
+    }
     const data = await fetchAnalysisLatestDraw(req.params.id);
     const normalized = normalizeDrawData(data, req.params.id);
     res.json(normalized ? [normalized] : []);
@@ -354,6 +370,7 @@ async function drawsHandler(req: Request<{ id: string }>, res: Response) {
 
 router.get("/:id/draws", drawsHandler);
 router.get("/:id/draws/:extra", drawsHandler);
+router.get("/:id/history", drawsHandler);
 
 // GET /api/lotteries/maismilionaria/trevos/frequency
 // A matriz de trevos é analisada separadamente da matriz de 6 dezenas.
