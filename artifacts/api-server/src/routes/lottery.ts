@@ -1,15 +1,16 @@
 import { Router, type Request, type Response } from "express";
-import { LOTTERIES, fetchLatestDraw, type LatestDraw } from "../lib/lotteryData";
+import { LOTTERIES, fetchLatestDraw, fetchHistoricalTrevos, type LatestDraw } from "../lib/lotteryData";
 import { parsePrizeTiers } from "../lib/prize";
 import { fetchAlternativeDrawInfo } from "../lib/alternativeLotteryData";
 import { getLotteryRule, analyzeDraws, ALTERNATIVE_LOTTERIES } from "@workspace/lottery-engine";
-import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
+import { fetchAnalysisHistoricalDraws, fetchAnalysisHistoricalRecords, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 
 const router = Router();
 
 function formatBRL(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
-  if (!n || n <= 0) return 'R$ 0,00';
+  if (!Number.isFinite(n) || n <= 0) return "—";
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(n);
 }
 
@@ -21,6 +22,9 @@ function normalizeDrawData(data: LatestDraw | null, lotteryId: string) {
     lotteryId,
     contestNumber: data.numero || data.contestNumber || 1,
     drawnNumbers: numbers,
+    drawnTrevos: lotteryId === "maismilionaria"
+      ? (data.trevosSorteados?.map(Number) ?? [])
+      : [],
     // Sem data na fonte, devolve null — nunca fabrica "hoje" como data do
     // sorteio. O frontend já tolera null (latest-all usa `?? null` e
     // Results.tsx renderiza `drawDate ?? ''`).
@@ -200,7 +204,7 @@ router.get("/latest-all", async (req, res) => {
           return {
             lotteryId: l.id, displayName: l.displayName,
             contestNumber: null, drawnNumbers: [], drawDate: null,
-            estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+            estimatedPrize: '—', stale: true, source: 'indisponivel', available: false,
             nextContestNumber: null, nextDrawDate: null, accumulated: false, specialPrizeReserve: null,
           };
         }
@@ -210,8 +214,9 @@ router.get("/latest-all", async (req, res) => {
           displayName: l.displayName,
           contestNumber: normalized?.contestNumber ?? null,
           drawnNumbers: normalized?.drawnNumbers ?? [],
+          drawnTrevos: normalized?.drawnTrevos ?? [],
           drawDate: normalized?.drawDate ?? null,
-          estimatedPrize: normalized?.estimatedPrize ?? 'R$ 0,00',
+          estimatedPrize: normalized?.estimatedPrize ?? '—',
           stale: data.stale ?? false,
           source: data.source ?? 'desconhecida',
           available: true,
@@ -233,7 +238,7 @@ router.get("/latest-all", async (req, res) => {
         return {
           lotteryId: l.id, displayName: l.displayName,
           contestNumber: null, drawnNumbers: [], drawDate: null,
-          estimatedPrize: 'R$ 0,00', stale: true, source: 'indisponivel', available: false,
+          estimatedPrize: '—', stale: true, source: 'indisponivel', available: false,
           nextContestNumber: null, nextDrawDate: null, accumulated: false, specialPrizeReserve: null,
         };
       }
@@ -248,6 +253,42 @@ router.get("/latest-all", async (req, res) => {
 // O cache é curto e a fonte nunca é substituída por valores simulados.
 router.get("/alternativas/:id/info", async (req, res) => {
   try {
+    if (req.params.id === "maismilionaria") {
+      const data = await fetchLatestDraw("maismilionaria", { bypassCache: req.query.refresh === "1" });
+      const rule = getLotteryRule("maismilionaria");
+      const lottery = LOTTERIES.find((item) => item.id === "maismilionaria");
+      if (!data || data.stale || data.source === "static-fallback" || data.source === "cache-expirado" || !lottery) {
+        res.status(503).json({ message: "Informações oficiais da +Milionária indisponíveis ou desatualizadas.", stale: true });
+        return;
+      }
+      const prize = Number(data.valorEstimadoProximoConcurso ?? 0);
+      const nextContest = Number(data.numeroConcursoProximo ?? Number(data.numero ?? 0) + 1);
+      const nextDraw = getNextDrawDate(
+        lottery.drawDays,
+        lottery.drawTime,
+        data.dataProximoConcurso ?? null,
+        lottery.sundayDrawTime,
+      );
+      const weekday = new Date(nextDraw.getTime() - 3 * 60 * 60 * 1000).getUTCDay();
+      res.setHeader("Cache-Control", "public, max-age=30");
+      res.json({
+        lotteryId: "maismilionaria",
+        displayName: "+Milionária",
+        contestNumber: String(nextContest),
+        drawDate: nextDraw.toISOString(),
+        drawTime: timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday),
+        prizeDisplay: prize > 0 ? formatBRL(prize) : "A consultar",
+        maxPrize: prize,
+        minimumBet: null,
+        minNumbers: rule?.minNumbers ?? 6,
+        maxNumbers: rule?.maxNumbers ?? 12,
+        totalNumbers: rule?.totalNumbers ?? 50,
+        sourceUrl: "https://loterias.caixa.gov.br/Paginas/+milionaria.aspx",
+        fetchedAt: new Date().toISOString(),
+        stale: false,
+      });
+      return;
+    }
     const info = await fetchAlternativeDrawInfo(
       req.params.id,
       { bypassCache: req.query.refresh === "1" },
@@ -268,10 +309,66 @@ router.get("/:id", async (req, res) => {
   res.json(lottery);
 });
 
+// GET /api/lotteries/:id/latest — último resultado oficial de uma modalidade.
+router.get("/:id/latest", async (req, res) => {
+  const lotteryId = req.params.id;
+  if (!getLotteryRule(lotteryId)) {
+    res.status(404).json({ message: "Lottery not found" });
+    return;
+  }
+  try {
+    const data = await fetchLatestDraw(lotteryId, { bypassCache: req.query.refresh === "1" });
+    if (!data || data.stale || data.source === "static-fallback" || data.source === "cache-expirado") {
+      res.status(503).json({ message: "Resultado indisponível ou desatualizado.", stale: true });
+      return;
+    }
+    res.setHeader("Cache-Control", "public, max-age=30");
+    res.json({
+      ...normalizeDrawData(data, lotteryId),
+      stale: false,
+      source: data.source ?? "desconhecida",
+      estimatedPrize: formatBRL(data.valorEstimadoProximoConcurso),
+      nextDrawDate: data.dataProximoConcurso ?? null,
+    });
+  } catch {
+    res.status(503).json({ message: "Resultado indisponível no momento." });
+  }
+});
+
+// GET /api/lotteries/maismilionaria/trevos — histórico real da matriz de trevos.
+router.get("/:id/trevos", async (req, res) => {
+  if (req.params.id !== "maismilionaria") {
+    res.status(404).json({ message: "Matriz de trevos disponível somente na +Milionária." });
+    return;
+  }
+  try {
+    const draws = await fetchHistoricalTrevos(30);
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json({ lotteryId: "maismilionaria", matrix: "trevos", drawsAnalyzed: draws.length, draws });
+  } catch {
+    res.status(503).json({ message: "Histórico de trevos indisponível no momento." });
+  }
+});
+
 async function drawsHandler(req: Request<{ id: string }>, res: Response) {
   const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   try {
+    if (req.params.id === "chispaloto") {
+      const records = await fetchAnalysisHistoricalRecords("chispaloto", 30);
+      res.setHeader("Cache-Control", "public, max-age=60");
+      res.json(records.map((record) => ({
+        id: record.contest,
+        lotteryId: "chispaloto",
+        contestNumber: record.contest,
+        drawnNumbers: record.numbers,
+        drawDate: record.date,
+        prizeAmount: "Não informado pela fonte",
+        source: record.source,
+        stale: false,
+      })));
+      return;
+    }
     const data = await fetchAnalysisLatestDraw(req.params.id);
     const normalized = normalizeDrawData(data, req.params.id);
     res.json(normalized ? [normalized] : []);
@@ -282,6 +379,52 @@ async function drawsHandler(req: Request<{ id: string }>, res: Response) {
 
 router.get("/:id/draws", drawsHandler);
 router.get("/:id/draws/:extra", drawsHandler);
+router.get("/:id/history", drawsHandler);
+
+// GET /api/lotteries/maismilionaria/trevos/frequency
+// A matriz de trevos é analisada separadamente da matriz de 6 dezenas.
+router.get("/:id/trevos/frequency", async (req, res) => {
+  if (req.params.id !== "maismilionaria") {
+    res.status(404).json({ message: "Matriz de trevos disponível somente na +Milionária." });
+    return;
+  }
+  try {
+    const draws = await fetchHistoricalTrevos(30);
+    const recent = draws.slice(0, 10);
+    const frequencies = Array.from({ length: 6 }, (_, index) => {
+      const number = index + 1;
+      const frequency = draws.filter(draw => draw.trevos.includes(number)).length;
+      const recentFrequency = recent.filter(draw => draw.trevos.includes(number)).length;
+      const firstSeen = draws.findIndex(draw => draw.trevos.includes(number));
+      return {
+        number,
+        frequency,
+        recentFrequency,
+        delay: firstSeen < 0 ? draws.length : firstSeen,
+        percentage: draws.length ? Number(((frequency / draws.length) * 100).toFixed(1)) : 0,
+      };
+    });
+    const ranked = [...frequencies].sort((a, b) => b.frequency - a.frequency || a.number - b.number);
+    const rankByNumber = new Map(ranked.map((item, index) => [item.number, index + 1]));
+    res.json({
+      lotteryId: "maismilionaria",
+      matrix: "trevos",
+      drawsAnalyzed: draws.length,
+      latestContest: draws[0]?.contestNumber ?? null,
+      insufficient: draws.length < 2,
+      frequencies: frequencies.map(item => ({
+        ...item,
+        rank: rankByNumber.get(item.number) ?? 0,
+        temperature: draws.length < 2 ? "warm" : (rankByNumber.get(item.number) ?? 0) <= 2 ? "hot" : (rankByNumber.get(item.number) ?? 0) >= 5 ? "cold" : "warm",
+      })),
+      note: draws.length < 2
+        ? "Histórico de trevos insuficiente na fonte disponível. Nenhuma frequência foi estimada."
+        : "Frequências e atrasos calculados somente com trevos publicados nos concursos recuperados; não são previsões.",
+    });
+  } catch {
+    res.status(503).json({ message: "Histórico de trevos indisponível no momento." });
+  }
+});
 
 // GET /api/lotteries/:id/next-draw
 router.get("/:id/next-draw", async (req, res) => {
@@ -377,7 +520,7 @@ router.get("/:id/next-draw", async (req, res) => {
       drawDate: nextDrawDate.toISOString(),
       drawTime: (() => { const weekday = new Date(nextDrawDate.getTime() - 3 * 60 * 60 * 1000).getUTCDay(); return timeForWeekday(lottery.drawTime, lottery.sundayDrawTime, weekday); })(),
       timeRemaining: { days, hours, minutes, seconds },
-      estimatedPrize: 'R$ 0,00',
+      estimatedPrize: '—',
       isLive,
       nextDrawDateCaixa: null,
     });

@@ -16,6 +16,8 @@ export interface LotteryDraw {
   lotteryId: string;
   contestNumber: number;
   drawnNumbers: number[];
+  /** Trevos da +Milionária, matriz independente de 1 a 6. */
+  drawnTrevos?: number[];
   drawDate: string;
   prizeAmount: string;
   nextContestNumber?: number;

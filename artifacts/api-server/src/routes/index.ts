@@ -10,6 +10,8 @@ import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/al
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
   analyzeDraws,
+  analyzePortfolio,
+  buildFullWheel,
   calibrateSignalProfile,
   getAlternativeRow,
   getAlternativeTable,
@@ -54,6 +56,7 @@ import {
   authRegisterSchema,
   MAX_GAMES_PER_REQUEST,
   checkImportSchema,
+  fullWheelSchema,
 } from "../lib/validation";
 
 const router: IRouter = Router();
@@ -68,7 +71,18 @@ function sanitizeSpecialChoice(
   lotteryId: string,
   choice: string | undefined,
 ): string | null | undefined {
-  if (!choice) return null;
+  if (!choice) return lotteryId === "maismilionaria" ? undefined : null;
+  if (lotteryId === "maismilionaria") {
+    try {
+      const parsed = JSON.parse(choice) as { trevos?: unknown };
+      const trevos = Array.isArray(parsed.trevos) ? parsed.trevos.map(Number) : [];
+      if (trevos.length < 2 || trevos.length > 6 || new Set(trevos).size !== trevos.length ||
+          trevos.some((n) => !Number.isInteger(n) || n < 1 || n > 6)) return undefined;
+      return JSON.stringify({ trevos: trevos.sort((a, b) => a - b) });
+    } catch {
+      return undefined;
+    }
+  }
   if (lotteryId === "timemania") return choice.trim();
   if (lotteryId === "diadesorte") {
     if (!normalizeMonth(choice)) return undefined;
@@ -126,8 +140,8 @@ router.get("/lottery/games", async (req: Request, res: Response) => {
         type: lotteryId,
         contestNumber: data.numero ?? data.contestNumber ?? 1,
         drawnNumbers: numbers,
-        drawDate: data.dataApuracao ?? new Date().toISOString(),
-        prizeAmount: data.valorArrecadado ?? "R$ 0,00",
+        drawDate: data.dataApuracao ?? null,
+        prizeAmount: Number(data.valorArrecadado ?? 0) > 0 ? data.valorArrecadado : "—",
         stale: data.stale,
         source: data.source,
         fallbackDate: data.fallbackDate,
@@ -185,8 +199,8 @@ router.get("/lottery/latest/:type", async (req: Request, res: Response) => {
       type,
       contestNumber: data.numero ?? data.contestNumber ?? 1,
       drawnNumbers: numbers,
-      drawDate: data.dataApuracao || new Date().toISOString(),
-      prizeAmount: data.valorArrecadado || "R$ 0,00",
+      drawDate: data.dataApuracao || null,
+      prizeAmount: Number(data.valorArrecadado ?? 0) > 0 ? data.valorArrecadado : "—",
       stale: data.stale,
       source: data.source,
       fallbackDate: data.fallbackDate,
@@ -364,7 +378,8 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
   const finalGamesCount = gamesCount || amountOfGames || 1;
   const finalNumbers    = numbersCount || quantity;
 
-  const lottery = LOTTERIES.find(l => l.id === finalLotteryId) || LOTTERIES[0];
+  const lottery = getLotteryRule(finalLotteryId) || LOTTERIES[0];
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(finalLotteryId) ? "engine" : strategy;
   const qty     = finalNumbers
     ? Math.min(Math.max(finalNumbers, lottery.minNumbers), lottery.totalNumbers)
     : lottery.minNumbers;
@@ -372,14 +387,14 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
   const count = Math.min(Math.max(finalGamesCount, 1), MAX_GAMES_PER_REQUEST);
 
   try {
-    const draws     = await fetchHistoricalDraws(finalLotteryId, 30);
+    const draws     = await fetchAnalysisHistoricalDraws(finalLotteryId, 30);
     const drawsUsed = draws.length;
     if (drawsUsed < 2) { res.status(503).json({ message: 'Sorteios indisponíveis no momento.' }); return; }
 
     // (Fase 4) strategy 'engine': jogos do novo motor estatístico, mantendo
     // o formato de resposta da rota legada.
-    const candidateCount = candidateCountFor(count, strategy);
-    if (strategy === 'engine') {
+    const candidateCount = candidateCountFor(count, effectiveStrategy);
+    if (effectiveStrategy === 'engine') {
       const engineGames = await generateEngineGames(finalLotteryId, draws, candidateCount, qty, undefined, objective);
       const selecionados = selectFinalGames(
         rankCandidates(finalLotteryId, draws, engineGames.map(g => ({ jogo: g.numbers, logic: g.logic, explanation: g.explanation, fitScore: g.fitScore })), objective),
@@ -387,7 +402,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
       );
       res.json(selecionados.map(g => ({
         numbers: g.jogo,
-        strategy,
+        strategy: effectiveStrategy,
         objective: objective ?? null,
         logic: g.logic,
         explanation: g.explanation,
@@ -399,7 +414,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
     }
 
     const pesosEstrategia = ajustarPesosPorObjetivo(
-      STRATEGY_PESOS[strategy] || STRATEGY_PESOS.mixed,
+      STRATEGY_PESOS[effectiveStrategy] || STRATEGY_PESOS.mixed,
       objective,
     );
     const { jogos: candidatos } = gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosEstrategia, finalLotteryId);
@@ -407,7 +422,7 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
 
     res.json(jogos.map(j => ({
       numbers: j.jogo,
-      strategy,
+      strategy: effectiveStrategy,
       objective: objective ?? null,
       sharkScore: j.score,
       sharkOrigem: j.origem,
@@ -447,6 +462,7 @@ router.get("/user/games", requireAuth, async (req: Request, res: Response) => {
       specialChoice: g.specialChoice,
       checkMode: g.checkMode,
       ticketValue: Number(g.ticketValue),
+      paidValue: g.paidValue != null ? Number(g.paidValue) : null,
       contestNumber: g.contestNumber,
       status: g.status,
       hits: g.hits,
@@ -469,7 +485,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       lotteryId, gameType, selectedNumbers, numbers,
       strategy, confidence, reasoning, dataSource,
       sharkScore, sharkOrigem, sharkContexto,
-      matches, prizeWon, contestNumber, specialChoice, checkMode, ticketValue,
+      matches, prizeWon, contestNumber, specialChoice, checkMode, ticketValue, paidValue,
     } = body;
 
     const finalLotteryId = lotteryId || gameType || 'megasena';
@@ -480,7 +496,9 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
     }
     const finalSpecialChoice = sanitizeSpecialChoice(finalLotteryId, specialChoice);
     if (finalSpecialChoice === undefined) {
-      res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
+      res.status(400).json({ message: finalLotteryId === "maismilionaria"
+        ? "A +Milionária exige de 2 a 6 trevos diferentes entre 1 e 6."
+        : "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
       return;
     }
     const modeCheck = sanitizeCheckMode(finalLotteryId, finalNumbers.length, checkMode, ticketValue);
@@ -507,6 +525,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
         specialChoice: finalSpecialChoice,
         checkMode: modeCheck.checkMode,
         ticketValue: String(modeCheck.ticketValue),
+        paidValue: paidValue != null ? String(paidValue) : null,
         contestNumber: contestNumber || null,
         status: 'pending',
         hits: 0,
@@ -531,6 +550,7 @@ router.post("/user/games", requireAuth, async (req: Request, res: Response) => {
       specialChoice: inserted.specialChoice,
       checkMode: inserted.checkMode,
       ticketValue: Number(inserted.ticketValue),
+      paidValue: inserted.paidValue != null ? Number(inserted.paidValue) : null,
       contestNumber: inserted.contestNumber,
       status: inserted.status,
       hits: inserted.hits,
@@ -658,7 +678,9 @@ router.post("/user/games/check", requireAuth, async (req: Request, res: Response
       // lost (foi o caso do Alex), mesmo acima do mínimo oficial.
       const won          = prize.mode === "alternative"
         ? prize.amount > 0
-        : hitsCount >= minHits || prize.amount > 0;
+        : game.lotteryId === "maismilionaria"
+          ? prize.amount > 0
+          : hitsCount >= minHits || prize.amount > 0;
 
       await db
         .update(userGamesTable)
@@ -1004,15 +1026,23 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   // escolhido pelo usuário vale para todos os jogos gerados nesta chamada.
   const finalSpecialChoice = sanitizeSpecialChoice(lotteryId, specialChoice);
   if (finalSpecialChoice === undefined) {
-    res.status(400).json({ message: "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
+    res.status(400).json({ message: lotteryId === "maismilionaria"
+      ? "A +Milionária exige de 2 a 6 trevos diferentes entre 1 e 6."
+      : "Mês da sorte inválido — informe um mês de janeiro a dezembro" });
     return;
   }
 
   const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
-  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(lotteryId) ? "engine" : strategy;
-  // Limita dezenas: mínimo da modalidade até totalNumbers (o jogo pode ter
-  // qualquer quantidade acima do padrão, inclusive todas as dezenas).
-  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), lottery.totalNumbers);
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria"].includes(lotteryId) ? "engine" : strategy;
+  // A +Milionária permite no máximo 12 dezenas na matriz principal; não
+  // aceitar nem truncar silenciosamente pedidos acima do limite oficial.
+  if (lotteryId === "maismilionaria" && numbersCount != null && numbersCount > lottery.maxNumbers) {
+    res.status(400).json({ message: "A +Milionária permite de 6 a 12 dezenas na matriz principal." });
+    return;
+  }
+  // Nas demais modalidades mantém-se o comportamento histórico do motor.
+  const maxQty = lotteryId === "maismilionaria" ? lottery.maxNumbers : lottery.totalNumbers;
+  const qty   = Math.min(Math.max(numbersCount || lottery.minNumbers, lottery.minNumbers), maxQty);
   const modeCheck = sanitizeCheckMode(lotteryId, qty, checkMode, ticketValue);
   if ("error" in modeCheck) {
     res.status(400).json({ message: modeCheck.error });
@@ -1118,7 +1148,11 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       hits: 0,
     }));
 
-    const inserted = await db.insert(userGamesTable).values(insertValues).returning();
+    const portfolio = analyzePortfolio(lottery, jogos.map((game) => game.jogo));
+    const inserted = await db.insert(userGamesTable).values(insertValues.map((value) => ({
+      ...value,
+      sharkContexto: { ...(value.sharkContexto as Record<string, unknown>), portfolio },
+    }))).returning();
 
     const games = inserted.map(g => ({
       id: g.id,
@@ -1138,6 +1172,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       ticketValue: Number(g.ticketValue),
       contestNumber: g.contestNumber,
       createdAt: g.createdAt.toISOString(),
+      portfolio,
     }));
 
     res.json(games);
@@ -1156,7 +1191,7 @@ router.post("/games/desdobramento", requireAuth, async (req: Request, res: Respo
   if (!body) return;
   const { lotteryId = 'megasena', jogos, limite = 100 } = body;
 
-  const lottery = LOTTERIES.find(l => l.id === lotteryId) || LOTTERIES[0];
+  const lottery = getLotteryRule(lotteryId) || LOTTERIES[0];
 
   const sharkResults = jogos.map((j) => ({
     jogo: Array.isArray(j.jogo) ? j.jogo : j.selectedNumbers || [],
@@ -1190,6 +1225,30 @@ router.post("/games/desdobramento", requireAuth, async (req: Request, res: Respo
     totalCombinacoes: total,
     games,
   });
+});
+
+// POST /api/games/desdobramento/full-wheel — fechamento matemático completo.
+// Só gera quando a cobertura integral cabe no limite de jogos e orçamento.
+router.post("/games/desdobramento/full-wheel", requireAuth, async (req: Request, res: Response) => {
+  const body = parseBody(fullWheelSchema, req, res);
+  if (!body) return;
+  const lotteryId = body.lotteryId ?? "megasena";
+  const maxGames = body.maxGames ?? 5000;
+  const rule = getLotteryRule(lotteryId);
+  if (!rule) {
+    res.status(404).json({ message: "Loteria não encontrada" });
+    return;
+  }
+  if (body.gameSize < rule.minNumbers || body.gameSize > rule.maxNumbers) {
+    res.status(400).json({ message: `O jogo deve ter entre ${rule.minNumbers} e ${rule.maxNumbers} dezenas nesta modalidade.` });
+    return;
+  }
+  const result = buildFullWheel(rule, { ...body, maxGames });
+  if (!result.generated) {
+    res.status(422).json(result);
+    return;
+  }
+  res.status(201).json({ lotteryId: rule.id, lotteryName: rule.displayName, ...result });
 });
 
 // ── Autenticação real (2.1) ─────────────────────────────────────────────────

@@ -45,6 +45,30 @@ export function useAlternativeDrawInfo(lotteryId?: string) {
   });
 }
 
+export interface TrevoFrequency {
+  number: number;
+  frequency: number;
+  recentFrequency: number;
+  delay: number;
+  percentage: number;
+  rank: number;
+  temperature: "hot" | "warm" | "cold";
+}
+
+export function useTrevoFrequencies(lotteryId?: string) {
+  return useQuery<{ drawsAnalyzed: number; insufficient: boolean; frequencies: TrevoFrequency[]; note: string }>({
+    queryKey: ["lotteries/trevos/frequency", lotteryId],
+    queryFn: async () => {
+      const response = await apiFetch(`/api/lotteries/${lotteryId}/trevos/frequency`);
+      if (!response.ok) throw new Error(`Histórico de trevos indisponível (${response.status})`);
+      return response.json();
+    },
+    enabled: lotteryId === "maismilionaria",
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useLotteryTypes() {
   return useQuery<LotteryType[]>({
     queryKey: ["caixa/lotteries"],
@@ -102,11 +126,11 @@ export function useFrequencyAnalysis(lotteryId?: string) {
  * atraso — mais stale/source/fallbackDate para avisar quando o dado é
  * fallback desatualizado. O array `draws` vem junto para o cache offline.
  */
-export function useHeatmap(lotteryId?: string) {
+export function useHeatmap(lotteryId?: string, historyWindow: 10 | 20 | 30 | 50 | 100 = 30) {
   return useQuery<import("@/types/lottery").HeatmapData>({
-    queryKey: ["analysis/heatmap", lotteryId],
+    queryKey: ["analysis/heatmap", lotteryId, historyWindow],
     queryFn: async () => {
-      const res = await apiFetch(`/api/analysis/${lotteryId}/heatmap`);
+      const res = await apiFetch(`/api/analysis/${lotteryId}/heatmap?window=${historyWindow}`);
       if (!res.ok) {
         const text = await res.text().catch(() => "");
         throw new Error(text || `Mapa de calor indisponível (${res.status})`);

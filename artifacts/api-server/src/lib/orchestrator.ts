@@ -20,6 +20,7 @@
  */
 import {
   analyzeDraws,
+  analyzePortfolio,
   getLotteryRule,
   pickLogic,
   validateGame,
@@ -56,6 +57,8 @@ export interface PipelineOptions {
    * Construção apenas; não muda probabilidade.
    */
   objective?: GameObjective;
+  /** Janela histórica selecionável; padrão 30. */
+  historyWindow?: 10 | 20 | 30 | 50 | 100;
 }
 
 export interface PipelineDataProvenance {
@@ -73,6 +76,7 @@ export interface PipelineResult {
   lotteryName: string;
   analysis: LotteryAnalysis;
   games: SuggestedGame[];
+  portfolio: ReturnType<typeof analyzePortfolio>;
   validation: Array<{ numbers: number[]; valid: boolean; issues: string[] }>;
   data: PipelineDataProvenance;
   explanation: { source: "engine" | "online-ai"; texts: string[] };
@@ -112,7 +116,8 @@ export async function runAnalysisPipeline(
   if (!rule) throw new Error(`Loteria não encontrada: ${lotteryId}`);
 
   const latest = await fetchAnalysisLatestDraw(lotteryId);
-  const draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
+  const historyWindow = opts.historyWindow ?? 30;
+  const draws = await fetchAnalysisHistoricalDraws(lotteryId, historyWindow);
   const latestContest = latest?.numero ?? latest?.contestNumber ?? null;
   const latestNumbers = latest?.dezenas?.map(Number) ?? latest?.listaDezenas?.map(Number) ?? [];
   const stale = latest?.stale ?? draws.length === 0;
@@ -127,6 +132,7 @@ export async function runAnalysisPipeline(
     diversify: true,
   });
   const games = analysis.suggestedGames;
+  const portfolio = analyzePortfolio(rule, games.map((game) => game.numbers));
   const validation = games.map((g) => ({
     numbers: g.numbers,
     ...validateGame(rule, g.numbers, analysis),
@@ -196,6 +202,7 @@ export async function runAnalysisPipeline(
     lotteryName: rule.displayName,
     analysis,
     games,
+    portfolio,
     validation,
     data: {
       drawsAnalyzed: analysis.drawsAnalyzed,

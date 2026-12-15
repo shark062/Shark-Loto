@@ -20,7 +20,7 @@ jobs:
           version: 10.26.1
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -30,3 +30,8 @@ jobs:
         run: pnpm build
       - name: Tests
         run: pnpm -r --if-present test
+      - name: Deployed API smoke tests (Render validation environment)
+        env:
+          SHARK_LOTO_API_BASE_URL: https://shark-loto-validation-api.onrender.com
+          SHARK_LOTO_FRONTEND_ORIGIN: https://shark-loto-validation-frontend.onrender.com
+        run: node scripts/tests/deployed-smoke.mjs

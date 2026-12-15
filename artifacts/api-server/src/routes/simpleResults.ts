@@ -17,6 +17,8 @@ interface SimpleResult {
   data: string;
   dezenas: string[];
   dezenasOrdemSorteio: string[];
+  /** Segunda matriz da +Milionária, quando a modalidade for essa. */
+  trevosSorteados?: string[];
   atualizado_em: string;
   fonte: string;
   // (4.2) true quando o dado veio de fallback estático (jun/2026) ou cache
@@ -50,6 +52,7 @@ async function buscarResultadoSimples(tipo: string): Promise<SimpleResult & { ca
     data: raw.dataApuracao ?? new Date().toLocaleDateString("pt-BR"),
     dezenas,
     dezenasOrdemSorteio: ordemSorteio,
+    ...(tipo === "maismilionaria" ? { trevosSorteados: raw.trevosSorteados ?? [] } : {}),
     atualizado_em: new Date().toISOString(),
     fonte: raw.source ?? "api_caixa",
     stale: raw.stale ?? false,
@@ -66,6 +69,16 @@ router.get("/megasena", async (req, res) => {
   } catch (err: unknown) {
     logger.error({ err }, "simpleResults: falha ao buscar Mega-Sena");
     res.status(500).json({ erro: "Não foi possível obter dados da Mega-Sena" });
+  }
+});
+
+// GET /api/maismilionaria — dezenas e matriz separada de trevos
+router.get("/maismilionaria", async (req, res) => {
+  try {
+    res.json(await buscarResultadoSimples("maismilionaria"));
+  } catch (err: unknown) {
+    logger.error({ err }, "simpleResults: falha ao buscar +Milionária");
+    res.status(500).json({ erro: "Não foi possível obter dados da +Milionária" });
   }
 });
 

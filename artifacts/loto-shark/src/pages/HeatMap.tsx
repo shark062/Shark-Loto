@@ -36,6 +36,7 @@ export default function HeatMap() {
   const [, setLocation] = useLocation();
   const [selectedLottery, setSelectedLottery] = useState<string>("");
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
+  const [historyWindow, setHistoryWindow] = useState<10 | 20 | 30 | 50 | 100>(30);
   const [isUpdating, setIsUpdating] = useState(false);
   const { toast } = useToast();
 
@@ -45,7 +46,7 @@ export default function HeatMap() {
     isLoading: heatmapLoading,
     isError: heatmapError,
     refetch,
-  } = useHeatmap(selectedLottery);
+  } = useHeatmap(selectedLottery, historyWindow);
 
   const selectedLotteryData = lotteryTypes?.find((l) => l.id === selectedLottery);
 
@@ -168,6 +169,19 @@ export default function HeatMap() {
               </SelectContent>
             </Select>
 
+            <Select value={String(historyWindow)} onValueChange={(value) => setHistoryWindow(Number(value) as 10 | 20 | 30 | 50 | 100)}>
+              <SelectTrigger className="w-36" data-testid="history-window-selector">
+                <SelectValue placeholder="Janela histórica" />
+              </SelectTrigger>
+              <SelectContent>
+                {[10, 20, 30, 50, 100].map((windowSize) => (
+                  <SelectItem key={windowSize} value={String(windowSize)}>
+                    Últimos {windowSize}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             <Button
               onClick={handleUpdate}
               disabled={isUpdating || !selectedLottery}
@@ -184,7 +198,7 @@ export default function HeatMap() {
             <Calendar className="h-4 w-4" />
             <span>
               {drawsAnalyzed > 0
-                ? `Baseado nos últimos ${drawsAnalyzed} concursos`
+                ? `Baseado nos últimos ${drawsAnalyzed} concursos (janela ${historyWindow})`
                 : "Selecione uma modalidade"}
               {heatmap?.latestDrawDate ? ` • último sorteio ${heatmap.latestDrawDate}` : ""}
             </span>

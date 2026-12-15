@@ -17,6 +17,8 @@ export interface SavedGame {
   dataSource?: string;
   matches: number;
   prizeWon: string;
+  /** Escolha extra da modalidade (ex.: trevos da +Milionária). */
+  specialChoice?: string | null;
   contestNumber: number | null;
   createdAt: string;
   sharkScore?: number;
@@ -92,6 +94,7 @@ export function toSavedGame(game: {
     dataSource:      raw.dataSource,
     matches:         raw.matches ?? 0,
     prizeWon:        raw.prizeWon ?? "0",
+    specialChoice:   raw.specialChoice ?? null,
     contestNumber:   raw.contestNumber ?? null,
     createdAt:       raw.createdAt ?? new Date().toISOString(),
     sharkScore:      game.sharkScore,

@@ -110,6 +110,16 @@ export const checkImportSchema = z.object({
   save: z.boolean().optional().default(false),
 });
 
+export const fullWheelSchema = z.object({
+  lotteryId: lotteryIdSchema.default("megasena"),
+  poolNumbers: z.array(z.number().int().min(0).max(99)).min(2).max(100),
+  gameSize: z.number().int().min(1).max(60),
+  coverageStrength: z.number().int().min(1).max(60),
+  maxGames: z.number().int().min(1).max(5000).optional().default(5000),
+  ticketCost: z.number().positive().max(10000),
+  budget: z.number().min(0).max(10000000),
+});
+
 export const desdobramentoSchema = z.object({
   lotteryId: lotteryIdSchema.default("megasena"),
   jogos: z
@@ -194,6 +204,7 @@ export const predictionSchema = z.object({
 
 /** POST /api/analysis/:type/games — jogos sugeridos pelo motor (Fase 4). */
 export const analysisGamesSchema = z.object({
+  historyWindow: z.union([z.literal(10), z.literal(20), z.literal(30), z.literal(50), z.literal(100)]).optional(),
   gamesCount: z.number().int().min(1).max(MAX_GAMES_PER_REQUEST).optional().default(3),
   gameSize: z.number().int().min(1).max(100).optional(),
   logic: z.enum(["balanced", "hot", "cold"]).optional(),

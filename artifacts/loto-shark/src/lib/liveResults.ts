@@ -6,6 +6,8 @@ export interface LatestResultItem {
   displayName: string;
   contestNumber: number | null;
   drawnNumbers: number[];
+  /** Trevos da +Milionária, matriz independente de dezenas. */
+  drawnTrevos?: number[];
   drawDate: string | null;
   estimatedPrize: string;
   stale: boolean;

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useLotteryTypes } from "@/hooks/useLotteryData";
+import { useLotteryTypes, useTrevoFrequencies } from "@/hooks/useLotteryData";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +52,7 @@ import { salvarJogosGerados, toSavedGame } from "@/core/sharkSavedGames";
 import BettingPlatformIntegration from "@/components/BettingPlatformIntegration";
 import ObjectiveSelector from "@/components/ObjectiveSelector";
 import SpecialChoiceSelector from "@/components/SpecialChoiceSelector";
+import TrevoSelector from "@/components/TrevoSelector";
 import CheckModeSelector from "@/components/CheckModeSelector";
 import CopyGamesButton from "@/components/CopyGamesButton";
 import { hasSpecialChoice } from "@/lib/specialChoice";
@@ -108,12 +109,27 @@ const generateGameSchema = z.object({
       if (rule && data.numbersCount > rule.totalNumbers) {
         ctx.addIssue({ code: 'custom', message: `Máximo de ${rule.totalNumbers} dezenas para ${rule.displayName}`, path: ['numbersCount'] });
       }
+      if (rule?.id === "maismilionaria" && data.numbersCount > rule.maxNumbers) {
+        ctx.addIssue({ code: 'custom', message: "Máximo de 12 dezenas na +Milionária", path: ['numbersCount'] });
+      }
     }
     if (!data.gamesCount  || data.gamesCount  < 1) ctx.addIssue({ code: 'custom', message: 'Informe a quantidade de jogos',   path: ['gamesCount']  });
   }
 });
 
 type GenerateGameForm = z.infer<typeof generateGameSchema>;
+
+interface GeneratedPortfolio {
+  gamesAnalyzed: number;
+  uniqueNumbers: number;
+  coveragePercent: number;
+  numberUsage: Array<{ number: number; games: number }>;
+  meanOverlap: number;
+  maxOverlap: number;
+  expectedMeanOverlap: number;
+  duplicatePairs: number;
+  note: string;
+}
 
 interface GeneratedGame {
   numbers: number[];
@@ -128,13 +144,21 @@ interface GeneratedGame {
     cold: number[];
     totalCandidatos: number;
     totalValidados: number;
+    portfolio?: GeneratedPortfolio;
   };
+  portfolio?: GeneratedPortfolio;
   rawGame?: any;
 }
 
 export default function Generator() {
   const [location, setLocation] = useLocation();
   const [generatedGames, setGeneratedGames] = useState<GeneratedGame[]>([]);
+  const [wheelStrength, setWheelStrength] = useState(2);
+  const [wheelMaxGames, setWheelMaxGames] = useState(100);
+  const [wheelTicketCost, setWheelTicketCost] = useState(1);
+  const [wheelBudget, setWheelBudget] = useState(100);
+  const [wheelResult, setWheelResult] = useState<any>(null);
+  const [wheelLoading, setWheelLoading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [sharkRawGames, setSharkRawGames] = useState<any[]>([]);
@@ -151,6 +175,7 @@ export default function Generator() {
   // sorte (Dia de Sorte). Vale para todos os jogos gerados na chamada e
   // fica guardada neles para a conferência somar a faixa de time/mês.
   const [specialChoice, setSpecialChoice] = useState("");
+  const [selectedTrevos, setSelectedTrevos] = useState<number[]>([]);
   // Modo de conferência: oficial (Caixa, padrão) ou alternativa (tabela
   // fixa, hoje só Lotofácil) + valor do bilhete na alternativa.
   const [checkMode, setCheckMode] = useState<CheckMode>("official");
@@ -182,6 +207,7 @@ export default function Generator() {
 
   // Data queries
   const { data: lotteryTypes, isLoading: lotteriesLoading } = useLotteryTypes();
+  const { data: trevoFrequencyData } = useTrevoFrequencies(selectedLotteryId);
   const { data: frequenciesRaw } = useQuery({
     queryKey: ["/api/lotteries", selectedLotteryId, "frequency"],
     enabled: !!selectedLotteryId,
@@ -243,13 +269,17 @@ export default function Generator() {
       : null;
   const probabilityResult =
     engineRule && probabilityChosen !== null
-      ? objectiveProbability(engineRule, objective, probabilityChosen)
+      ? objectiveProbability(engineRule, objective, probabilityChosen, selectedTrevos.length)
       : null;
   const probabilityText =
     engineRule && probabilityChosen !== null && probabilityResult?.probability != null
       ? objective === 'cravar'
-        ? `Chance de as ${engineRule.drawCount} sorteadas estarem dentro das suas ${probabilityChosen}: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
-        : `Chance de acertar pelo menos ${engineRule.minHits} dezenas: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+        ? engineRule.id === "maismilionaria"
+          ? `Chance de cobrir as 6 dezenas e os 2 trevos sorteados: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+          : `Chance de as ${engineRule.drawCount} sorteadas estarem dentro das suas ${probabilityChosen}: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+        : engineRule.id === "maismilionaria"
+          ? `Chance conjunta de atingir uma das 10 faixas (dezenas + trevos): ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
+          : `Chance de acertar pelo menos ${engineRule.minHits} dezenas: ${formatOneIn(probabilityResult.probability)} (${formatProbabilityPercent(probabilityResult.probability)})`
       : null;
 
   // Os campos de dezenas e jogos começam sempre em branco e continuam em
@@ -267,6 +297,12 @@ export default function Generator() {
       const payload: any = { ...data, objective };
       if (hasSpecialChoice(data.lotteryId) && specialChoice) {
         payload.specialChoice = specialChoice;
+      }
+      if (data.lotteryId === "maismilionaria") {
+        if (selectedTrevos.length < 2 || selectedTrevos.length > 6) {
+          throw new Error("Selecione de 2 a 6 trevos para a +Milionária.");
+        }
+        payload.specialChoice = JSON.stringify({ trevos: selectedTrevos });
       }
       if (checkMode === "alternative" && getAlternativeTable(data.lotteryId)) {
         payload.checkMode = "alternative";
@@ -289,6 +325,7 @@ export default function Generator() {
         sharkScore: game.sharkScore,
         sharkOrigem: game.sharkOrigem,
         sharkContexto: game.sharkContexto,
+        portfolio: game.portfolio ?? game.sharkContexto?.portfolio,
         rawGame: game,
       })));
       if (isShark) {
@@ -333,6 +370,43 @@ export default function Generator() {
     },
   });
 
+  const generateFullWheel = async () => {
+    if (!isAuthenticated) {
+      toast({ title: "Faça login", description: "Entre na sua conta para gerar e salvar combinações.", variant: "destructive" });
+      setLocation("/login");
+      return;
+    }
+    const poolNumbers = [...new Set(generatedGames.flatMap((game) => game.numbers))].sort((a, b) => a - b);
+    const gameSize = generatedGames[0]?.numbers.length ?? engineRule?.minNumbers ?? 0;
+    if (!selectedLotteryId || poolNumbers.length < gameSize || gameSize < 1) {
+      toast({ title: "Pool insuficiente", description: "Gere jogos primeiro para formar o pool de dezenas.", variant: "destructive" });
+      return;
+    }
+    setWheelLoading(true);
+    setWheelResult(null);
+    try {
+      const response = await apiRequest("POST", "/api/games/desdobramento/full-wheel", {
+        lotteryId: selectedLotteryId,
+        poolNumbers,
+        gameSize,
+        coverageStrength: wheelStrength,
+        maxGames: wheelMaxGames,
+        ticketCost: wheelTicketCost,
+        budget: wheelBudget,
+      });
+      const payload = await response.json();
+      setWheelResult(payload);
+      if (!response.ok) {
+        throw new Error(payload.reason || payload.message || "Não foi possível gerar o fechamento completo.");
+      }
+      toast({ title: "Fechamento completo gerado", description: `${payload.generatedGames} jogos • custo ${Number(payload.projectedCost).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}` });
+    } catch (error) {
+      toast({ title: "Desdobramento não gerado", description: error instanceof Error ? error.message : "Verifique o limite e o orçamento.", variant: "destructive" });
+    } finally {
+      setWheelLoading(false);
+    }
+  };
+
   const onSubmit = async (data: GenerateGameForm) => {
     // Modo manual
     if (data.strategy === 'manual') {
@@ -340,7 +414,19 @@ export default function Generator() {
         toast({ title: "Selecione números", description: "Selecione pelo menos 1 número.", variant: "destructive" });
         return;
       }
-      setGeneratedGames([{ numbers: selectedNumbers, strategy: 'manual' }]);
+      if (data.lotteryId === "maismilionaria" && (selectedNumbers.length < 6 || selectedNumbers.length > 12)) {
+        toast({ title: "Quantidade inválida", description: "A +Milionária exige de 6 a 12 dezenas na primeira matriz.", variant: "destructive" });
+        return;
+      }
+      if (data.lotteryId === "maismilionaria" && (selectedTrevos.length < 2 || selectedTrevos.length > 6)) {
+        toast({ title: "Selecione os trevos", description: "A +Milionária exige de 2 a 6 trevos diferentes entre 1 e 6.", variant: "destructive" });
+        return;
+      }
+      setGeneratedGames([{
+        numbers: selectedNumbers,
+        strategy: 'manual',
+        rawGame: data.lotteryId === "maismilionaria" ? { specialChoice: JSON.stringify({ trevos: selectedTrevos }) } : undefined,
+      }]);
       toast({ title: "Jogo criado!", description: "Seus números foram selecionados com sucesso." });
       return;
     }
@@ -387,6 +473,7 @@ export default function Generator() {
   useEffect(() => {
     setSelectedNumbers([]);
     setSpecialChoice("");
+    setSelectedTrevos([]);
   }, [selectedLotteryId]);
 
   const getStrategyInfo = (strategy: string) => {
@@ -521,6 +608,9 @@ export default function Generator() {
                   value={specialChoice}
                   onChange={setSpecialChoice}
                 />
+                {selectedLotteryId === "maismilionaria" && (
+                  <TrevoSelector value={selectedTrevos} onChange={setSelectedTrevos} frequencies={trevoFrequencyData?.frequencies ?? []} drawsAnalyzed={trevoFrequencyData?.drawsAnalyzed ?? 0} numbersCount={numbersCountFilled ? watchedNumbersCount : selectedNumbers.length} />
+                )}
 
                 {/* Conferência oficial × alternativa + cotação (Lotofácil) */}
                 <CheckModeSelector
@@ -606,7 +696,7 @@ export default function Generator() {
                         Quantidade de dezenas
                         {selectedLottery && (
                           <span className="ml-2 text-xs text-muted-foreground font-normal">
-                            (mín. {selectedLottery.minNumbers} — máx. {selectedLottery.totalNumbers})
+                            (mín. {selectedLottery.minNumbers} — máx. {selectedLottery.id === "maismilionaria" ? selectedLottery.maxNumbers : selectedLottery.totalNumbers})
                           </span>
                         )}
                       </Label>
@@ -614,7 +704,7 @@ export default function Generator() {
                         type="number"
                         placeholder={selectedLottery ? `Mín. ${selectedLottery.minNumbers}` : "Dezenas"}
                         min={selectedLottery?.minNumbers ?? 1}
-                        max={selectedLottery?.totalNumbers ?? 60}
+                        max={selectedLottery?.id === "maismilionaria" ? selectedLottery.maxNumbers : selectedLottery?.totalNumbers ?? 60}
                         {...form.register('numbersCount', { valueAsNumber: true })}
                         className="bg-input border-border"
                         data-testid="numbers-count-input"
@@ -976,6 +1066,112 @@ export default function Generator() {
             );
           })()}
 
+          {/* Resumo de cobertura dos jogos gerados — métrica descritiva, não previsão. */}
+          {generatedGames[0]?.portfolio && (
+            <Card className="sk-card border-cyan-500/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-cyan-400 text-sm flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Cobertura e diversidade da carteira
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 p-4 pt-0">
+                {(() => {
+                  const portfolio = generatedGames[0].portfolio!;
+                  const total = engineRule?.totalNumbers ?? portfolio.numberUsage.length;
+                  const used = [...portfolio.numberUsage]
+                    .filter((entry) => entry.games > 0)
+                    .sort((a, b) => b.games - a.games || a.number - b.number);
+                  const unused = portfolio.numberUsage.filter((entry) => entry.games === 0);
+                  return (
+                    <>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Dezenas diferentes utilizadas</span>
+                        <span className="font-semibold text-foreground">{portfolio.uniqueNumbers} / {total} ({portfolio.coveragePercent.toFixed(1).replace('.', ',')}%)</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div className="h-full rounded-full bg-cyan-400" style={{ width: `${Math.min(100, Math.max(0, portfolio.coveragePercent))}%` }} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-md bg-white/[0.04] p-2">
+                          <p className="text-muted-foreground">Sobreposição média</p>
+                          <p className="text-base font-semibold">{portfolio.meanOverlap.toFixed(2).replace('.', ',')}</p>
+                          <p className="text-[10px] text-muted-foreground">Referência aleatória: {portfolio.expectedMeanOverlap.toFixed(2).replace('.', ',')}</p>
+                        </div>
+                        <div className="rounded-md bg-white/[0.04] p-2">
+                          <p className="text-muted-foreground">Maior sobreposição</p>
+                          <p className="text-base font-semibold">{portfolio.maxOverlap} dezenas</p>
+                          <p className="text-[10px] text-muted-foreground">Jogos idênticos: {portfolio.duplicatePairs}</p>
+                        </div>
+                      </div>
+                      <div className="text-xs text-muted-foreground space-y-1">
+                        <p><span className="font-medium text-foreground">Mais utilizadas:</span> {used.slice(0, 6).map((entry) => `${String(entry.number).padStart(2, '0')} (${entry.games}x)`).join(' · ') || '—'}</p>
+                        <p><span className="font-medium text-foreground">Não utilizadas:</span> {unused.slice(0, 12).map((entry) => String(entry.number).padStart(2, '0')).join(', ') || 'nenhuma'}</p>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">{portfolio.note}</p>
+                    </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          )}
+
+          {generatedGames.length > 0 && (
+            <Card className="sk-card border-cyan-500/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Settings className="h-4 w-4" /> Desdobramento com cobertura matemática
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 p-4 pt-0">
+                <p className="text-xs text-muted-foreground">
+                  Usa a união das dezenas dos jogos gerados. O fechamento completo só é criado se todas as combinações de cobertura couberem no limite e no orçamento; não gera cobertura parcial como se fosse garantia.
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <Label>Força de cobertura</Label>
+                    <Input type="number" min={1} max={generatedGames[0]?.numbers.length ?? 1} value={wheelStrength} onChange={(event) => setWheelStrength(Math.max(1, Number(event.target.value) || 1))} />
+                  </div>
+                  <div>
+                    <Label>Máximo de jogos</Label>
+                    <Input type="number" min={1} max={5000} value={wheelMaxGames} onChange={(event) => setWheelMaxGames(Math.min(5000, Math.max(1, Number(event.target.value) || 1)))} />
+                  </div>
+                  <div>
+                    <Label>Custo por jogo (R$)</Label>
+                    <Input type="number" min={0.01} step={0.01} value={wheelTicketCost} onChange={(event) => setWheelTicketCost(Math.max(0.01, Number(event.target.value) || 0.01))} />
+                  </div>
+                  <div>
+                    <Label>Orçamento (R$)</Label>
+                    <Input type="number" min={0} step={0.01} value={wheelBudget} onChange={(event) => setWheelBudget(Math.max(0, Number(event.target.value) || 0))} />
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Pool atual: {[...new Set(generatedGames.flatMap((game) => game.numbers))].length} dezenas • tamanho de cada jogo: {generatedGames[0]?.numbers.length ?? 0}
+                </div>
+                <Button onClick={generateFullWheel} disabled={wheelLoading} className="w-full" data-testid="generate-full-wheel-button">
+                  {wheelLoading ? "Calculando fechamento..." : "Calcular fechamento completo"}
+                </Button>
+                {wheelResult && (
+                  <div className="rounded-lg border border-border/50 p-3 space-y-2">
+                    {wheelResult.generated ? (
+                      <>
+                        <p className="text-sm font-semibold text-emerald-400">Cobertura completa: {wheelResult.coveragePercent}%</p>
+                        <p className="text-xs text-muted-foreground">{wheelResult.generatedGames} jogos • {wheelResult.coveredSubsets}/{wheelResult.totalSubsets} subconjuntos • cada subconjunto aparece {wheelResult.coverageMultiplicity} vez(es).</p>
+                        <p className="text-sm font-semibold">Custo estimado: {Number(wheelResult.projectedCost).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+                        <CopyGamesButton games={wheelResult.games} label="Copiar fechamento completo" />
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm font-semibold text-amber-400">{wheelResult.reason}</p>
+                        <p className="text-xs text-muted-foreground">Necessários: {wheelResult.requiredGames || "não calculado"} jogos • custo estimado: {Number(wheelResult.projectedCost || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}. Nenhum jogo parcial foi gerado.</p>
+                      </>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Generated Games */}
           <div className="space-y-3">
             <Card className="sk-card">
@@ -1001,6 +1197,15 @@ export default function Generator() {
                 />
                 {generatedGames.map((game, index) => {
                   const strategyInfo = getStrategyInfo(game.strategy);
+                  let gameTrevos: number[] = [];
+                  if (selectedLotteryId === "maismilionaria" && game.rawGame?.specialChoice) {
+                    try {
+                      const parsed = JSON.parse(game.rawGame.specialChoice);
+                      gameTrevos = Array.isArray(parsed.trevos) ? parsed.trevos.map(Number) : [];
+                    } catch {
+                      gameTrevos = [];
+                    }
+                  }
 
                   return (
                     <Card key={index} className="bg-white/[0.04] border-border/50">
@@ -1040,6 +1245,14 @@ export default function Generator() {
                             />
                           ))}
                         </div>
+                        {gameTrevos.length > 0 && (
+                          <div className="mb-3 flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">Trevos:</span>
+                            {gameTrevos.map((trevo) => (
+                              <span key={trevo} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-500/15 text-sm font-bold text-emerald-300">{trevo}</span>
+                            ))}
+                          </div>
+                        )}
 
                         {game.strategy === 'shark' ? (
                           <div className="space-y-1 mt-1">
