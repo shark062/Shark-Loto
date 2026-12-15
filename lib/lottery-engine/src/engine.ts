@@ -844,6 +844,9 @@ function buildSuggestedGames(
   }
 
   function fitScore(game: number[]): number {
+    // No Super Sete as posições são colunas independentes: soma/paridade
+    // do vetor não são critérios de construção combinatória.
+    if (allowRepeats) return 0.5;
     const sum = game.reduce((a, b) => a + b, 0);
     const sumTarget = analysis.sums.mean * scale;
     const sumSpan = Math.max(sumHi - sumLo, 1);
@@ -874,6 +877,7 @@ function buildSuggestedGames(
   }
 
   function inObservedRanges(game: number[], strict: boolean): boolean {
+    if (allowRepeats) return true;
     const sum = game.reduce((a, b) => a + b, 0);
     const ev = evensOf(game);
     if (strict) return sum >= sumLo && sum <= sumHi && ev >= evLo && ev <= evHi;
@@ -960,7 +964,7 @@ function buildSuggestedGames(
           }
           candidate.push(pick);
         }
-        candidate.sort((a, b) => a - b);
+        // A ordem representa as sete colunas oficiais; não ordenar os dígitos.
       } else {
         candidate = weightedSample(pool, size, random);
       }
