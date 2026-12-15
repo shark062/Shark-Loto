@@ -457,6 +457,59 @@ export function adaptAcheConcursosQuina(html: string): Record<string, unknown> |
   };
 }
 
+/** Fallback de notícia UOL para Quina quando os espelhos JSON e a página Ache Concursos falham. */
+export function adaptUolQuina(html: string, expectedDate: Date, expectedContest: number): Record<string, unknown> | null {
+  if (!html || html.length < 1000) return null;
+  const text = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const contestMatch = /A Caixa realizou hoje o sorteio do concurso\s+(\d+)\s+da Quina/i.exec(text)
+    ?? /A Caixa sorteou o concurso\s+(\d+)\s+da Quina/i.exec(text);
+  if (!contestMatch || Number(contestMatch[1]) !== expectedContest) return null;
+  const numbersMatch = /Os números sorteados foram\s+(\d{1,2})\s*[-,]\s*(\d{1,2})\s*[-,]\s*(\d{1,2})\s*[-,]\s*(\d{1,2})\s*[-,]\s*(\d{1,2})/i.exec(text)
+    ?? /As dezenas foram\s+(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})\s*e\s*(\d{1,2})/i.exec(text);
+  if (!numbersMatch) return null;
+  const dezenas = numbersMatch.slice(1, 6).map(Number);
+  if (new Set(dezenas).size !== 5 || dezenas.some(n => !Number.isInteger(n) || n < 1 || n > 80)) return null;
+  const prizeMatch = /prêmio\s+(?:sobe\s+para|vai\s+a|chega\s+a)\s+R\$\s*([\d.,]+)\s*(milhões?|mil)/i.exec(text);
+  const amount = prizeMatch ? Number(prizeMatch[1].replace(/\./g, '').replace(',', '.')) : 0;
+  const unit = (prizeMatch?.[2] ?? '').toLowerCase();
+  const estimatedPrize = amount * (unit.startsWith('milh') ? 1_000_000 : unit === 'mil' ? 1_000 : 1);
+  const day = String(expectedDate.getUTCDate()).padStart(2, '0');
+  const month = String(expectedDate.getUTCMonth() + 1).padStart(2, '0');
+  const year = expectedDate.getUTCFullYear();
+  const rule = LOTTERIES.find(l => l.id === 'quina');
+  return {
+    numero: expectedContest,
+    dezenas: dezenas.map(n => String(n).padStart(2, '0')),
+    dataApuracao: day + '/' + month + '/' + year,
+    acumulado: /acumula|ninguém acertou|nenhuma aposta/i.test(text.slice(0, 1200)),
+    ...(estimatedPrize > 0 ? { valorEstimadoProximoConcurso: estimatedPrize } : {}),
+    numeroConcursoProximo: expectedContest + 1,
+    dataProximoConcurso: rule ? nextDrawDateStr(rule, expectedDate) ?? undefined : undefined,
+  };
+}
+
+function buildUolQuinaUrl(contest: number, date: Date): string {
+  const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const day = date.getUTCDate();
+  const month = date.getUTCMonth() + 1;
+  const year = date.getUTCFullYear();
+  const monthName = months[month - 1];
+  return 'https://noticias.uol.com.br/ultimas-noticias/redacao/' +
+    year + '/' + String(month).padStart(2, '0') + '/' + String(day).padStart(2, '0') +
+    '/quina-concurso-' + contest + '-sorteio-' + day + '-de-' + monthName + '.amp.htm';
+}
+
 // Reserva do concurso especial: nem toda fonte expõe
 // valorAcumuladoConcursoEspecial (o superfacil, fonte principal, não traz;
 // o mirror loteriascaixa/Heroku traz, direto dos dados da Caixa). Quando o
@@ -574,6 +627,24 @@ async function fetchLatestDrawInternal(
       break;
     }
     console.warn(`[Caixa] ${fb.name} → resposta inválida, tentando próximo...`);
+  }
+
+  // Último fallback para Quina: o UOL publica uma matéria identificável pelo
+  // número esperado do concurso e pela data oficial do calendário.
+  if (!data && staleCandidate && lotteryId === 'quina' && rule) {
+    const expected = expectedLatestDrawDate(rule, new Date());
+    const previousContest = Number(staleCandidate.data.numero ?? staleCandidate.data.contestNumber ?? 0);
+    if (expected && previousContest > 0) {
+      const targetContest = previousContest + 1;
+      const url = buildUolQuinaUrl(targetContest, expected);
+      const html = await tryFetchText(url, 8000);
+      const parsed = html ? adaptUolQuina(html, expected, targetContest) : null;
+      if (parsed) {
+        data = parsed;
+        source = 'uol-quina';
+        console.info(`[Caixa] uol-quina → OK para quina (concurso ${targetContest})`);
+      }
+    }
   }
 
   // Se nenhuma fonte trouxe concurso atual, preserva a fonte com o dado
