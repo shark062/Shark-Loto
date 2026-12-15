@@ -379,7 +379,6 @@ async function drawsHandler(req: Request<{ id: string }>, res: Response) {
 
 router.get("/:id/draws", drawsHandler);
 router.get("/:id/draws/:extra", drawsHandler);
-router.get("/:id/history", drawsHandler);
 
 // GET /api/lotteries/maismilionaria/trevos/frequency
 // A matriz de trevos é analisada separadamente da matriz de 6 dezenas.
@@ -630,7 +629,10 @@ router.get("/:id/history", async (req, res) => {
   const lottery = getLotteryRule(req.params.id);
   if (!lottery) { res.status(404).json({ message: 'Lottery not found' }); return; }
   try {
-    const count = Math.min(parseInt(req.query.count as string) || 20, 50);
+    const requestedCount = Number(req.query.count);
+    const count = Number.isInteger(requestedCount) && requestedCount > 0
+      ? Math.min(requestedCount, 50)
+      : 30;
     const draws = await fetchAnalysisHistoricalDraws(req.params.id, count);
     res.json({ lotteryId: req.params.id, drawCount: draws.length, draws });
   } catch {
