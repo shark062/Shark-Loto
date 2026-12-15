@@ -82,11 +82,9 @@ const createGameResponse = await fetch(`${base}/api/user/games`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
   body: JSON.stringify({
-    lotteryId: "super6",
+    lotteryId: "megasena",
     selectedNumbers: [1, 2, 3, 4, 5, 6],
     strategy: "manual",
-    checkMode: "alternative",
-    ticketValue: 1,
     paidValue: 5,
   }),
   signal: AbortSignal.timeout(15_000),
@@ -101,7 +99,7 @@ assert.equal(historyAfterSave[0].id, createdGame.id, "history returned a differe
 assert.equal(historyAfterSave[0].paidValue, 5, "history did not preserve the actual paid ticket value");
 const financeAfterSave = await authenticatedJson("/api/user/finance?period=all");
 assert.equal(financeAfterSave.games, 1, "finance did not count the saved alternative game");
-assert.equal(financeAfterSave.gamesWithValue, 1, "finance did not recognize the alternative ticket value");
+assert.equal(financeAfterSave.gamesWithValue, 1, "finance did not recognize the paid ticket value");
 assert.equal(financeAfterSave.totalSpent, 5, "finance did not total the actual paid ticket value");
 
 const deleteGameResponse = await fetch(`${base}/api/games/${createdGame.id}`, {
