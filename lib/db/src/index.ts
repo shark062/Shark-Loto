@@ -32,6 +32,9 @@ export function getDatabaseTargetInfo(): { provider: "neon" | "render-postgres" 
   }
 }
 
+const databaseTarget = getDatabaseTargetInfo();
+console.info(`[Database] provider=${databaseTarget.provider} resource=${databaseTarget.resourceId ?? "unidentified"}`);
+
 const isLocalhost =
   connectionString.includes("localhost") ||
   connectionString.includes("127.0.0.1");
