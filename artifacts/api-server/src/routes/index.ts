@@ -379,10 +379,12 @@ router.post("/lottery/generate", requireAuth, async (req: Request, res: Response
   const finalNumbers    = numbersCount || quantity;
 
   const lottery = getLotteryRule(finalLotteryId) || LOTTERIES[0];
-  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto"].includes(finalLotteryId) ? "engine" : strategy;
-  const qty     = finalNumbers
-    ? Math.min(Math.max(finalNumbers, lottery.minNumbers), lottery.totalNumbers)
-    : lottery.minNumbers;
+  const effectiveStrategy = ["super6", "super5", "lotinha", "chispaloto", "maismilionaria", "lotomania", "supersete"].includes(finalLotteryId) ? "engine" : strategy;
+  const qty = finalNumbers ?? lottery.minNumbers;
+  if (qty < lottery.minNumbers || qty > lottery.maxNumbers) {
+    res.status(400).json({ message: `A ${lottery.displayName} permite apostas de ${lottery.minNumbers} a ${lottery.maxNumbers} dezenas.` });
+    return;
+  }
   // (2.6) teto de jogos por requisição: 20 (antes 50).
   const count = Math.min(Math.max(finalGamesCount, 1), MAX_GAMES_PER_REQUEST);
 
