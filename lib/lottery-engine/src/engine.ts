@@ -1356,8 +1356,9 @@ export function validateGame(
 ): { valid: boolean; issues: string[] } {
   const issues: string[] = [];
   const { min, max } = getUniverse(rule);
-  if (numbers.length !== rule.minNumbers) {
-    issues.push(`O jogo deve ter ${rule.minNumbers} dezenas (tem ${numbers.length}).`);
+  if (numbers.length < rule.minNumbers || numbers.length > rule.maxNumbers ||
+      (rule.id === "supersete" && numbers.length !== rule.minNumbers)) {
+    issues.push(`O tamanho do jogo deve respeitar ${rule.minNumbers} a ${rule.maxNumbers} dezenas (tem ${numbers.length}).`);
   }
   const outOfRange = numbers.filter((n) => !Number.isInteger(n) || n < min || n > max);
   if (outOfRange.length) issues.push(`Dezenas fora do universo ${min}–${max}: ${outOfRange.join(", ")}.`);
