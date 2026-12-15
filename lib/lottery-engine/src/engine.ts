@@ -76,7 +76,8 @@ export function sanitizeDraws(rule: LotteryRule, draws: Draw[]): Draw[] {
     const nums = raw
       .map(Number)
       .filter((n) => Number.isInteger(n) && n >= min && n <= max);
-    const cleaned = allowRepeats ? [...nums].sort((a, b) => a - b) : [...new Set(nums)].sort((a, b) => a - b);
+    // Super Sete é posicional: não ordenar nem deduplicar os sete dígitos.
+    const cleaned = allowRepeats ? nums : [...new Set(nums)].sort((a, b) => a - b);
     if (cleaned.length === rule.drawCount) out.push(cleaned);
   }
   return out;
@@ -649,6 +650,10 @@ export function gameFitness(
     mix?: Record<GameLogic, number>;
     signalProfile?: SignalProfile;
     lastDraw?: number[];
+    /** Peso opcional do objetivo de moldura (0 desativa; não é previsão). */
+    frameWeight?: number;
+    /** Quantidade-alvo de dezenas na moldura; padrão: média histórica escalada. */
+    frameTarget?: number;
   } = {},
 ): number {
   const rule = analysis.rule;
@@ -697,6 +702,22 @@ export function gameFitness(
         Math.abs(repeats - analysis.repeats.meanFromPrevious * scale) / 5,
         1,
       ) * 0.05;
+  }
+  const frameWeight = Math.max(0, Math.min(1, opts.frameWeight ?? 0));
+  if (frameWeight > 0 && rule.id !== "supersete") {
+    const { min } = getUniverse(rule);
+    const rows = getGridRows(rule);
+    const cols = rule.gridCols;
+    const frameCount = sorted.filter((number) => {
+      const index = number - min;
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      return row === 0 || row === rows - 1 || col === 0 || col === cols - 1;
+    }).length;
+    const historicalTarget = analysis.grid.zones.frame * (sorted.length / Math.max(rule.drawCount, 1));
+    const target = opts.frameTarget ?? historicalTarget;
+    const deviation = Math.min(Math.abs(frameCount - target) / Math.max(sorted.length, 1), 1);
+    fit -= deviation * 0.1 * frameWeight;
   }
   fit -= popularityPenalty(sorted);
   return fit;
