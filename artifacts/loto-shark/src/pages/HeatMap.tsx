@@ -106,15 +106,15 @@ export default function HeatMap() {
   const selected = selectedNumber !== null ? getCell(selectedNumber) : undefined;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen w-full min-w-0 overflow-x-clip bg-background text-foreground">
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto w-full min-w-0 px-3 py-5 sm:px-4 sm:py-8">
         {/* Header */}
-        <div className="text-center mb-8">
+        <div className="mx-auto mb-6 w-full max-w-3xl min-w-0 text-center sm:mb-8">
           <h2 className="section-title font-bold neon-text text-primary mb-2" data-testid="heatmap-title">
             Mapa de Calor 🔥❄️♨️
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="mx-auto max-w-2xl break-words text-sm text-muted-foreground">
             Frequência das dezenas em relação ao esperado — padrões históricos, não previsão
           </p>
         </div>
@@ -154,10 +154,10 @@ export default function HeatMap() {
         )}
 
         {/* Controls */}
-        <div className="flex flex-col sm:flex-row gap-4 items-center justify-between mb-8">
-          <div className="flex items-center gap-4">
+        <div className="mb-6 flex min-w-0 flex-col items-stretch justify-between gap-4 sm:mb-8 sm:flex-row sm:items-start">
+          <div className="flex min-w-0 flex-1 flex-col gap-3 xs:flex-row xs:flex-wrap xs:items-center sm:flex-row sm:flex-wrap sm:gap-3">
             <Select value={selectedLottery} onValueChange={setSelectedLottery} disabled={lotteriesLoading}>
-              <SelectTrigger className="w-48" data-testid="lottery-selector">
+              <SelectTrigger className="w-full min-w-0 sm:w-52" data-testid="lottery-selector">
                 <SelectValue placeholder="Selecione a modalidade" />
               </SelectTrigger>
               <SelectContent>
@@ -170,7 +170,7 @@ export default function HeatMap() {
             </Select>
 
             <Select value={String(historyWindow)} onValueChange={(value) => setHistoryWindow(Number(value) as 10 | 20 | 30 | 50 | 100)}>
-              <SelectTrigger className="w-36" data-testid="history-window-selector">
+              <SelectTrigger className="w-full min-w-0 sm:w-36" data-testid="history-window-selector">
                 <SelectValue placeholder="Janela histórica" />
               </SelectTrigger>
               <SelectContent>
@@ -194,7 +194,7 @@ export default function HeatMap() {
             </Button>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground sm:max-w-[48%] sm:justify-end">
             <Calendar className="h-4 w-4" />
             <span>
               {drawsAnalyzed > 0
@@ -206,8 +206,8 @@ export default function HeatMap() {
         </div>
 
         {/* Temperature Statistics */}
-        <div className="grid grid-cols-1 gap-4 mb-8">
-          <Card className="sk-card">
+        <div className="mb-8 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-3 sm:gap-4">
+          <Card className="sk-card min-w-0">
             <CardContent className="p-4 text-center">
               <div className="flex items-center justify-center gap-1.5 mb-1.5">
                 <Flame className="h-4 w-4 text-destructive" />
@@ -220,7 +220,7 @@ export default function HeatMap() {
             </CardContent>
           </Card>
 
-          <Card className="sk-card">
+          <Card className="sk-card min-w-0">
             <CardContent className="p-4 text-center">
               <div className="flex items-center justify-center gap-1.5 mb-1.5">
                 <Sun className="h-4 w-4 text-amber-500" />
@@ -233,7 +233,7 @@ export default function HeatMap() {
             </CardContent>
           </Card>
 
-          <Card className="sk-card">
+          <Card className="sk-card min-w-0">
             <CardContent className="p-4 text-center">
               <div className="flex items-center justify-center gap-1.5 mb-1.5">
                 <Snowflake className="h-4 w-4 text-primary" />
@@ -261,25 +261,25 @@ export default function HeatMap() {
         )}
 
         {/* Analysis Panels */}
-        <div className="grid grid-cols-1 gap-6 mb-8">
+        <div className="mb-8 grid min-w-0 grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
           {/* Most Frequent Numbers */}
-          <Card className="sk-card">
+          <Card className="sk-card min-w-0">
             <CardHeader>
               <CardTitle className="text-destructive flex items-center">
                 <TrendingUp className="h-5 w-5 mr-2" />
                 Mais Frequentes
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="min-w-0 space-y-3">
               {mostFrequent.map((cell, index) => (
-                <div key={cell.number} className="flex items-center justify-between p-2 bg-black/30 rounded">
-                  <div className="flex items-center space-x-3">
+                <div key={cell.number} className="flex min-w-0 items-center justify-between gap-2 rounded bg-black/30 p-2">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <Badge variant="destructive" className="w-8 h-8 rounded-full flex items-center justify-center p-0">
                       {cell.number}
                     </Badge>
                     <span className="font-mono">#{index + 1}</span>
                   </div>
-                  <div className="text-right">
+                  <div className="min-w-0 text-right">
                     <div className="font-bold text-destructive">{cell.frequency}x</div>
                     <div className="text-xs text-muted-foreground">
                       esperado {cell.expected.toFixed(1)} • z {cell.z >= 0 ? "+" : ""}
@@ -292,17 +292,17 @@ export default function HeatMap() {
           </Card>
 
           {/* Least Frequent Numbers */}
-          <Card className="sk-card">
+          <Card className="sk-card min-w-0">
             <CardHeader>
               <CardTitle className="text-primary flex items-center">
                 <TrendingDown className="h-5 w-5 mr-2" />
                 Menos Frequentes
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="min-w-0 space-y-3">
               {leastFrequent.map((cell, index) => (
-                <div key={cell.number} className="flex items-center justify-between p-2 bg-black/30 rounded">
-                  <div className="flex items-center space-x-3">
+                <div key={cell.number} className="flex min-w-0 items-center justify-between gap-2 rounded bg-black/30 p-2">
+                  <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <Badge
                       variant="secondary"
                       className="w-8 h-8 rounded-full flex items-center justify-center p-0 bg-black/30 text-primary-foreground"
@@ -311,7 +311,7 @@ export default function HeatMap() {
                     </Badge>
                     <span className="font-mono">#{index + 1}</span>
                   </div>
-                  <div className="text-right">
+                  <div className="min-w-0 text-right">
                     <div className="font-bold text-primary">{cell.frequency}x</div>
                     <div className="text-xs text-muted-foreground">
                       atraso {cell.delay} concurso(s)
@@ -324,7 +324,7 @@ export default function HeatMap() {
           </Card>
 
           {/* Selected Number Details */}
-          <Card className="sk-card">
+          <Card className="sk-card min-w-0">
             <CardHeader>
               <CardTitle className="text-accent flex items-center">
                 <Target className="h-5 w-5 mr-2" />
@@ -334,7 +334,7 @@ export default function HeatMap() {
             <CardContent>
               {selectedNumber !== null && selected ? (
                 <div className="space-y-4">
-                  <div className="text-center">
+                  <div className="min-w-0 text-center">
                     <div className="flex justify-center mb-2" data-testid="selected-number">
                       <img
                         src={`/dezenas/dezena_${selectedNumber.toString().padStart(2, "0")}.svg`}
@@ -362,28 +362,28 @@ export default function HeatMap() {
                     </Badge>
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Frequência:</span>
-                      <span className="font-mono font-bold" data-testid="selected-frequency">
+                  <div className="min-w-0 space-y-2">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <span className="min-w-0 break-words text-muted-foreground">Frequência:</span>
+                      <span className="min-w-0 break-words text-right font-mono font-bold" data-testid="selected-frequency">
                         {selected.frequency}x (esperado {selected.expected.toFixed(1)})
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Desvio normalizado:</span>
-                      <span className="font-mono font-bold">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <span className="min-w-0 break-words text-muted-foreground">Desvio normalizado:</span>
+                      <span className="min-w-0 break-words text-right font-mono font-bold">
                         z {selected.z >= 0 ? "+" : ""}
                         {selected.z.toFixed(2)} ({selected.deviation >= 0 ? "+" : ""}
                         {(selected.deviation * 100).toFixed(0)}%)
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Frequência recente (ponderada):</span>
-                      <span className="font-mono font-bold">{selected.recentWeighted}</span>
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <span className="min-w-0 break-words text-muted-foreground">Frequência recente (ponderada):</span>
+                      <span className="min-w-0 break-words text-right font-mono font-bold">{selected.recentWeighted}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Atraso:</span>
-                      <span className="font-mono font-bold">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <span className="min-w-0 break-words text-muted-foreground">Atraso:</span>
+                      <span className="min-w-0 break-words text-right font-mono font-bold">
                         {selected.delay} concurso(s)
                         {selected.delay === 0 ? " (saiu no último)" : ""}
                       </span>
@@ -400,7 +400,7 @@ export default function HeatMap() {
                   </Button>
                 </div>
               ) : (
-                <div className="text-center text-muted-foreground py-8">
+                <div className="py-8 text-center text-muted-foreground">
                   <Target className="h-8 w-8 mx-auto mb-3 opacity-50" />
                   <p className="text-sm">Clique em um número para ver os detalhes</p>
                 </div>
@@ -416,7 +416,7 @@ export default function HeatMap() {
         </p>
 
         {/* Quick Actions */}
-        <div className="text-center">
+        <div className="min-w-0 text-center">
           <div className="inline-flex gap-4">
             <Button onClick={() => setLocation("/generator")} data-testid="go-to-generator-button">
               <Zap className="h-4 w-4 mr-2" />
@@ -436,7 +436,7 @@ export default function HeatMap() {
       </main>
 
       {/* Developer Footer */}
-      <footer className="text-center py-4 mt-8 border-t border-border/20">
+      <footer className="mt-8 border-t border-border/20 px-3 py-4 text-center">
         <p className="text-xs text-muted-foreground">
           powered by <span className="text-accent font-semibold">Shark062</span>
         </p>
