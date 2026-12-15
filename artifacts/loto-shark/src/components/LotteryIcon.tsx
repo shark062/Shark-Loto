@@ -15,9 +15,13 @@ const ICON_FILES: Record<string, string> = {
   lotinha: "/lotinha.png",
   chispaloto: "/chispaloto.png",
   "mega-da-virada": "/mega-da-virada.png",
+  duplasena: "/duplasena.png",
 };
 
 const ICON_ALIASES: Record<string, string> = {
+  "dupla-sena": "duplasena",
+  "dupla sena": "duplasena",
+  "dupla_sena": "duplasena",
   "mega-sena": "megasena",
   "mega_sena": "megasena",
   "mega-da-virada-2026": "mega-da-virada",
