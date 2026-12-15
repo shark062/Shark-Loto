@@ -140,37 +140,26 @@ export default function LotteryIcon({
   // As 12 modalidades da referência usam esferas e símbolos próprios.
   // Mantém os ícones legados das demais modalidades sem alterar seus IDs.
   if (reference) {
-    const color = reference.color;
+    const index = Object.keys(REFERENCE_ICONS).indexOf(lotteryId);
+    const col = index % 4;
+    const row = Math.floor(index / 4);
     return (
-      <svg width={size} height={size} viewBox="0 0 256 256" className={className}
-        role="img" aria-label={lotteryId} shapeRendering="geometricPrecision"
-        style={{ flexShrink: 0, display: "block" }} data-lottery-icon={lotteryId}>
-        <defs>
-          <radialGradient id={`orb-${uid}`} cx="30%" cy="17%" r="86%">
-            <stop offset="0%" stopColor={lighten(color, 0.55)} />
-            <stop offset="42%" stopColor={color} />
-            <stop offset="100%" stopColor={darken(color, 0.62)} />
-          </radialGradient>
-          <linearGradient id={`rim-${uid}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".95" />
-            <stop offset="28%" stopColor={lighten(color, 0.7)} />
-            <stop offset="62%" stopColor={darken(color, 0.12)} />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity=".72" />
-          </linearGradient>
-          <radialGradient id={`glass-${uid}`} cx="28%" cy="15%" r="78%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".62" />
-            <stop offset="35%" stopColor="#FFFFFF" stopOpacity=".13" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="128" cy="128" r="119" fill={`url(#orb-${uid})`} stroke={`url(#rim-${uid})`} strokeWidth="8" />
-        <circle cx="128" cy="128" r="108" fill="none" stroke="#FFFFFF" strokeOpacity=".25" strokeWidth="3" />
-        <ellipse cx="91" cy="48" rx="48" ry="15" fill="#FFFFFF" opacity=".18" transform="rotate(-28 91 48)" />
-        <g><LotterySymbol symbol={reference.symbol} uid={uid} color={color} /></g>
-        <circle cx="128" cy="128" r="115" fill={`url(#glass-${uid})`} pointerEvents="none" />
-        <path d="M43 75 Q58 35 112 25" fill="none" stroke="#FFFFFF" strokeOpacity=".72" strokeWidth="7" strokeLinecap="round" />
-        <path d="M164 225 Q211 205 225 158" fill="none" stroke="#FFFFFF" strokeOpacity=".2" strokeWidth="4" strokeLinecap="round" />
-      </svg>
+      <span
+        role="img"
+        aria-label={lotteryId}
+        className={className}
+        data-lottery-icon={lotteryId}
+        style={{
+          display: "inline-block",
+          flexShrink: 0,
+          width: size,
+          height: size,
+          backgroundImage: "url(/lottery-icons-sprite.webp)",
+          backgroundRepeat: "no-repeat",
+          backgroundSize: "400% 300%",
+          backgroundPosition: `${(col / 3) * 100}% ${(row / 2) * 100}%`,
+        }}
+      />
     );
   }
 
