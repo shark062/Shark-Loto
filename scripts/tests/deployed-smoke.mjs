@@ -113,6 +113,40 @@ assert.equal(historyAfterDelete.length, 0, "deleted disposable game remains in h
 const financeAfterDelete = await authenticatedJson("/api/user/finance?period=all");
 assert.equal(financeAfterDelete.games, 0, "finance did not clear deleted disposable game");
 
+// Every alternative modality must accept its own published alternative table.
+const alternativeTickets = [
+  { id: "super6", numbers: Array.from({ length: 14 }, (_, i) => i + 1) },
+  { id: "super5", numbers: Array.from({ length: 13 }, (_, i) => i + 1) },
+  { id: "lotinha", numbers: Array.from({ length: 15 }, (_, i) => i + 1) },
+  { id: "chispaloto", numbers: [1, 2, 3, 4, 5, 6] },
+];
+for (const item of alternativeTickets) {
+  const response = await fetch(`${base}/api/user/games`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      lotteryId: item.id,
+      selectedNumbers: item.numbers,
+      strategy: "manual",
+      checkMode: "alternative",
+      ticketValue: 1,
+      paidValue: 1,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const saved = await response.json().catch(() => null);
+  assert.equal(response.status, 201, `${item.id} alternative ticket was rejected: ${JSON.stringify(saved)}`);
+  assert.equal(saved.checkMode, "alternative", `${item.id} silently fell back to official prize mode`);
+  assert.ok(saved.id, `${item.id} alternative ticket did not return an ID`);
+  const cleanup = await fetch(`${base}/api/games/${saved.id}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  assert.equal(cleanup.status, 200, `${item.id} disposable alternative ticket cleanup failed`);
+}
+assert.equal((await authenticatedJson("/api/user/games")).length, 0, "alternative smoke tickets remained in user history");
+
 const userStats = await authenticatedJson("/api/users/stats");
 assert.equal(userStats.totalGames, 0, "disposable user should have no games after cleanup");
 
