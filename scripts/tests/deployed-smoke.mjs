@@ -45,9 +45,9 @@ const frontendResponse = await fetch(frontendOrigin, {
 });
 assert.equal(frontendResponse.status, 200, `frontend returned HTTP ${frontendResponse.status}`);
 const frontendHtml = await frontendResponse.text();
-assert.match(frontendHtml, /<div id="root"><\\/div>/i, "frontend root element is missing");
-assert.match(frontendHtml, /<title>\\s*Loto Shark/i, "frontend title is missing");
-const frontendAssets = [...frontendHtml.matchAll(/(?:src|href)="(\\/assets\\/[^"]+\\.(?:js|css))"/g)].map((match) => match[1]);
+assert.match(frontendHtml, /<div id="root"><\/div>/i, "frontend root element is missing");
+assert.match(frontendHtml, /<title>\s*Loto Shark/i, "frontend title is missing");
+const frontendAssets = [...frontendHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((match) => match[1]);
 assert.ok(frontendAssets.some((asset) => asset.endsWith(".js")), "frontend JavaScript bundle is missing");
 assert.ok(frontendAssets.some((asset) => asset.endsWith(".css")), "frontend stylesheet is missing");
 const assetResponses = await Promise.all(frontendAssets.map((asset) =>
