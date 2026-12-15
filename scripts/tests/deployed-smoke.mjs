@@ -92,6 +92,17 @@ const analysis = await Promise.all(["super6", "super5", "lotinha", "chispaloto"]
   return { id, drawsAnalyzed: result.meta.drawsAnalyzed, numbersAnalyzed: result.frequencies.length };
 }));
 
+const chispalotoHistory = await json("/api/lotteries/chispaloto/history");
+assert.ok(Array.isArray(chispalotoHistory) && chispalotoHistory.length > 0, "Chispaloto history must contain published draws");
+assert.ok(chispalotoHistory.every((draw) =>
+  Number.isInteger(draw.contestNumber) && draw.contestNumber > 0 &&
+  Array.isArray(draw.drawnNumbers) && draw.drawnNumbers.length === 5 &&
+  draw.prizeAmount !== "R$ 0,00"
+), "Chispaloto history contains invalid contest, numbers, or fabricated zero prize");
+
+const chispalotoDraws = await json("/api/lotteries/chispaloto/draws");
+assert.equal(chispalotoDraws.length, chispalotoHistory.length, "Chispaloto draws/history endpoints must agree");
+
 const live = await json("/api/lotteries/live-status");
 assert.equal(typeof live.isLive, "boolean", "live-status.isLive must be boolean");
 assert.equal(typeof live.inWindow, "boolean", "live-status.inWindow must be boolean");
