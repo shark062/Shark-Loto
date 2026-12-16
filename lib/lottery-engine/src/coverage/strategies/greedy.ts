@@ -1,7 +1,7 @@
 import { getLotteryRule } from "../../rules";
 import { combinations, countHits, choose } from "../metrics";
 import { verifyGuarantee } from "../guarantee/verifier";
-import { MODALITY_DIRECTIVES } from "../directives";
+import { MODALITY_DIRECTIVES, getTicketCost } from "../directives";
 import type { CoverageRequest, PortfolioResult, CoverageTicket } from "../types";
 
 export function seededRandom(seed: number) {
@@ -77,7 +77,7 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
   const maxGames = Math.max(1, Math.min(req.maxGames ?? 10, 500));
   const targetHits = req.guarantee?.hits ?? directive.minGuarantee?.hits ?? rule.drawCount;
   const budget = req.budget ?? Number.POSITIVE_INFINITY;
-  const cost = req.ticketCost;
+  const cost = getTicketCost(req.lotteryId, ticketSize, req.ticketCost);
   if (!Number.isFinite(cost) || cost < 0) throw new Error("ticketCost inválido.");
 
   const random = seededRandom(seed ^ 0x12345678);
