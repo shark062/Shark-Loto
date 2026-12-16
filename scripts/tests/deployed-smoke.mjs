@@ -192,7 +192,7 @@ for (let i = 0; i < assetResponses.length; i++) {
 // future draw date, and non-stale source data.
 const alternativeInfo = [];
 for (const id of ["super6", "super5", "lotinha", "chispaloto"]) {
-  const response = await fetch(new URL(`/api/lotteries/alternativas/${id}/info`, apiOrigin), { signal: AbortSignal.timeout(15_000) });
+  const response = await fetch(new URL(`/api/lotteries/alternativas/${id}/info`, base), { signal: AbortSignal.timeout(15_000) });
   if (response.status === 503) {
     const unavailable = await response.json();
     assert.match(String(unavailable.message ?? ""), /próximo concurso|indisponível/i, `${id} returned an unexpected unavailable response`);
