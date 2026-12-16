@@ -8,7 +8,7 @@
 // ============================================================
 
 import { runBacktest, type BacktestReport } from './backtestEngine';
-import { computeAdaptivePesos, rankWithAdaptivePesos, type AdaptivePesos } from './adaptiveWeightEngine';
+import { computeAdaptivePesos, type AdaptivePesos } from './adaptiveWeightEngine';
 
 // ── Interfaces públicas ──────────────────────────────────────
 
