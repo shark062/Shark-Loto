@@ -4,6 +4,7 @@ import { runCoverage } from "../../lib/lottery-engine/src/coverage/registry";
 import { generateWithFacade } from "../../lib/lottery-engine/src/coverage/facade";
 import { runSimulatedAnnealing } from "../../lib/lottery-engine/src/coverage/strategies/simulatedAnnealing";
 import { verifyGuarantee } from "../../lib/lottery-engine/src/coverage/guarantee/verifier";
+import { runCoverage } from "../../lib/lottery-engine/src/coverage/registry";
 
 test("SA respeita timeout forçado sem loop infinito",()=>{
  const result=runSimulatedAnnealing({lotteryId:"lotofacil",strategy:"sa",ticketCost:0,maxGames:1,groupSize:18,seed:2,timeoutMs:0});
@@ -37,4 +38,12 @@ test("SA respeita orçamento e não completa jogos além do valor disponível",(
  assert.equal(result.cost,0);
  assert.equal(result.guaranteeProof.verified,false);
  assert.match(result.message??"",/Orçamento insuficiente/);
+});
+
+test("estratégia random respeita orçamento e não emite garantia sem bilhetes",()=>{
+ const result=runCoverage({lotteryId:"megasena",strategy:"random",ticketCost:100,budget:0,maxGames:10,seed:5});
+ assert.equal(result.tickets.length,0);
+ assert.equal(result.stopReason,"budget");
+ assert.equal(result.cost,0);
+ assert.equal(result.guaranteeProof.verified,false);
 });
