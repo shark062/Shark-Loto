@@ -58,3 +58,9 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: ENABLE_COVERAGE_ENGINE
+        value: "false"
+      - key: COVERAGE_ENGINE_MODALITIES
+        value: ""
+      - key: COVERAGE_ENGINE_FALLBACK
+        value: "true"
