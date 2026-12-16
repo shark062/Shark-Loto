@@ -4,6 +4,17 @@ import { randomBytes, randomUUID } from "node:crypto";
 const base = (process.env.SHARK_LOTO_API_BASE_URL ?? "").replace(/\/$/, "");
 const frontendOrigin = process.env.SHARK_LOTO_FRONTEND_ORIGIN ?? "";
 const timings = {};
+let token;
+async function authenticatedJson(path) {
+  assert.ok(token, "authenticated smoke requires a disposable session");
+  const response = await fetch(`${base}${path}`, {
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await response.json().catch(() => null);
+  assert.equal(response.status, 200, `${path} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
+  return body;
+}
 
 assert.ok(base, "SHARK_LOTO_API_BASE_URL is required");
 assert.ok(frontendOrigin, "SHARK_LOTO_FRONTEND_ORIGIN is required");
@@ -63,16 +74,7 @@ const loginResponse = await fetch(`${base}/api/auth/login`, {
 const loggedIn = await loginResponse.json().catch(() => null);
 assert.equal(loginResponse.status, 200, `login returned HTTP ${loginResponse.status}: ${JSON.stringify(loggedIn)}`);
 assert.ok(loggedIn?.token, "login did not return a JWT");
-const token = loggedIn.token;
-async function authenticatedJson(path) {
-  const response = await fetch(`${base}${path}`, {
-    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await response.json().catch(() => null);
-  assert.equal(response.status, 200, `${path} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
-  return body;
-}
+token = loggedIn.token;
 const authUser = await authenticatedJson("/api/auth/user");
 assert.equal(authUser.email, smokeEmail, "authenticated user identity does not match");
 const savedGames = await authenticatedJson("/api/user/games");
@@ -235,6 +237,7 @@ const superSete = byId.get("supersete");
 assert.equal(superSete.drawnNumbers.length, 7, "Super Sete must return exactly seven column digits");
 assert.ok(superSete.drawnNumbers.every((number) => Number.isInteger(number) && number >= 0 && number <= 9), "Super Sete columns must contain digits 0–9");
 
+if (token) {
 // Result-checking flow: choose six numbers guaranteed not to match the latest
 // Mega-Sena result, check the disposable ticket, then delete it.
 const megaLatest = byId.get("megasena");
@@ -280,6 +283,8 @@ const logoutResponse = await fetch(`${base}/api/auth/logout`, {
   signal: AbortSignal.timeout(15_000),
 });
 assert.equal(logoutResponse.status, 200, "logout endpoint failed");
+}
+
 
 const plus = byId.get("maismilionaria");
 assert.equal(plus.drawnNumbers.length, 6, "+Milionária must have exactly six drawn numbers");
