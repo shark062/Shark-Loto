@@ -33,3 +33,9 @@ export const MODALITY_DIRECTIVES: Record<string, ModalityDirective> = {
   lotinha: d({ lotteryId: "lotinha", defaultStrategy: "sa", allowedStrategies: ["random","greedy","sa","legacy"], recommendedGroupSize: 18, minGuarantee: { hits: 13 }, maxGroupSize: 20, maxIterations: 6000, timeoutMs: 4500, ticketCost: { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0 }, rationale: "Estrutura de sorteio idêntica à Lotofácil; a diretriz aplica otimização de cobertura, sujeita a validação própria da modalidade." }),
   chispaloto: d({ lotteryId: "chispaloto", defaultStrategy: "greedy", allowedStrategies: ["random","greedy","legacy"], recommendedGroupSize: 12, minGuarantee: { hits: 3 }, maxGroupSize: 19, ticketCost: { 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0, 19: 0 }, rationale: "Universo 1–28, jogo de seis e sorteio de cinco; cobertura de grupo deve ser medida sem inferir tendência histórica." }),
 };
+
+/** Custo em centavos: valor configurado na diretriz prevalece; fallback vem da requisição/API. */
+export function getTicketCost(lotteryId: string, ticketSize: number, fallback = 0): number {
+  const configured = MODALITY_DIRECTIVES[lotteryId]?.ticketCost[ticketSize];
+  return typeof configured === "number" && configured > 0 ? configured : fallback;
+}
