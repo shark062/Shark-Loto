@@ -51,6 +51,10 @@ Os valores 71,7%→78,0%, 10,84%≈10,86% e 5,8%→69,7% são baselines fornecid
 - Super Sete: a prova é construtiva por índice de coluna; não é uma seleção de subconjuntos.
 - +Milionária e Dupla Sena: segunda matriz/segundo sorteio ainda precisam ser incorporados à avaliação conjunta.
 
+## Ranqueamento legado e indicadores
+
+A seleção de jogos não usa frequência, atraso, quente/frio, moldura, posição, paridade, soma histórica, coocorrência, momentum, periodicidade ou confiança de IA como pontuação de qualidade. O motor compartilhado gera pools uniformes e aplica penalidade de popularidade; o motor estatístico conserva suas dimensões históricas apenas como diagnóstico. A seleção final continua usando diversidade, limite de sobreposição e uso balanceado. O frontend informa que indicadores históricos são descritivos e não preditivos.
+
 ## Proteções
 
 - Timeout e máximo de iterações limitam SA.
