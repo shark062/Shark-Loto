@@ -3,6 +3,2597 @@
   "sourceCommit": "0388c38e7242b0ab2e431abb65efd4e5be24f6b7",
   "seed": 5917516,
   "gamesPerModality": 10,
+  "note": "Deterministic characterization fixtures. These capture legacy generator behavior; they are not historical draw data or predictive evidence.",
+  "modalities": [
+    {
+      "lotteryId": "megasena",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            3,
+            14,
+            25,
+            26,
+            34,
+            38
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            16,
+            29,
+            42,
+            44,
+            45,
+            53
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            15,
+            22,
+            50,
+            54,
+            59
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            6,
+            35,
+            49,
+            52,
+            55,
+            57
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            27,
+            31,
+            33,
+            36,
+            58
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            8,
+            10,
+            21,
+            51,
+            52,
+            60
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            11,
+            13,
+            18,
+            28,
+            32,
+            36
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            8,
+            19,
+            24,
+            31,
+            39,
+            40
+          ],
+          "strategy": "gen2",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            7,
+            9,
+            11,
+            16,
+            20,
+            38
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            14,
+            23,
+            30,
+            32,
+            35,
+            59
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "lotofacil",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            5,
+            6,
+            7,
+            9,
+            10,
+            12,
+            14,
+            16,
+            17,
+            18,
+            22,
+            23
+          ],
+          "strategy": "impulso",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            4,
+            5,
+            7,
+            8,
+            10,
+            11,
+            13,
+            15,
+            18,
+            19,
+            20,
+            21,
+            24,
+            25
+          ],
+          "strategy": "rep_alta",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            5,
+            6,
+            9,
+            10,
+            13,
+            14,
+            15,
+            16,
+            17,
+            20,
+            21,
+            24,
+            25
+          ],
+          "strategy": "compensacao",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            8,
+            9,
+            11,
+            12,
+            14,
+            15,
+            16,
+            18,
+            20,
+            21,
+            22,
+            25
+          ],
+          "strategy": "rep_alta",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            5,
+            6,
+            7,
+            8,
+            9,
+            11,
+            14,
+            15,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "strategy": "gen2",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            19,
+            21
+          ],
+          "strategy": "rep_alta",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            7,
+            8,
+            9,
+            10,
+            12,
+            14,
+            15,
+            16,
+            17,
+            19,
+            20,
+            23,
+            24,
+            25
+          ],
+          "strategy": "peso_dinamico",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            5,
+            9,
+            11,
+            12,
+            13,
+            14,
+            15,
+            18,
+            19,
+            20,
+            23,
+            24
+          ],
+          "strategy": "compensacao",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            10,
+            12,
+            13,
+            19,
+            20,
+            21,
+            22,
+            24,
+            25
+          ],
+          "strategy": "rep_alta",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            4,
+            5,
+            6,
+            8,
+            9,
+            13,
+            15,
+            16,
+            18,
+            19,
+            20,
+            21,
+            22,
+            25
+          ],
+          "strategy": "rep_alta",
+          "score": 270,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "quina",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            13,
+            24,
+            31,
+            39,
+            69
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            37,
+            44,
+            54,
+            58,
+            79
+          ],
+          "strategy": "rep_alta",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            33,
+            49,
+            50,
+            62,
+            78
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            6,
+            8,
+            14,
+            35,
+            41
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            22,
+            47,
+            64,
+            73,
+            74
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            5,
+            20,
+            29,
+            48
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            3,
+            7,
+            11,
+            43,
+            46
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            23,
+            28,
+            32,
+            40,
+            51
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            10,
+            12,
+            33,
+            57
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            4,
+            9,
+            21,
+            26,
+            28
+          ],
+          "strategy": "compensacao",
+          "score": 270,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "lotomania",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10,
+            11,
+            13,
+            15,
+            17,
+            19,
+            20,
+            22,
+            24,
+            25,
+            27,
+            30,
+            31,
+            32,
+            33,
+            34,
+            37,
+            39,
+            40,
+            41,
+            42,
+            45,
+            48,
+            51,
+            52,
+            54,
+            56,
+            57,
+            59,
+            65,
+            70,
+            71,
+            72,
+            73,
+            75,
+            79,
+            80,
+            82,
+            85,
+            86,
+            90,
+            93,
+            95,
+            98
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            8,
+            9,
+            12,
+            14,
+            16,
+            19,
+            21,
+            22,
+            23,
+            25,
+            27,
+            29,
+            30,
+            33,
+            34,
+            36,
+            38,
+            39,
+            44,
+            46,
+            47,
+            53,
+            54,
+            56,
+            58,
+            62,
+            67,
+            70,
+            73,
+            74,
+            75,
+            77,
+            78,
+            79,
+            80,
+            81,
+            83,
+            85,
+            87,
+            88,
+            90,
+            92,
+            93,
+            94,
+            97,
+            98,
+            100
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            5,
+            6,
+            7,
+            11,
+            13,
+            16,
+            18,
+            19,
+            21,
+            26,
+            27,
+            30,
+            31,
+            32,
+            33,
+            36,
+            37,
+            38,
+            39,
+            40,
+            45,
+            47,
+            48,
+            50,
+            53,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            66,
+            67,
+            68,
+            69,
+            76,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            86,
+            88,
+            90,
+            92,
+            93,
+            100
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            5,
+            7,
+            8,
+            9,
+            10,
+            12,
+            14,
+            15,
+            18,
+            20,
+            21,
+            22,
+            23,
+            24,
+            29,
+            30,
+            39,
+            40,
+            41,
+            43,
+            44,
+            45,
+            47,
+            49,
+            51,
+            53,
+            54,
+            55,
+            57,
+            59,
+            60,
+            68,
+            72,
+            73,
+            75,
+            76,
+            78,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            90,
+            94,
+            95,
+            96,
+            100
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            5,
+            6,
+            9,
+            13,
+            16,
+            19,
+            20,
+            23,
+            27,
+            28,
+            30,
+            31,
+            32,
+            33,
+            34,
+            40,
+            41,
+            44,
+            45,
+            47,
+            48,
+            51,
+            53,
+            56,
+            60,
+            62,
+            63,
+            67,
+            68,
+            69,
+            70,
+            71,
+            73,
+            75,
+            82,
+            84,
+            86,
+            87,
+            88,
+            89,
+            91,
+            92,
+            95,
+            96,
+            98,
+            99,
+            100
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            9,
+            12,
+            15,
+            18,
+            19,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            32,
+            33,
+            36,
+            37,
+            40,
+            42,
+            47,
+            51,
+            53,
+            54,
+            58,
+            60,
+            63,
+            67,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            80,
+            82,
+            83,
+            84,
+            86,
+            87,
+            91,
+            93,
+            94,
+            97,
+            99
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            7,
+            8,
+            13,
+            14,
+            18,
+            19,
+            25,
+            28,
+            29,
+            31,
+            32,
+            33,
+            36,
+            37,
+            39,
+            40,
+            43,
+            44,
+            45,
+            46,
+            48,
+            49,
+            50,
+            54,
+            55,
+            57,
+            60,
+            62,
+            65,
+            67,
+            70,
+            71,
+            73,
+            75,
+            78,
+            80,
+            81,
+            82,
+            84,
+            85,
+            88,
+            90,
+            94,
+            97,
+            99
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            6,
+            7,
+            8,
+            10,
+            13,
+            15,
+            17,
+            21,
+            22,
+            25,
+            28,
+            31,
+            33,
+            34,
+            36,
+            38,
+            40,
+            41,
+            43,
+            44,
+            46,
+            47,
+            48,
+            54,
+            56,
+            59,
+            60,
+            61,
+            63,
+            68,
+            71,
+            73,
+            74,
+            75,
+            79,
+            81,
+            83,
+            84,
+            85,
+            86,
+            88,
+            89,
+            90,
+            91,
+            93,
+            94
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            4,
+            7,
+            15,
+            16,
+            17,
+            18,
+            20,
+            21,
+            22,
+            23,
+            25,
+            26,
+            27,
+            30,
+            33,
+            36,
+            38,
+            39,
+            40,
+            41,
+            42,
+            44,
+            45,
+            48,
+            49,
+            50,
+            51,
+            53,
+            54,
+            55,
+            56,
+            57,
+            59,
+            62,
+            64,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            73,
+            76,
+            77,
+            81,
+            83,
+            85,
+            90,
+            92
+          ],
+          "strategy": "gen2",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            5,
+            6,
+            9,
+            12,
+            13,
+            14,
+            15,
+            19,
+            22,
+            25,
+            26,
+            27,
+            31,
+            32,
+            35,
+            36,
+            37,
+            38,
+            41,
+            44,
+            45,
+            48,
+            49,
+            55,
+            59,
+            62,
+            63,
+            65,
+            67,
+            71,
+            74,
+            75,
+            77,
+            79,
+            80,
+            81,
+            82,
+            84,
+            85,
+            86,
+            87,
+            89,
+            93,
+            94,
+            95,
+            96,
+            100
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "duplasena",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            1,
+            6,
+            11,
+            37,
+            41,
+            44
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            3,
+            10,
+            14,
+            18,
+            21,
+            43
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            7,
+            8,
+            13,
+            29,
+            31,
+            48
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            5,
+            20,
+            22,
+            26,
+            39,
+            40
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            19,
+            24,
+            30,
+            42,
+            45
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            4,
+            12,
+            16,
+            23,
+            31,
+            35
+          ],
+          "strategy": "rep_alta",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            11,
+            33,
+            34,
+            38,
+            45,
+            49
+          ],
+          "strategy": "gen2",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            4,
+            17,
+            26,
+            27,
+            41,
+            42
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            10,
+            13,
+            15,
+            28,
+            38,
+            44
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            3,
+            24,
+            25,
+            29,
+            39,
+            46
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "timemania",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            5,
+            10,
+            15,
+            23,
+            30,
+            32,
+            37,
+            64,
+            77,
+            79
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            3,
+            6,
+            9,
+            19,
+            29,
+            33,
+            38,
+            42,
+            61,
+            71
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            12,
+            17,
+            18,
+            20,
+            21,
+            25,
+            41,
+            50,
+            67,
+            73
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            13,
+            16,
+            28,
+            43,
+            49,
+            52,
+            55,
+            57,
+            73,
+            75
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            14,
+            24,
+            26,
+            35,
+            36,
+            41,
+            51,
+            59
+          ],
+          "strategy": "peso_dinamico",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            7,
+            8,
+            20,
+            21,
+            30,
+            31,
+            35,
+            62,
+            69,
+            80
+          ],
+          "strategy": "rep_alta",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            15,
+            17,
+            22,
+            23,
+            36,
+            42,
+            53,
+            58,
+            60,
+            74
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            9,
+            10,
+            13,
+            22,
+            34,
+            52,
+            69,
+            70,
+            77
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            30,
+            38,
+            40,
+            42,
+            43,
+            59,
+            63,
+            65,
+            66,
+            74
+          ],
+          "strategy": "compensacao",
+          "score": 300,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            4,
+            8,
+            10,
+            27,
+            43,
+            46,
+            48,
+            53,
+            67,
+            79
+          ],
+          "strategy": "impulso",
+          "score": 300,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "diadesorte",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            3,
+            5,
+            6,
+            8,
+            15,
+            16,
+            18
+          ],
+          "strategy": "impulso",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            7,
+            20,
+            21,
+            23,
+            24,
+            29
+          ],
+          "strategy": "impulso",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            11,
+            12,
+            14,
+            19,
+            25,
+            28,
+            31
+          ],
+          "strategy": "gen2",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            8,
+            10,
+            11,
+            17,
+            22,
+            24
+          ],
+          "strategy": "gen2",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            4,
+            12,
+            13,
+            21,
+            26
+          ],
+          "strategy": "compensacao",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            4,
+            5,
+            9,
+            16,
+            19,
+            20,
+            28
+          ],
+          "strategy": "compensacao",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            7,
+            17,
+            25,
+            26,
+            31
+          ],
+          "strategy": "gen2",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            7,
+            13,
+            18,
+            19,
+            23,
+            28,
+            30
+          ],
+          "strategy": "compensacao",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            2,
+            17,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "strategy": "rep_alta",
+          "score": 270,
+          "confidence": 0.95
+        },
+        {
+          "numbers": [
+            4,
+            11,
+            16,
+            18,
+            24,
+            25,
+            29
+          ],
+          "strategy": "peso_dinamico",
+          "score": 270,
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "lotteryId": "supersete",
+      "effectiveStrategy": "mixed",
+      "games": [
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            5,
+            7,
+            9,
+            10
+          ],
+          "strategy": "impulso",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            4,
+            6,
+            7,
+            8,
+            9
+          ],
+          "strategy": "impulso",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            5,
+            6,
+            8,
+            9,
+            10
+          ],
+          "strategy": "peso_dinamico",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            10
+          ],
+          "strategy": "compensacao",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            7,
+            8,
+            9,
+            10
+          ],
+          "strategy": "compensacao",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            5,
+            6,
+            8,
+            9
+          ],
+          "strategy": "gen2",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            2,
+            4,
+            5,
+            7,
+            8,
+            9,
+            10
+          ],
+          "strategy": "compensacao",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            6,
+            7,
+            8,
+            10
+          ],
+          "strategy": "peso_dinamico",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10
+          ],
+          "strategy": "compensacao",
+          "score": 210,
+          "confidence": 0.9
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            7,
+            8
+          ],
+          "strategy": "gen2",
+          "score": 135,
+          "confidence": 0.78
+        }
+      ]
+    },
+    {
+      "lotteryId": "maismilionaria",
+      "effectiveStrategy": "engine",
+      "games": [
+        {
+          "numbers": [
+            12,
+            24,
+            41,
+            45,
+            47,
+            48
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            2,
+            14,
+            23,
+            28,
+            32,
+            34
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            1,
+            18,
+            27,
+            31,
+            37,
+            50
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            7,
+            11,
+            13,
+            19,
+            42,
+            43
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            22,
+            26,
+            30,
+            35,
+            36,
+            44
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            8,
+            9,
+            15,
+            20,
+            21,
+            49
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            10,
+            17,
+            38,
+            39,
+            40,
+            46
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            3,
+            5,
+            6,
+            16,
+            25,
+            36
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            29,
+            33,
+            35,
+            49
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            5,
+            19,
+            24,
+            30,
+            31,
+            32
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        }
+      ]
+    },
+    {
+      "lotteryId": "super6",
+      "effectiveStrategy": "engine",
+      "games": [
+        {
+          "numbers": [
+            3,
+            6,
+            15,
+            25,
+            28,
+            32,
+            35,
+            40,
+            43,
+            47,
+            49,
+            54,
+            56,
+            57
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            5,
+            14,
+            17,
+            19,
+            21,
+            27,
+            34,
+            36,
+            41,
+            42,
+            44,
+            46,
+            48,
+            52
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            7,
+            8,
+            11,
+            13,
+            16,
+            18,
+            20,
+            29,
+            30,
+            31,
+            38,
+            39,
+            59,
+            60
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            9,
+            10,
+            12,
+            14,
+            22,
+            23,
+            28,
+            35,
+            37,
+            45,
+            50,
+            51,
+            55,
+            58
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            4,
+            6,
+            8,
+            24,
+            26,
+            29,
+            33,
+            42,
+            45,
+            49,
+            51,
+            53
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            9,
+            12,
+            19,
+            21,
+            24,
+            25,
+            30,
+            36,
+            40,
+            55,
+            59,
+            60
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            1,
+            14,
+            17,
+            18,
+            27,
+            31,
+            32,
+            33,
+            39,
+            44,
+            54,
+            56,
+            57,
+            58
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            22,
+            32,
+            34,
+            37,
+            38,
+            43,
+            46,
+            47,
+            48,
+            52,
+            55,
+            58
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            7,
+            10,
+            15,
+            20,
+            26,
+            30,
+            32,
+            33,
+            34,
+            41,
+            48,
+            50,
+            53,
+            54
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            5,
+            11,
+            13,
+            17,
+            18,
+            20,
+            23,
+            24,
+            26,
+            27,
+            45,
+            52
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        }
+      ]
+    },
+    {
+      "lotteryId": "super5",
+      "effectiveStrategy": "engine",
+      "games": [
+        {
+          "numbers": [
+            9,
+            20,
+            34,
+            38,
+            43,
+            47,
+            54,
+            57,
+            63,
+            67,
+            72,
+            75,
+            76
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            7,
+            11,
+            14,
+            17,
+            19,
+            22,
+            23,
+            25,
+            33,
+            52,
+            59,
+            64,
+            71
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            2,
+            8,
+            12,
+            13,
+            15,
+            27,
+            29,
+            31,
+            40,
+            53,
+            62,
+            70,
+            77
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            6,
+            16,
+            21,
+            24,
+            26,
+            36,
+            37,
+            48,
+            49,
+            50,
+            56,
+            60,
+            73
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            1,
+            18,
+            22,
+            30,
+            41,
+            44,
+            45,
+            54,
+            65,
+            66,
+            78,
+            79,
+            80
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            5,
+            10,
+            21,
+            33,
+            35,
+            38,
+            42,
+            56,
+            58,
+            61,
+            68,
+            69,
+            74
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            17,
+            28,
+            32,
+            36,
+            39,
+            40,
+            49,
+            51,
+            55,
+            61,
+            68
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            8,
+            15,
+            25,
+            27,
+            32,
+            41,
+            43,
+            46,
+            47,
+            48,
+            52,
+            58,
+            76
+          ],
+          "strategy": "hot",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            6,
+            12,
+            16,
+            26,
+            44,
+            45,
+            53,
+            55,
+            57,
+            67,
+            70,
+            75,
+            79
+          ],
+          "strategy": "cold",
+          "score": 100,
+          "confidence": 0.72
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            17,
+            19,
+            24,
+            34,
+            39,
+            60,
+            64,
+            65,
+            72,
+            80
+          ],
+          "strategy": "balanced",
+          "score": 100,
+          "confidence": 0.72
+        }
+      ]
+    },
+    {
+      "lotteryId": "lotinha",
+      "effectiveStrategy": "engine",
+      "games": [
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            5,
+            6,
+            9,
+            10,
+            11,
+            14,
+            16,
+            17,
+            19,
+            20,
+            21,
+            23
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            4,
+            7,
+            8,
+            9,
+            11,
+            12,
+            13,
+            15,
+            18,
+            20,
+            22,
+            24,
+            25
+          ],
+          "strategy": "hot",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            4,
+            5,
+            6,
+            8,
+            10,
+            12,
+            13,
+            14,
+            16,
+            17,
+            18,
+            22,
+            24
+          ],
+          "strategy": "cold",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            2,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            14,
+            15,
+            16,
+            19,
+            21,
+            22,
+            23,
+            25
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            2,
+            3,
+            8,
+            11,
+            12,
+            13,
+            15,
+            16,
+            17,
+            19,
+            20,
+            21,
+            23,
+            24,
+            25
+          ],
+          "strategy": "hot",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            4,
+            5,
+            7,
+            8,
+            10,
+            11,
+            13,
+            14,
+            15,
+            17,
+            18,
+            19,
+            23,
+            24,
+            25
+          ],
+          "strategy": "cold",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            3,
+            4,
+            6,
+            7,
+            10,
+            13,
+            15,
+            16,
+            17,
+            18,
+            20,
+            21,
+            22,
+            23,
+            24
+          ],
+          "strategy": "balanced",
+          "score": 60,
+          "confidence": 0.65
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            5,
+            6,
+            7,
+            8,
+            9,
+            14,
+            18,
+            19,
+            20,
+            21,
+            22,
+            24,
+            25
+          ],
+          "strategy": "hot",
+          "score": 60,
+          "confidence": 0.65
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            5,
+            6,
+            8,
+            11,
+            12,
+            15,
+            16,
+            18,
+            19,
+            20,
+            22,
+            23,
+            25
+          ],
+          "strategy": "cold",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            1,
+            3,
+            5,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            14,
+            17,
+            21,
+            23,
+            24,
+            25
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        }
+      ]
+    },
+    {
+      "lotteryId": "chispaloto",
+      "effectiveStrategy": "engine",
+      "games": [
+        {
+          "numbers": [
+            7,
+            13,
+            22,
+            25,
+            26,
+            27
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            6,
+            10,
+            12,
+            16,
+            20,
+            21
+          ],
+          "strategy": "hot",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            9,
+            11,
+            14,
+            18,
+            24,
+            28
+          ],
+          "strategy": "cold",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            1,
+            2,
+            3,
+            5,
+            8,
+            23
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            4,
+            15,
+            17,
+            18,
+            19,
+            27
+          ],
+          "strategy": "hot",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            2,
+            5,
+            7,
+            13,
+            20,
+            21
+          ],
+          "strategy": "cold",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            8,
+            14,
+            15,
+            16,
+            19,
+            28
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            3,
+            6,
+            11,
+            23,
+            24,
+            26
+          ],
+          "strategy": "hot",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            4,
+            6,
+            10,
+            17,
+            25,
+            28
+          ],
+          "strategy": "cold",
+          "score": 90,
+          "confidence": 0.7
+        },
+        {
+          "numbers": [
+            1,
+            9,
+            10,
+            12,
+            14,
+            22
+          ],
+          "strategy": "balanced",
+          "score": 90,
+          "confidence": 0.7
+        }
+      ]
+    }
+  ],
   "sha256": "7aa2b5044043422751e9c8eff001f8924f738692b816b8fadfa6254470b3d980",
-  "note": "Post-ranking-removal SHA-256 fingerprint; the pre-change legacy fingerprint is preserved separately."
+  "stage": "post-ranking-removal"
 }
