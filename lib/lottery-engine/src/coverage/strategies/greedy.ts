@@ -11,12 +11,14 @@ export function runGreedy(req:CoverageRequest):PortfolioResult{
  const start=Date.now(),seed=req.seed??0x5a4b4c,rule=getLotteryRule(req.lotteryId),dir=MODALITY_DIRECTIVES[req.lotteryId];
  if(!rule||!dir)throw new Error("MODALITY_UNSUPPORTED:"+req.lotteryId);
  const group=pickGroup(req.lotteryId,req.groupSize??dir.recommendedGroupSize??rule.minNumbers,seed,req.group);
+ const ticketSize=req.ticketSize??rule.minNumbers;
+ if(!Number.isInteger(ticketSize)||ticketSize<rule.minNumbers||ticketSize>rule.maxNumbers)throw new Error("ticketSize fora do intervalo da modalidade.");
  const maxGames=Math.max(1,Math.min(req.maxGames??10,500)),targetHits=req.guarantee?.hits??dir.minGuarantee?.hits??rule.drawCount;
  const budget=req.budget??Number.POSITIVE_INFINITY,cost=req.ticketCost;
  if(!Number.isFinite(cost)||cost<0)throw new Error("ticketCost inválido.");
  const targets=combinations(group,rule.drawCount,50000),random=seededRandom(seed^0x12345678);
- let candidates=combinations(group,rule.minNumbers,5000);
- if(candidates.length===5000){const seen=new Set(candidates.map(x=>x.join(",")));while(candidates.length<5000){const c=sample(group,rule.minNumbers,random).sort((a,b)=>a-b),k=c.join(",");if(!seen.has(k)){seen.add(k);candidates.push(c);}}}
+ let candidates=combinations(group,ticketSize,5000);
+ if(candidates.length===5000){const seen=new Set(candidates.map(x=>x.join(",")));while(candidates.length<5000){const c=sample(group,ticketSize,random).sort((a,b)=>a-b),k=c.join(",");if(!seen.has(k)){seen.add(k);candidates.push(c);}}}
  if(!candidates.length)throw new Error("Grupo insuficiente para formar jogo.");
  const uncovered=new Set(targets.map((_,i)=>i)),tickets:CoverageTicket[]=[];let iterations=0;
  while(tickets.length<maxGames&&tickets.length*cost+cost<=budget){
