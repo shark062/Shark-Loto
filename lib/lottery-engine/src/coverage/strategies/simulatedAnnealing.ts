@@ -12,7 +12,8 @@ export function runSimulatedAnnealing(req:CoverageRequest):PortfolioResult{
  let current=initial.tickets.map(t=>({...t,numbers:[...t.numbers]})),best=current.map(t=>({...t,numbers:[...t.numbers]}));
  const targets=combinations(group,rule.drawCount,50000),threshold=req.guarantee?.hits??11,score=(p:CoverageTicket[])=>targets.reduce((s,d)=>s+Number(p.some(t=>countHits(t.numbers,d)>=threshold)),0);
  let currentScore=score(current),bestScore=currentScore,temp=1,iterations=0;
- const timeoutMs=Math.max(0,Math.min(req.timeoutMs??dir.timeoutMs,dir.timeoutMs));\n while(iterations<dir.maxIterations&&temp>0.01&&Date.now()-start<timeoutMs&&bestScore<targets.length){
+ const timeoutMs=Math.max(0,Math.min(req.timeoutMs??dir.timeoutMs,dir.timeoutMs));
+ while(iterations<dir.maxIterations&&temp>0.01&&Date.now()-start<timeoutMs&&bestScore<targets.length){
   iterations++;if(!current.length)break;const slot=Math.floor(rand()*current.length),proposal=current.map(t=>({...t,numbers:[...t.numbers]}));
   proposal[slot]={...proposal[slot],numbers:[...group].sort(()=>rand()-.5).slice(0,rule.minNumbers).sort((a,b)=>a-b),strategy:"sa"};
   const next=score(proposal),delta=next-currentScore;if(delta>=0||rand()<Math.exp(delta/Math.max(temp,1e-9))){current=proposal;currentScore=next;}if(next>bestScore){best=proposal;bestScore=next;}temp*=.9995;
