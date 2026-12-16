@@ -24,10 +24,11 @@ export function countHits(ticket: number[], draw: number[]): number {
 }
 export function computeMetrics(rule: LotteryRule, tickets: CoverageTicket[], group: number[], targetDraws?: number[][]) {
   const draws = targetDraws ?? combinations(group, rule.drawCount);
-  let covered = 0, guaranteedHits = draws.length ? Number.POSITIVE_INFINITY : 0;
+  const union = new Set(tickets.flatMap((ticket) => ticket.numbers));
+  let unionCovered = 0, guaranteedHits = draws.length ? Number.POSITIVE_INFINITY : 0;
   for (const draw of draws) {
     const best = tickets.reduce((max, ticket) => Math.max(max, countHits(ticket.numbers, draw)), 0);
-    if (best >= rule.drawCount) covered++;
+    if (draw.every((number) => union.has(number))) unionCovered++;
     guaranteedHits = Math.min(guaranteedHits, best);
   }
   let overlap = 0, pairs = 0;
@@ -35,9 +36,9 @@ export function computeMetrics(rule: LotteryRule, tickets: CoverageTicket[], gro
     overlap += countHits(tickets[i].numbers, tickets[j].numbers); pairs++;
   }
   return {
-    unionCoverage: draws.length ? covered / draws.length : 0,
+    unionCoverage: draws.length ? unionCovered / draws.length : 0,
     guaranteedHits: draws.length ? guaranteedHits : null,
-    coveredSubsets: covered,
+    coveredSubsets: unionCovered,
     totalSubsets: draws.length,
     meanPairOverlap: pairs ? overlap / pairs : 0,
   };
