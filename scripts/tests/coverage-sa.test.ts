@@ -28,7 +28,7 @@ test("Monte Carlo 200 mil sorteios (opt-in) mede P(algum jogo com 11+ acertos)",
   if(portfolio.tickets.some(t=>t.numbers.filter(n=>draw.includes(n)).length>=11))success++;
  }
  const probability=success/200000;
- writeFileSync(resolve(process.cwd(),"coverage-monte-carlo.json"),JSON.stringify({lotteryId:"lotofacil",seed:20261216,trials:200000,successes:success,probability,baseline:0.717},null,2)+"\\n");
+ writeFileSync(resolve(process.cwd(),"coverage-monte-carlo.json"),JSON.stringify({lotteryId:"lotofacil",seed:20261216,trials:200000,successes:success,probability,baseline:0.717},null,2));
  t.diagnostic("P(algum jogo >=11) em 200.000 sorteios: "+probability.toFixed(4)+"; baseline: 0.7170.");
  assert.ok(probability>=0.717,"SA ficou abaixo do baseline histórico de 71,7%: "+probability.toFixed(4));
 });
