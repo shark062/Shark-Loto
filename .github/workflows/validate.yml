@@ -52,6 +52,11 @@ jobs:
               path,
               ref: branch
             });
+            const currentContent = Buffer.from(existing.data.content.replace(/\\n/g, ""), "base64").toString("utf8");
+            if (currentContent === content.toString("utf8")) {
+              core.info("Post-ranking characterization snapshot is already current.");
+              return;
+            }
             await github.rest.repos.createOrUpdateFileContents({
               owner: context.repo.owner,
               repo: context.repo.repo,
