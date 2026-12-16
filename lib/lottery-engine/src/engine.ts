@@ -642,64 +642,19 @@ export function popularityPenalty(game: number[]): number {
  * repetições em relação às faixas históricas, menos popularidade.
  */
 export function gameFitness(
-  analysis: AnalysisCore,
+  _analysis: AnalysisCore,
   game: number[],
-  opts: {
+  _opts: {
     objective?: GameObjective;
     mix?: Record<GameLogic, number>;
     signalProfile?: SignalProfile;
     lastDraw?: number[];
   } = {},
 ): number {
-  const rule = analysis.rule;
-  const scores = new Map(
-    scoreNumbers(analysis, opts).map((s) => [s.number, s.score]),
-  );
-  const sorted = [...game].sort((a, b) => a - b);
-  const scale = sorted.length / Math.max(rule.drawCount, 1);
-  let fit =
-    sorted.reduce((s, n) => s + (scores.get(n) ?? 0.5), 0) /
-    Math.max(sorted.length, 1);
-  if (analysis.sums.mean > 0) {
-    const sum = sorted.reduce((a, b) => a + b, 0);
-    fit -=
-      Math.min(
-        Math.abs(sum - analysis.sums.mean * scale) /
-          Math.max(analysis.sums.mean * scale, 1),
-        1,
-      ) * 0.15;
-  }
-  const evens = sorted.filter((n) => n % 2 === 0).length;
-  fit -=
-    Math.min(
-      Math.abs(evens - analysis.parity.meanEvens * scale) /
-        Math.max(sorted.length, 1),
-      1,
-    ) * 0.1;
-  // Sinal de consecutivos calibrado pelo estudo de sequências: dentro da
-  // faixa normal histórica (escalada p/ o tamanho do jogo) não penaliza;
-  // fora dela, penaliza pela distância. Mesmo motor, faixa real.
-  fit -= (1 - sequenceFit(analysis, sorted)) * 0.08;
-  if (analysis.range.mean > 0 && sorted.length > 1) {
-    const range = sorted[sorted.length - 1] - sorted[0];
-    fit -=
-      Math.min(
-        Math.abs(range - analysis.range.mean) /
-          Math.max(analysis.range.mean, 1),
-        1,
-      ) * 0.05;
-  }
-  if (opts.lastDraw?.length) {
-    const last = new Set(opts.lastDraw);
-    const repeats = sorted.filter((n) => last.has(n)).length;
-    fit -=
-      Math.min(
-        Math.abs(repeats - analysis.repeats.meanFromPrevious * scale) / 5,
-        1,
-      ) * 0.05;
-  }
-  fit -= popularityPenalty(sorted);
-  return fit;
+  // Popularidade é a única penalidade válida no score individual.
+  // Frequência, atraso, soma, paridade, sequência, amplitude e repetição
+  // permanecem disponíveis na análise, mas não ordenam candidatos.
+  return 1 - popularityPenalty(game);
 }
 
 /**
