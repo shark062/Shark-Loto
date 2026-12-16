@@ -8,6 +8,10 @@ export function verifyGuarantee(
   const rule = getLotteryRule(input.lotteryId);
   if (!rule) return { verified: false, mode: "sampled" as const, checkedDraws: 0, violated: [] as number[][] };
   const total = choose(input.group.length, rule.drawCount);
+  // Uma aposta que contém todo o grupo prova a garantia para qualquer sorteio contido no grupo, sem amostragem.
+  if (input.tickets.some(ticket => input.group.every(number => ticket.includes(number))) && input.hits <= rule.drawCount) {
+    return { verified: true, mode: "exhaustive" as const, checkedDraws: total, violated: [] as number[][] };
+  }
   const exhaustive = options.exhaustive !== false && total <= 100_000;
   let targets: number[][];
   if (exhaustive) targets = combinations(input.group, rule.drawCount, 100_000);
