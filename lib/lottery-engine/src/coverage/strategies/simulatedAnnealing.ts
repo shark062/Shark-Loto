@@ -29,6 +29,8 @@ export function runSimulatedAnnealing(req:CoverageRequest):PortfolioResult{
  }
  const hits=req.guarantee?.hits??13,proof=verifyGuarantee({lotteryId:req.lotteryId,tickets:best.map(t=>t.numbers),group,hits},{exhaustive:true,seed});
  const elapsed=Date.now()-start,stopReason:PortfolioResult["stopReason"]=elapsed>=timeoutMs?"timeout":iterations>=dir.maxIterations?"iterations":proof.verified?"guaranteeMet":"maxGames";
+ const ticketUnion=new Set(best.flatMap(ticket=>ticket.numbers));
+ const unionCovered=targets.filter(draw=>draw.every(number=>ticketUnion.has(number))).length;
  let overlap=0,pairs=0;for(let i=0;i<best.length;i++)for(let j=i+1;j<best.length;j++){overlap+=countHits(best[i].numbers,best[j].numbers);pairs++;}
- return {tickets:best,coverage:{unionCoverage:targets.length?bestScore/targets.length:0,guaranteedHits:proof.verified?hits:null,coveredSubsets:bestScore,totalSubsets:targets.length,meanPairOverlap:pairs?overlap/pairs:0},guaranteeProof:proof,cost:best.reduce((s,t)=>s+t.cost,0),stopReason,fallbackUsed:false,diagnostics:{elapsedMs:elapsed,iterations,seed},message:proof.verified?undefined:"Nenhuma garantia de cobertura foi emitida."};
+ return {tickets:best,coverage:{unionCoverage:targets.length?unionCovered/targets.length:0,guaranteedHits:proof.verified?hits:null,coveredSubsets:unionCovered,totalSubsets:targets.length,meanPairOverlap:pairs?overlap/pairs:0},guaranteeProof:proof,cost:best.reduce((s,t)=>s+t.cost,0),stopReason,fallbackUsed:false,diagnostics:{elapsedMs:elapsed,iterations,seed},message:proof.verified?undefined:"Nenhuma garantia de cobertura foi emitida."};
 }
