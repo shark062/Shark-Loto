@@ -43,9 +43,12 @@ Loteca não tem regra de geração cadastrada no motor e permanece no caminho le
 
 ## Resultados medidos e limites
 
-Os valores 71,7%→78,0%, 10,84%≈10,86% e 5,8%→69,7% são baselines fornecidos pelo relatório de auditoria, não resultados medidos por esta implementação. Ainda não foram reproduzidos por teste Monte Carlo neste branch.
+**Lotofácil — medição desta implementação:** 150.334 sucessos em 200.000 sorteios independentes, seed fixa `20261216`, carteira SA de 10 jogos no universo completo: **75,167%** com pelo menos um jogo em 11+ acertos. O baseline informado pela auditoria é 71,7%; o alvo de 78,0% do PoC não foi reproduzido nesta execução. Evidência: GitHub Actions run `49792184370`, artefato `lotofacil-coverage-monte-carlo`. A medição é experimental, não previsão nem garantia.
 
-- Lotofácil: a métrica de cobertura do grupo não equivale a P(algum jogo ≥11); são objetivos distintos. A prova de ≥13 só é emitida após enumeração exaustiva.
+- Lotofácil: a métrica de cobertura do grupo não equivale a P(algum jogo ≥11); são objetivos distintos. O teste exaustivo para 18 dezenas e seis jogos verifica a garantia condicional de 13 acertos. A prova só é emitida após enumeração exaustiva.
+- Lotomania: teste de fechamento confirma a garantia condicional dentro do grupo selecionado de 50 dezenas; isso não implica ganho material em faixas ≥15 no universo completo.
+- Mega-Sena: teste exaustivo confirma que a partição do grupo de 12 dezenas cobre pelo menos um acerto em qualquer sorteio dentro do grupo; o teste de carteira mede `unionCoverage` separadamente.
+- Super Sete: a média de melhor acerto de aproximadamente 2,22 decorre da distribuição exata de ocupação das sete colunas no design transversal.
 - Lotomania: não prometer ganho em faixas ≥15 com dez jogos.
 - Mega-Sena: cobertura de grupo não aumenta probabilidade de sena.
 - Super Sete: a prova é construtiva por índice de coluna; não é uma seleção de subconjuntos.
