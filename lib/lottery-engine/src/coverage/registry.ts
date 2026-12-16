@@ -72,7 +72,7 @@ export const COVERAGE_STRATEGIES: Record<string, (request: CoverageRequest) => P
       : gameCount < maxGames ? "budget" : proof.verified ? "guaranteeMet" : "maxGames";
     return {
       tickets,
-      coverage: { ...metrics, guaranteedHits: proof.verified ? hits : null },
+      coverage: { ...metrics, guaranteedHits: proof.verified ? (metrics.guaranteedHits ?? rule.drawCount) : null },
       guaranteeProof: proof,
       cost,
       stopReason,
