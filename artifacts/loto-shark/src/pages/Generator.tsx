@@ -1021,7 +1021,7 @@ export default function Generator() {
                   )}
                   {ctx.guaranteeProof?.verified === true && (
                     <p className="text-xs text-emerald-300 rounded-md border border-emerald-400/20 bg-emerald-400/5 px-3 py-2">
-                      Garantia condicional verificada dentro do grupo: pelo menos {ctx.coverageMetrics?.guaranteedHits} acertos.
+                      Garantia condicional verificada ({ctx.coverageScope || "grupo selecionado"}): pelo menos {ctx.coverageMetrics?.guaranteedHits} acertos.
                     </p>
                   )}
                   {/* Dezenas Quentes */}
