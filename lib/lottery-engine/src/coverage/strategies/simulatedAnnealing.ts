@@ -66,6 +66,13 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
 
   const ticketSize = req.ticketSize ?? rule.minNumbers;
   const maxGames = Math.max(1, Math.min(req.maxGames ?? 10, 500));
+  const ticketCost = req.ticketCost;
+  const budget = req.budget ?? Number.POSITIVE_INFINITY;
+  if (!Number.isFinite(ticketCost) || ticketCost < 0 || Number.isNaN(budget) || budget < 0) {
+    throw new Error("Orçamento ou ticketCost inválido.");
+  }
+  const affordableGames = ticketCost > 0 ? Math.floor(budget / ticketCost) : maxGames;
+  const targetGames = Math.min(maxGames, affordableGames);
   const timeoutMs = Math.max(0, Math.min(req.timeoutMs ?? directive.timeoutMs, directive.timeoutMs));
   const proofHits = req.guarantee?.hits ?? directive.minGuarantee?.hits ?? rule.drawCount;
   const optimizationHits = req.guarantee?.hits ?? 11;
@@ -84,6 +91,19 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   if (ticketSize < rule.minNumbers || ticketSize > rule.maxNumbers || ticketSize > group.length) {
     throw new Error("ticketSize fora do intervalo da modalidade ou maior que o grupo.");
   }
+  if (targetGames === 0) {
+    const proof = verifyGuarantee({ lotteryId: req.lotteryId, tickets: [], group, hits: proofHits }, { exhaustive: true, seed });
+    return {
+      tickets: [],
+      coverage: { unionCoverage: 0, guaranteedHits: null, coveredSubsets: 0, totalSubsets: 0, meanPairOverlap: 0 },
+      guaranteeProof: proof,
+      cost: 0,
+      stopReason: "budget",
+      fallbackUsed: false,
+      diagnostics: { elapsedMs: Date.now() - start, iterations: 0, seed },
+      message: "Orçamento insuficiente para atingir a garantia " + proofHits + ". Nenhuma garantia de cobertura foi emitida.",
+    };
+  }
 
   // Ponto inicial Greedy limitado em tempo; completa-se a carteira com propostas uniformes.
   const initialBudgetMs = Math.min(600, Math.floor(timeoutMs * 0.2));
@@ -93,7 +113,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
     groupSize: group.length,
     ticketSize,
     guarantee: { hits: optimizationHits },
-    maxGames: Math.min(2, maxGames),
+    maxGames: Math.min(2, targetGames),
     timeoutMs: initialBudgetMs,
     strategy: "greedy",
   });
@@ -105,7 +125,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   }));
   const seen = new Set(current.map((ticket) => ticket.numbers.join(",")));
   let fillAttempts = 0;
-  while (current.length < maxGames && fillAttempts < maxGames * 100) {
+  while (current.length < targetGames && fillAttempts < targetGames * 100) {
     fillAttempts++;
     const numbers = sample(group, ticketSize, random).sort((a, b) => a - b);
     const key = numbers.join(",");
@@ -114,7 +134,18 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
       current.push({ numbers, strategy: "sa", cost: req.ticketCost });
     }
   }
-  if (!current.length) throw new Error("SA não conseguiu inicializar a carteira.");
+  if (!current.length) {
+    return {
+      tickets: [],
+      coverage: { unionCoverage: 0, guaranteedHits: null, coveredSubsets: 0, totalSubsets: 0, meanPairOverlap: 0 },
+      guaranteeProof: verifyGuarantee({ lotteryId: req.lotteryId, tickets: [], group, hits: proofHits }, { exhaustive: true, seed }),
+      cost: 0,
+      stopReason: Date.now() - start >= timeoutMs ? "timeout" : "budget",
+      fallbackUsed: false,
+      diagnostics: { elapsedMs: Date.now() - start, iterations: 0, seed },
+      message: "Nenhuma garantia de cobertura foi emitida.",
+    };
+  }
 
   const targets = group.length === rule.totalNumbers && !conditionalGroup
     ? sampleDraws(group, rule.drawCount, 5_000, random)
@@ -123,7 +154,6 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   let currentMasks = current.map((ticket) => toMask(ticket.numbers, rule.startNumber));
   let currentScore = scorePortfolio(drawMasks, currentMasks, optimizationHits);
   let best = current.map((ticket) => ({ ...ticket, numbers: [...ticket.numbers] }));
-  let bestMasks = [...currentMasks];
   let bestScore = currentScore;
   let temperature = 1;
   let iterations = 0;
@@ -151,7 +181,6 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
     }
     if (nextScore > bestScore) {
       best = proposal;
-      bestMasks = proposalMasks;
       bestScore = nextScore;
     }
     temperature *= 0.9995;
@@ -170,6 +199,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   }
   const elapsed = Date.now() - start;
   const stopReason: PortfolioResult["stopReason"] = elapsed >= timeoutMs ? "timeout"
+    : best.length < maxGames && best.length === affordableGames ? "budget"
     : iterations >= maxIterations ? "iterations"
     : proof.verified ? "guaranteeMet" : "maxGames";
 
@@ -187,6 +217,9 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
     stopReason,
     fallbackUsed: false,
     diagnostics: { elapsedMs: elapsed, iterations, seed },
-    message: proof.verified ? undefined : "Nenhuma garantia de cobertura foi emitida.",
+    message: proof.verified ? undefined
+      : stopReason === "budget"
+        ? "Orçamento insuficiente para atingir a garantia " + proofHits + ". Nenhuma garantia de cobertura foi emitida."
+        : "Nenhuma garantia de cobertura foi emitida.",
   };
 }
