@@ -348,7 +348,7 @@ export function gerarJogosAvancado(
 
     candidatos.push({
       jogo,
-      score:  scoreGame(jogo, composite, decay, periodicity, centrality),
+      score:  scoreGame(jogo),
       origem: 'avancado',
     });
   }
