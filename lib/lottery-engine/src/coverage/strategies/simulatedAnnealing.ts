@@ -149,7 +149,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
 
   const targets = group.length === rule.totalNumbers && !conditionalGroup
     ? sampleDraws(group, rule.drawCount, 5_000, random)
-    : combinations(group, rule.drawCount, 50_000);
+    : combinations(group, rule.drawCount, 100_000);
   const drawMasks = new Uint32Array(targets.map((draw) => toMask(draw, rule.startNumber)));
   let currentMasks = current.map((ticket) => toMask(ticket.numbers, rule.startNumber));
   let currentScore = scorePortfolio(drawMasks, currentMasks, optimizationHits);
@@ -195,7 +195,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   const actualGuaranteedHits = proof.verified
     ? best.some((ticket) => group.every((number) => ticket.numbers.includes(number)))
       ? rule.drawCount
-      : Math.min(...targets.map((draw) => Math.max(0, ...best.map((ticket) => countHits(ticket.numbers, draw)))))
+      : targets.reduce((minimum, draw) => Math.min(minimum, Math.max(0, ...best.map((ticket) => countHits(ticket.numbers, draw)))), rule.drawCount)
     : null;
   let overlap = 0, pairs = 0;
   for (let i = 0; i < best.length; i++) for (let j = i + 1; j < best.length; j++) {
