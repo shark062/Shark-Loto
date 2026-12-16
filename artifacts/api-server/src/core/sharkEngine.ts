@@ -169,65 +169,11 @@ function buildContextCompleto(
 // ============================================================
 
 function validarJogo(jogo: number[], totalNumbers: number, minNumbers: number): boolean {
-  if (jogo.length !== minNumbers)             return false;
-  if (new Set(jogo).size !== jogo.length)     return false;
-  if (jogo.some(n => n < 1 || n > totalNumbers)) return false;
-
-  const density = minNumbers / totalNumbers;
-
-  // Para loterias muito densas (ex: 20/25 = 0.80), verificação de paridade é mais flexível
-  const parFactor = density > 0.60 ? 0.08 : density > 0.45 ? 0.12 : 0.25;
-  const minPares  = Math.floor(minNumbers * parFactor);
-  const maxPares  = minNumbers - minPares;
-  const pares     = jogo.filter(n => n % 2 === 0).length;
-  if (pares < minPares || pares > maxPares) return false;
-
-  const sorted = [...jogo].sort((a, b) => a - b);
-  let maxSeq = 0, seq = 1;
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === sorted[i - 1] + 1) { seq++; maxSeq = Math.max(maxSeq, seq); }
-    else seq = 1;
-  }
-
-  // Para loterias muito densas, sequências longas são naturais e não devem ser penalizadas.
-  // Quando o jogo usa TODAS as dezenas (densidade 1, ex.: Lotofácil com 25),
-  // a sequência é o próprio universo — não há o que validar aqui.
-  const seqFactor = density >= 1 ? 1 : density > 0.70 ? 0.90 : density > 0.50 ? 0.75 : density > 0.30 ? 0.50 : 0.38;
-  if (maxSeq > Math.ceil(minNumbers * seqFactor)) return false;
-
-  return true;
-}
-
-// ============================================================
-//  Score legado (mantido para compatibilidade interna)
-// ============================================================
-
-function scoreCompleto(jogo: number[], ctx: SharkContext, pesos: SharkPesos = PESOS_PADRAO): number {
-  let score = 0;
-
-  jogo.forEach(n => {
-    score += (ctx.recentFrequency[n] || 0) * pesos.frequencia * 15;
-    score += (ctx.delay[n]            || 0) * pesos.atraso     * 8;
-  });
-
-  const temQuente = jogo.some(n => ctx.hot.includes(n));
-  const temFria   = jogo.some(n => ctx.cold.includes(n));
-  if (temQuente && temFria) score += 40;
-
-  const propQ = jogo.filter(n => ctx.hot.includes(n)).length  / ctx.minNumbers;
-  const propF = jogo.filter(n => ctx.cold.includes(n)).length / ctx.minNumbers;
-  if (propQ >= 0.30 && propQ <= 0.55) score += 25;
-  if (propF >= 0.20 && propF <= 0.45) score += 25;
-
-  const pares     = jogo.filter(n => n % 2 === 0).length;
-  const idealPares = ctx.minNumbers / 2;
-  if (Math.abs(pares - idealPares) <= 1) score += 20;
-
-  const repetidos = jogo.filter(n => ctx.lastDraw.includes(n)).length;
-  const repIdeal  = ctx.minNumbers * pesos.repeticao * 2;
-  score += Math.max(0, 30 - Math.abs(repetidos - repIdeal) * 4) * (pesos.repeticao * 3);
-
-  return Math.round(score);
+  // Validação estrutural apenas. Paridade, sequência, soma e moldura
+  // são descritores históricos e não podem eliminar combinações válidas.
+  if (jogo.length !== minNumbers) return false;
+  if (new Set(jogo).size !== jogo.length) return false;
+  return jogo.every((number) => Number.isInteger(number) && number >= 1 && number <= totalNumbers);
 }
 
 // ============================================================
@@ -414,36 +360,27 @@ function gerarAntiCluster(ctx: SharkContext, statCtx: StatisticalContext): numbe
   return dedup(deduped).slice(0, minNumbers).sort((a, b) => a - b);
 }
 
-const ESTRATEGIAS_BASE = [
-  { nome: 'impulso',       fn: (ctx: SharkContext) => gerarImpulso(ctx) },
-  { nome: 'compensacao',   fn: (ctx: SharkContext) => gerarCompensacao(ctx) },
-  { nome: 'rep_alta',      fn: (ctx: SharkContext) => gerarRepInteligente(ctx) },
-];
-
 // ============================================================
 //  Geração multi-estratégia com pool estatístico
 // ============================================================
 
 function gerarCandidatos(
   ctx: SharkContext,
-  statCtx: StatisticalContext,
   rodadas: number,
-  pesos: SharkPesos,
 ): Array<{ jogo: number[]; origem: string }> {
+  const universe = Array.from({ length: ctx.totalNumbers }, (_, i) => i + 1);
   const candidatos: Array<{ jogo: number[]; origem: string }> = [];
-
   for (let i = 0; i < rodadas; i++) {
-    for (const { nome, fn } of ESTRATEGIAS_BASE) {
-      candidatos.push({ jogo: fn(ctx).sort((a, b) => a - b), origem: nome });
-    }
-    candidatos.push({ jogo: gerarPorPeso(ctx, pesos).sort((a, b) => a - b), origem: 'peso_dinamico' });
+    candidatos.push({
+      jogo: shuffle(universe).slice(0, ctx.minNumbers).sort((a, b) => a - b),
+      origem: "uniforme",
+    });
   }
-
   return candidatos;
 }
 
 // ============================================================
-//  Desdobramento por pool quente+fria
+//  Desdobramento por pool uniforme
 // ============================================================
 
 function combinacoes(arr: number[], k: number, limite: number): number[][] {
@@ -462,19 +399,13 @@ function combinacoes(arr: number[], k: number, limite: number): number[][] {
   return result;
 }
 
-function buildPoolQuenteFria(ctx: SharkContext, qtdJogos: number): number[] {
+function buildPoolUniforme(ctx: SharkContext, qtdJogos: number): number[] {
   const poolSize = Math.min(
     ctx.totalNumbers,
     Math.max(Math.ceil(ctx.minNumbers * 2.5), Math.ceil(qtdJogos * ctx.minNumbers * 0.4)),
   );
-  const metade = Math.floor(poolSize / 2);
-  const qOrdenados = [...ctx.hot].sort((a, b) => (ctx.recentFrequency[b] || 0) - (ctx.recentFrequency[a] || 0));
-  const fOrdenadas = [...ctx.cold].sort((a, b) => (ctx.delay[b] || 0) - (ctx.delay[a] || 0));
-  const pool = dedup([...qOrdenados.slice(0, metade), ...fOrdenadas.slice(0, metade)]);
-  if (pool.length < ctx.minNumbers + 2) {
-    pool.push(...ctx.warm.filter(n => !pool.includes(n)).slice(0, ctx.minNumbers + 2 - pool.length));
-  }
-  return pool.sort((a, b) => a - b);
+  const universe = Array.from({ length: ctx.totalNumbers }, (_, i) => i + 1);
+  return shuffle(universe).slice(0, poolSize).sort((a, b) => a - b);
 }
 
 // ============================================================
@@ -489,10 +420,6 @@ export function gerarJogosMaster(
   pesos?:       SharkPesos,
   lotteryId?:   string,
 ): MasterOutput {
-  const pesosAtivos: SharkPesos = pesos
-    ? { frequencia: pesos.frequencia, atraso: pesos.atraso, repeticao: pesos.repeticao }
-    : { ...PESOS_PADRAO };
-
   if (draws.length < 2) {
     const nums = Array.from({ length: totalNumbers }, (_, i) => i + 1);
     return {
@@ -515,7 +442,7 @@ export function gerarJogosMaster(
   // ── PASSO 1: Geração multi-estratégia ────────────────────
   //    v3.1: mais rodadas + 2 novas estratégias (momentum, anti_cluster)
   const rodadas    = Math.max(40, qtd * 8);
-  const candidatos = gerarCandidatos(ctx, statCtx, rodadas, pesosAtivos);
+  const candidatos = gerarCandidatos(ctx, rodadas);
 
   // ── PASSO 2: Deduplicação + validação ────────────────────
   const vistos   = new Set<string>();
@@ -530,7 +457,7 @@ export function gerarJogosMaster(
   }
 
   // ── PASSO 3: Desdobramento quente+fria ───────────────────
-  const pool       = buildPoolQuenteFria(ctx, qtd);
+  const pool       = buildPoolUniforme(ctx, qtd);
   const limDesd    = Math.min(300, Math.max(50, qtd * 10));
   const combosDesd = combinacoes(pool, minNumbers, limDesd);
 
@@ -617,9 +544,7 @@ export function gerarJogosMaster(
       totalCandidatos:   candidatos.length + combosDesd.length,
       totalValidados:    validados.length,
       estrategiasUsadas: [
-        ...ESTRATEGIAS_BASE.map(e => e.nome),
-        'peso_dinamico', 'janela_ponderada', 'nucleo_variacao',
-        'momentum', 'anti_cluster', 'desdobramento', 'evolutivo',
+        'uniforme', 'desdobramento_uniforme', 'evolutivo',
       ],
       confidence: statCtx.confidence,
     },

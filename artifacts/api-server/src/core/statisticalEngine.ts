@@ -510,24 +510,14 @@ export function computeMasterScore(
     momentum:      momScore,
   };
 
-  // Pesos recalibrados v3.1
-  const raw =
-    dims.frequency     * 0.16 +
-    dims.delayAdjusted * 0.11 +
-    dims.sum           * 0.17 +   // ↑ mais relevante estatisticamente
-    dims.volante       * 0.12 +
-    dims.entropy       * 0.11 +
-    dims.parity        * 0.14 +   // ↑ paridade é altamente preditiva
-    dims.pairDiversity * 0.08 +
-    dims.gapFit        * 0.06 +
-    dims.positionFit   * 0.02 +
-    dims.humanPattern  * 0.01 +
-    dims.momentum      * 0.02;    // novo: tendência de curto prazo
+  // Apenas a penalidade de popularidade permanece no ranking.
+  // Frequência, atraso, soma, geometria, paridade, coocorrência,
+  // posição, momentum e confiança ficam como dimensões descritivas.
+  const raw = dims.humanPattern;
 
   const score = Math.min(100, Math.round(raw * 100));
 
-  const avg3 = (dims.frequency + dims.entropy + dims.pairDiversity) / 3;
-  const riskLevel: RiskLevel = avg3 >= 0.60 ? 'baixo' : avg3 >= 0.40 ? 'medio' : 'alto';
+  const riskLevel: RiskLevel = 'medio';
 
   return { score, dimensions: dims, riskLevel, confidence: confidenceScores };
 }
@@ -575,15 +565,15 @@ export interface EvolvedCandidate {
 export function evolvePopulation(
   initialCandidates: Array<{ jogo: number[]; origem: string }>,
   config: LotteryConfig,
-  compositeWeights: Record<number, number>,
-  adjustedDelay: Record<number, number>,
-  matrix: CoMatrix,
-  posWeights: Record<number, Record<number, number>>,
-  gapProfile: GapProfile,
-  confidenceScores: Record<number, number>,
+  _compositeWeights: Record<number, number>,
+  _adjustedDelay: Record<number, number>,
+  _matrix: CoMatrix,
+  _posWeights: Record<number, Record<number, number>>,
+  _gapProfile: GapProfile,
+  _confidenceScores: Record<number, number>,
   generations: number = 5,
   populationSize: number = 400,
-  momentumScores?: Record<number, number>,
+  _momentumScores?: Record<number, number>,
 ): EvolvedCandidate[] {
   const { totalNumbers, minNumbers } = config;
 
@@ -594,8 +584,12 @@ export function evolvePopulation(
 
   const allNums = Array.from({ length: totalNumbers }, (_, i) => i + 1);
 
-  const score = (jogo: number[]) =>
-    computeMasterScore(jogo, config, compositeWeights, adjustedDelay, matrix, posWeights, gapProfile, confidenceScores, momentumScores);
+  // Os mapas históricos continuam disponíveis para painéis/diagnóstico,
+  // mas não participam da seleção, crossover, mutação ou ranking.
+  const score = (jogo: number[]) => ({
+    score: Math.min(100, Math.round(scoreHumanPatternPenalty(jogo) * 100)),
+    riskLevel: "medio" as RiskLevel,
+  });
 
   let population: EvolvedCandidate[] = initialCandidates.map(c => {
     const { score: s, riskLevel } = score(c.jogo);
@@ -614,22 +608,15 @@ export function evolvePopulation(
     while (offspring.length < populationSize && attempts < populationSize * 6) {
       attempts++;
 
-      // Crossover: combina dois elites ponderado por confiança
+      // Crossover uniforme: combina dois pais sem pesos históricos.
       const p1 = elites[Math.floor(Math.random() * elites.length)].jogo;
       const p2 = elites[Math.floor(Math.random() * elites.length)].jogo;
       const union = [...new Set([...p1, ...p2])];
-
-      // Seleciona usando compositeWeight + delay + momentum como peso
-      const weightedUnion = union
-        .map(n => ({
-          n,
-          w: (compositeWeights[n] ?? 0) * 0.55
-           + (adjustedDelay[n] ?? 0) * 0.30
-           + ((momentumScores?.[n] ?? 0.5) - 0.5) * 0.15,
-        }))
-        .sort((a, b) => b.w - a.w);
-
-      let child = weightedUnion.slice(0, minNumbers).map(x => x.n);
+      for (let i = union.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [union[i], union[j]] = [union[j], union[i]];
+      }
+      let child = union.slice(0, minNumbers);
 
       // Mutação adaptativa: taxa cresce em gerações mais avançadas para evitar estagnação
       const mutRate      = 0.3 + gen * 0.05;
@@ -641,13 +628,8 @@ export function evolvePopulation(
         const available  = allNums.filter(n => !childSet.has(n));
         if (available.length === 0) continue;
 
-        // Prefere números com maior peso combinado na mutação
-        available.sort((a, b) =>
-          ((compositeWeights[b] ?? 0) + (adjustedDelay[b] ?? 0) + ((momentumScores?.[b] ?? 0.5) - 0.5)) -
-          ((compositeWeights[a] ?? 0) + (adjustedDelay[a] ?? 0) + ((momentumScores?.[a] ?? 0.5) - 0.5))
-        );
-        const pool   = available.slice(0, Math.ceil(available.length * 0.5));
-        const picked = pool[Math.floor(Math.random() * pool.length)];
+        // Mutação uniforme no universo disponível, sem frequência/atraso/momentum.
+        const picked = available[Math.floor(Math.random() * available.length)];
         child[removeIdx] = picked;
       }
 

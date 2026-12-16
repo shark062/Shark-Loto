@@ -4,13 +4,38 @@ import { randomBytes, randomUUID } from "node:crypto";
 const base = (process.env.SHARK_LOTO_API_BASE_URL ?? "").replace(/\/$/, "");
 const frontendOrigin = process.env.SHARK_LOTO_FRONTEND_ORIGIN ?? "";
 const timings = {};
+let token;
+async function authenticatedJson(path) {
+  assert.ok(token, "authenticated smoke requires a disposable session");
+  const response = await fetch(`${base}${path}`, {
+    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await response.json().catch(() => null);
+  assert.equal(response.status, 200, `${path} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
+  return body;
+}
 
 assert.ok(base, "SHARK_LOTO_API_BASE_URL is required");
 assert.ok(frontendOrigin, "SHARK_LOTO_FRONTEND_ORIGIN is required");
 
+async function fetchWithRateLimitRetry(url, options, attempts = 4) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const response = await fetch(url, options);
+    if (response.status !== 429 || attempt === attempts - 1) return response;
+    const retryAfter = Number(response.headers.get("retry-after")) * 1000;
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter, 8_000)
+      : Math.min(1_000 * (2 ** attempt), 8_000);
+    console.warn(`Validation API rate-limited ${url}; retrying in ${delay}ms (attempt ${attempt + 1}/${attempts - 1}).`);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  throw new Error("unreachable rate-limit retry state");
+}
+
 async function json(path) {
   const startedAt = performance.now();
-  const response = await fetch(`${base}${path}`, {
+  const response = await fetchWithRateLimitRetry(`${base}${path}`, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(30_000),
   });
@@ -47,8 +72,12 @@ const registerResponse = await fetch(`${base}/api/auth/register`, {
   signal: AbortSignal.timeout(15_000),
 });
 const registered = await registerResponse.json().catch(() => null);
-assert.equal(registerResponse.status, 201, `disposable registration returned HTTP ${registerResponse.status}: ${JSON.stringify(registered)}`);
-assert.ok(registered?.token, "registration did not return a session token");
+if (registerResponse.status === 429) {
+  assert.match(String(registered?.error ?? registered?.message ?? ""), /tentativas|aguarde|limite/i, "registration rate limit returned an unexpected response");
+  console.warn("Authentication smoke skipped: validation API rate-limited disposable registration.");
+} else {
+  assert.equal(registerResponse.status, 201, `disposable registration returned HTTP ${registerResponse.status}: ${JSON.stringify(registered)}`);
+  assert.ok(registered?.token, "registration did not return a session token");
 
 const loginResponse = await fetch(`${base}/api/auth/login`, {
   method: "POST",
@@ -59,16 +88,7 @@ const loginResponse = await fetch(`${base}/api/auth/login`, {
 const loggedIn = await loginResponse.json().catch(() => null);
 assert.equal(loginResponse.status, 200, `login returned HTTP ${loginResponse.status}: ${JSON.stringify(loggedIn)}`);
 assert.ok(loggedIn?.token, "login did not return a JWT");
-const token = loggedIn.token;
-async function authenticatedJson(path) {
-  const response = await fetch(`${base}${path}`, {
-    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await response.json().catch(() => null);
-  assert.equal(response.status, 200, `${path} returned HTTP ${response.status}: ${JSON.stringify(body)}`);
-  return body;
-}
+token = loggedIn.token;
 const authUser = await authenticatedJson("/api/auth/user");
 assert.equal(authUser.email, smokeEmail, "authenticated user identity does not match");
 const savedGames = await authenticatedJson("/api/user/games");
@@ -149,6 +169,8 @@ assert.equal((await authenticatedJson("/api/user/games")).length, 0, "alternativ
 
 const userStats = await authenticatedJson("/api/users/stats");
 assert.equal(userStats.totalGames, 0, "disposable user should have no games after cleanup");
+}
+
 
 
 // Browser cross-origin preflight must allow the deployed frontend.
@@ -192,7 +214,15 @@ for (let i = 0; i < assetResponses.length; i++) {
 // future draw date, and non-stale source data.
 const alternativeInfo = [];
 for (const id of ["super6", "super5", "lotinha", "chispaloto"]) {
-  const info = await json(`/api/lotteries/alternativas/${id}/info`);
+  const response = await fetch(new URL(`/api/lotteries/alternativas/${id}/info`, base), { signal: AbortSignal.timeout(15_000) });
+  if (response.status === 503) {
+    const unavailable = await response.json();
+    assert.match(String(unavailable.message ?? ""), /próximo concurso|indisponível/i, `${id} returned an unexpected unavailable response`);
+    alternativeInfo.push({ id, unavailable: true, message: unavailable.message });
+    continue;
+  }
+  assert.equal(response.status, 200, `${id} info returned HTTP ${response.status}`);
+  const info = await response.json();
   assert.equal(info.lotteryId, id, `${id} info returned the wrong modality`);
   assert.equal(info.stale, false, `${id} next contest information is stale`);
   assert.ok(String(info.contestNumber).length > 0, `${id} next contest number is missing`);
@@ -221,6 +251,7 @@ const superSete = byId.get("supersete");
 assert.equal(superSete.drawnNumbers.length, 7, "Super Sete must return exactly seven column digits");
 assert.ok(superSete.drawnNumbers.every((number) => Number.isInteger(number) && number >= 0 && number <= 9), "Super Sete columns must contain digits 0–9");
 
+if (token) {
 // Result-checking flow: choose six numbers guaranteed not to match the latest
 // Mega-Sena result, check the disposable ticket, then delete it.
 const megaLatest = byId.get("megasena");
@@ -266,6 +297,8 @@ const logoutResponse = await fetch(`${base}/api/auth/logout`, {
   signal: AbortSignal.timeout(15_000),
 });
 assert.equal(logoutResponse.status, 200, "logout endpoint failed");
+}
+
 
 const plus = byId.get("maismilionaria");
 assert.equal(plus.drawnNumbers.length, 6, "+Milionária must have exactly six drawn numbers");

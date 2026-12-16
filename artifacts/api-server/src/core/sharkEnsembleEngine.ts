@@ -8,7 +8,7 @@
 // ============================================================
 
 import { runBacktest, type BacktestReport } from './backtestEngine';
-import { computeAdaptivePesos, rankWithAdaptivePesos, type AdaptivePesos } from './adaptiveWeightEngine';
+import { computeAdaptivePesos, type AdaptivePesos } from './adaptiveWeightEngine';
 
 // ── Interfaces públicas ──────────────────────────────────────
 
@@ -297,16 +297,9 @@ function computeCoverage(games: number[][], totalNumbers: number): CoverageInfo 
 
 // ── Score Final ───────────────────────────────────────────────
 function buildFinalScore(c: Omit<EnsembleCandidate, 'finalScore'>): number {
-  const raw =
-    c.frequencyScore  * 25 +
-    c.delayScore      * 20 +
-    c.patternScore    * 15 +
-    c.networkScore    * 15 +
-    c.geneticScore    * 10 +
-    c.simulationScore * 15 -
-    c.penaltyScore;
-
-  return Math.max(0, Math.min(100, raw));
+  // Os sinais históricos e o score de IA não participam mais do ranking.
+  // penaltyScore é a penalidade de popularidade da combinação.
+  return Math.max(0, Math.min(100, 100 - c.penaltyScore));
 }
 
 // ── Função principal de geração ───────────────────────────────
@@ -341,34 +334,11 @@ export async function generateEnsemble(opts: {
     delay[n] = idx === -1 ? draws.length : idx;
   }
 
-  const lastDraw    = draws[0] ?? [];
-  const rankedFreq  = [...nums].sort((a, b) => (freq[b]        || 0) - (freq[a]        || 0));
-  const rankedDelay = [...nums].sort((a, b) => (delay[b]       || 0) - (delay[a]       || 0));
-  const rankedNet   = [...nums].sort((a, b) => (graph.score[b] || 0) - (graph.score[a] || 0));
-
-  // 5. Rankear com pesos adaptativos
-  const rankedAdaptive = rankWithAdaptivePesos(nums, {
-    freq, delay, lastDraw, cooc: graph.score, totalNumbers,
-  }, adaptivePesos);
-
-  // 6. Gerar candidatos por estratégia ensemble
+  // Propostas uniformes: sinais históricos e pesos adaptativos não escolhem candidatos.
   const rawCandidates: Array<{ jogo: number[]; strategy: string }> = [];
-
-  for (const strat of ENSEMBLE_STRATEGIES) {
-    for (let g = 0; g < candidatesPerStrategy; g++) {
-      const jogo = generateWithStrategy(strat, rankedFreq, rankedDelay, rankedNet, minNumbers, totalNumbers);
-      rawCandidates.push({ jogo, strategy: strat.name });
-    }
-  }
-
-  // 7. Adicionar candidato baseado em pesos adaptativos
-  const adaptiveGame = complete(pickN(rankedAdaptive.slice(0, minNumbers + 5), minNumbers), totalNumbers, minNumbers);
-  rawCandidates.push({ jogo: adaptiveGame, strategy: 'SharkAdaptive' });
-
-  // 8. Aplicar mutação genética em top candidatos
-  for (let i = 0; i < Math.min(4, rawCandidates.length); i++) {
-    const mutated = intelligentMutate(rawCandidates[i].jogo, freq, delay, totalNumbers);
-    rawCandidates.push({ jogo: mutated, strategy: `${rawCandidates[i].strategy}_Mutated` });
+  const candidateCount = Math.max(1, candidatesPerStrategy * ENSEMBLE_STRATEGIES.length + 1);
+  for (let i = 0; i < candidateCount; i++) {
+    rawCandidates.push({ jogo: pickN(nums, minNumbers).sort((a, b) => a - b), strategy: "uniform" });
   }
 
   // 9. Calcular scores para cada candidato
