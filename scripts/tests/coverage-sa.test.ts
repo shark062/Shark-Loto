@@ -28,3 +28,12 @@ test("Monte Carlo 200 mil sorteios (opt-in) mede P(algum jogo com 11+ acertos)",
  const probability=success/200000;
  assert.ok(probability>=0&&probability<=1);
 });
+
+test("Lotofácil verifica exaustivamente 13 acertos em grupo de 18 com seis jogos",()=>{
+ const result=runSimulatedAnnealing({lotteryId:"lotofacil",strategy:"sa",ticketCost:0,maxGames:6,groupSize:18,guarantee:{hits:13},seed:20261216,timeoutMs:4500});
+ assert.equal(result.tickets.length,6);
+ assert.equal(result.guaranteeProof.mode,"exhaustive");
+ assert.equal(result.guaranteeProof.checkedDraws,816);
+ assert.equal(result.guaranteeProof.verified,true);
+ assert.equal(result.coverage.guaranteedHits,13);
+});
