@@ -62,3 +62,12 @@ test("Advanced e Ensemble propõem jogos uniformemente, sem escolher por sinais 
  assert.match(proposal,/pickN\(nums, minNumbers\)/);
  assert.doesNotMatch(proposal,/rankedFreq|rankedDelay|rankedNet|rankedAdaptive|generateWithStrategy|intelligentMutate/);
 });
+
+test("gameFitness não usa frequência, atraso, geometria, paridade ou repetição",()=>{
+ const source=readFileSync(resolve(root,"lib/lottery-engine/src/engine.ts"),"utf8");
+ const start=source.indexOf("export function gameFitness(");
+ const end=source.indexOf("export function rankGamesByConstruction",start);
+ const body=source.slice(start,end);
+ assert.match(body,/return 1 - popularityPenalty\(game\)/);
+ assert.doesNotMatch(body,/scoreNumbers|analysis\.sums|analysis\.parity|sequenceFit|lastDraw|analysis\.repeats/);
+});
