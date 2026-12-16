@@ -139,6 +139,11 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
   );
   const ticketUnion = new Set(tickets.flatMap((ticket) => ticket.numbers));
   const unionCovered = targets.filter((draw) => draw.every((number) => ticketUnion.has(number))).length;
+  const actualGuaranteedHits = proof.verified
+    ? tickets.some((ticket) => group.every((number) => ticket.numbers.includes(number)))
+      ? rule.drawCount
+      : Math.min(...targets.map((draw) => Math.max(0, ...tickets.map((ticket) => countHits(ticket.numbers, draw)))))
+    : null;
   const totalCost = tickets.reduce((sum, ticket) => sum + ticket.cost, 0);
   let overlap = 0, pairs = 0;
   for (let i = 0; i < tickets.length; i++) for (let j = i + 1; j < tickets.length; j++) {
@@ -156,7 +161,7 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
     tickets,
     coverage: {
       unionCoverage: targets.length ? unionCovered / targets.length : 0,
-      guaranteedHits: proof.verified ? targetHits : null,
+      guaranteedHits: actualGuaranteedHits,
       coveredSubsets: unionCovered,
       totalSubsets: targets.length,
       meanPairOverlap: pairs ? overlap / pairs : 0,
