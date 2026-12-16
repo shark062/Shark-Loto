@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runCoverage } from "../../lib/lottery-engine/src/coverage/registry";
+import { generateWithFacade } from "../../lib/lottery-engine/src/coverage/facade";
+import { runSimulatedAnnealing } from "../../lib/lottery-engine/src/coverage/strategies/simulatedAnnealing";
+
+test("SA respeita timeout forçado sem loop infinito",()=>{
+ const result=runSimulatedAnnealing({lotteryId:"lotofacil",strategy:"sa",ticketCost:0,maxGames:1,groupSize:18,seed:2,timeoutMs:0});
+ assert.equal(result.stopReason,"timeout");
+});
+test("estratégia não permitida falha com mensagem explícita",()=>{
+ assert.throws(()=>runCoverage({lotteryId:"supersete",strategy:"sa",ticketCost:0}),/STRATEGY_NOT_ALLOWED/);
+});
+test("modalidade sem diretriz cai para gerador legado via façade",async()=>{
+ let called=false;
+ const out=await generateWithFacade({lotteryId:"loteca",ticketCost:0},()=>{called=true;return "legacy";},undefined,{ENABLE_COVERAGE_ENGINE:"true",COVERAGE_ENGINE_MODALITIES:"loteca",COVERAGE_ENGINE_FALLBACK:"true"});
+ assert.equal(called,true);assert.equal(out.fallbackUsed,true);assert.equal(out.engine,"legacy");
+});
+test("feature flag OFF preserva chamada legada",async()=>{
+ const out=await generateWithFacade({lotteryId:"lotofacil",ticketCost:0},()=>"legacy",undefined,{ENABLE_COVERAGE_ENGINE:"false"});
+ assert.equal(out.result,"legacy");assert.equal(out.fallbackUsed,true);
+});
