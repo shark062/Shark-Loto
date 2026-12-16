@@ -791,6 +791,8 @@ function buildSuggestedGames(
     cold: numbers.map((number) => ({ number, weight: 1 })),
   };
 
+  const objective = options.objective;
+
   const objectiveNote =
     objective === "faixas"
       ? " Objetivo: faixas de premiação — construção equilibrada; a probabilidade é a do formato, igual para qualquer jogo deste tamanho."
