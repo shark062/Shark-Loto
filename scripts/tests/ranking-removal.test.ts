@@ -72,3 +72,14 @@ test("gameFitness não usa frequência, atraso, geometria, paridade ou repetiç�
  assert.match(logic,/return 1 - popularityPenalty\(game\)/);
  assert.doesNotMatch(logic,/scoreNumbers|analysis\.sums|analysis\.parity|sequenceFit|lastDraw|analysis\.repeats/);
 });
+
+test("evolução genética não usa frequência, atraso ou momentum no crossover/mutação",()=>{
+ const source=readFileSync(resolve(root,"artifacts/api-server/src/core/statisticalEngine.ts"),"utf8");
+ const start=source.indexOf("export function evolvePopulation(");
+ const end=source.indexOf("//  18. MAXIMIZAÇÃO DE COBERTURA",start);
+ const body=source.slice(start,end);
+ assert.match(body,/scoreHumanPatternPenalty\(jogo\)/);
+ assert.doesNotMatch(body,/compositeWeights\[|adjustedDelay\[|momentumScores\?\.\[/);
+ assert.match(body,/Crossover uniforme/);
+ assert.match(body,/Mutação uniforme/);
+});
