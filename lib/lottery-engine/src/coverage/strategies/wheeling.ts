@@ -1,0 +1,13 @@
+import { getLotteryRule } from "../../rules";
+import { buildFullWheel } from "../../wheeling";
+import { verifyGuarantee } from "../guarantee/verifier";
+import type { CoverageRequest, PortfolioResult } from "../types";
+export function runWheeling(req:CoverageRequest):PortfolioResult{
+ const start=Date.now(),rule=getLotteryRule(req.lotteryId);if(!rule)throw new Error("MODALITY_UNSUPPORTED:"+req.lotteryId);
+ if(req.lotteryId!=="lotomania")throw new Error("Wheeling desta fase é exclusivo da Lotomania.");
+ const group=req.group??Array.from({length:50},(_,i)=>i),hits=req.guarantee?.hits??15;
+ const wheel=buildFullWheel(rule,{poolNumbers:group,gameSize:50,coverageStrength:Math.min(hits,50),maxGames:req.maxGames??10,ticketCost:req.ticketCost,budget:req.budget??0});
+ const tickets=wheel.games.map(numbers=>({numbers,strategy:"wheeling",cost:req.ticketCost}));
+ const proof=verifyGuarantee({lotteryId:req.lotteryId,tickets:tickets.map(t=>t.numbers),group,hits},{exhaustive:true});
+ return {tickets,coverage:{unionCoverage:wheel.coveragePercent/100,guaranteedHits:proof.verified?hits:null,coveredSubsets:wheel.coveredSubsets,totalSubsets:wheel.totalSubsets,meanPairOverlap:0},guaranteeProof:proof,cost:wheel.projectedCost,stopReason:proof.verified?"guaranteeMet":wheel.reason?.includes("orçamento")?"budget":"unsupported",fallbackUsed:false,diagnostics:{elapsedMs:Date.now()-start,iterations:0,seed:req.seed??0},message:proof.verified?undefined:"Nenhuma garantia de cobertura foi emitida. "+(wheel.reason??"Fechamento não gerado.")};
+}
