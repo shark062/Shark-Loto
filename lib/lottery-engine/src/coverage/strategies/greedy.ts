@@ -64,7 +64,10 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
   const ticketSize = req.ticketSize ?? rule.minNumbers;
   const requestedGroupSize = Math.max(req.groupSize ?? directive.recommendedGroupSize ?? rule.minNumbers, ticketSize);
   const group = pickGroup(req.lotteryId, requestedGroupSize, seed, req.group);
-  if (directive.maxGroupSize !== undefined && group.length > directive.maxGroupSize) {
+  const isFullUniverse = group.length === rule.totalNumbers &&
+    group[0] === rule.startNumber &&
+    group[group.length - 1] === rule.startNumber + rule.totalNumbers - 1;
+  if (directive.maxGroupSize !== undefined && group.length > directive.maxGroupSize && !isFullUniverse) {
     throw new Error("groupSize excede o limite de " + directive.maxGroupSize + " para " + req.lotteryId + ".");
   }
   if (!Number.isInteger(ticketSize) || ticketSize < rule.minNumbers || ticketSize > rule.maxNumbers || ticketSize > group.length) {
