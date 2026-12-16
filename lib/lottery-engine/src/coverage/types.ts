@@ -9,6 +9,7 @@ export interface CoverageRequest {
   maxGames?: number;
   groupSize?: number;
   ticketSize?: number;
+  timeoutMs?: number;
   guarantee?: { hits: number };
   seed?: number;
   /** Optional deterministic candidate pool; numbers use the modality's native labels. */
