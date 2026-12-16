@@ -1104,7 +1104,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     if (facade.engine === "coverage") {
       const result = facade.result as PortfolioResult;
       coverageResult = result;
-      jogos = result.tickets.map(ticket => ({ jogo: ticket.numbers, score: result.guaranteeProof.verified ? 100 : 0, origem: "coverage-" + ticket.strategy }));
+      jogos = result.tickets.map(ticket => ({ jogo: ticket.numbers, score: 0, origem: "coverage-" + ticket.strategy }));
       contexto = { totalValidados: jogos.length, hot: [], warm: [], cold: [], totalCandidatos: jogos.length, estrategiasUsadas: [result.tickets[0]?.strategy ?? "coverage"] };
     } else {
       const legacy = facade.result as LegacyGeneration;
@@ -1134,13 +1134,13 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       lotteryId,
       selectedNumbers: result.jogo,
       strategy: facade.engine === "coverage" ? "coverage" : effectiveStrategy,
-      confidence: String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
-      reasoning: `${STRATEGY_REASONING[effectiveStrategy] || (effectiveStrategy === "engine" ? "Motor estatístico por modalidade" : "Análise Shark")}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
+      confidence: facade.engine === "coverage" ? null : String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
+      reasoning: facade.engine === "coverage" ? `Otimizador combinatório de cobertura dentro do grupo selecionado. Não prevê sorteios nem aumenta a probabilidade individual de uma combinação. ${coverageResult?.guaranteeProof.verified ? "Garantia condicional verificada exaustivamente." : "Nenhuma garantia de cobertura foi emitida."}` : `${STRATEGY_REASONING[effectiveStrategy] || (effectiveStrategy === "engine" ? "Motor estatístico por modalidade" : "Análise Shark")}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
       dataSource: `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`,
       sharkScore: String(result.score),
       sharkOrigem: result.origem,
       sharkContexto: {
-        estrategia:        STRATEGY_LABEL[effectiveStrategy] || effectiveStrategy,
+        estrategia:        facade.engine === "coverage" ? "Otimizador de cobertura" : (STRATEGY_LABEL[effectiveStrategy] || effectiveStrategy),
         objective:         objective ?? null,
         pesosUsados:       pesosFinais,
         hot:               contexto.hot.slice(0, 10),
