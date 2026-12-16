@@ -169,33 +169,11 @@ function buildContextCompleto(
 // ============================================================
 
 function validarJogo(jogo: number[], totalNumbers: number, minNumbers: number): boolean {
-  if (jogo.length !== minNumbers)             return false;
-  if (new Set(jogo).size !== jogo.length)     return false;
-  if (jogo.some(n => n < 1 || n > totalNumbers)) return false;
-
-  const density = minNumbers / totalNumbers;
-
-  // Para loterias muito densas (ex: 20/25 = 0.80), verificação de paridade é mais flexível
-  const parFactor = density > 0.60 ? 0.08 : density > 0.45 ? 0.12 : 0.25;
-  const minPares  = Math.floor(minNumbers * parFactor);
-  const maxPares  = minNumbers - minPares;
-  const pares     = jogo.filter(n => n % 2 === 0).length;
-  if (pares < minPares || pares > maxPares) return false;
-
-  const sorted = [...jogo].sort((a, b) => a - b);
-  let maxSeq = 0, seq = 1;
-  for (let i = 1; i < sorted.length; i++) {
-    if (sorted[i] === sorted[i - 1] + 1) { seq++; maxSeq = Math.max(maxSeq, seq); }
-    else seq = 1;
-  }
-
-  // Para loterias muito densas, sequências longas são naturais e não devem ser penalizadas.
-  // Quando o jogo usa TODAS as dezenas (densidade 1, ex.: Lotofácil com 25),
-  // a sequência é o próprio universo — não há o que validar aqui.
-  const seqFactor = density >= 1 ? 1 : density > 0.70 ? 0.90 : density > 0.50 ? 0.75 : density > 0.30 ? 0.50 : 0.38;
-  if (maxSeq > Math.ceil(minNumbers * seqFactor)) return false;
-
-  return true;
+  // Validação estrutural apenas. Paridade, sequência, soma e moldura
+  // são descritores históricos e não podem eliminar combinações válidas.
+  if (jogo.length !== minNumbers) return false;
+  if (new Set(jogo).size !== jogo.length) return false;
+  return jogo.every((number) => Number.isInteger(number) && number >= 1 && number <= totalNumbers);
 }
 
 // ============================================================
