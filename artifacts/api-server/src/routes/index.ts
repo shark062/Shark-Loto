@@ -1155,6 +1155,10 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
         fallbackReason: facade.fallbackReason ?? null,
         coverageMetrics: coverageResult?.coverage ?? null,
         guaranteeProof: coverageResult?.guaranteeProof ?? null,
+        coverageScope: lotteryId === "maismilionaria" ? "somente matriz principal; trevos não incluídos na prova conjunta"
+          : lotteryId === "duplasena" ? "somente a matriz avaliada; não representa prova conjunta dos dois sorteios"
+          : lotteryId === "supersete" ? "sete colunas do Super Sete"
+          : "grupo de dezenas informado/selecionado",
         coverageMessage: coverageResult && !coverageResult.guaranteeProof.verified
           ? "Nenhuma garantia de cobertura foi emitida."
           : null,
