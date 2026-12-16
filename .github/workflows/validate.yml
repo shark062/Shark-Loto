@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/alternative-lottery-analysis-pipeline]
+    branches: [main, feat/alternative-lottery-analysis-pipeline, feat/unified-coverage-phase0]
 
 permissions:
   contents: read
@@ -24,6 +24,16 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Bootstrap deterministic characterization snapshot (feature branch only)
+        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
+        run: UPDATE_CHARACTERIZATION=1 pnpm run test:characterization
+      - name: Upload characterization snapshot bootstrap
+        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: characterization-bootstrap
+          path: scripts/tests/__snapshots__/characterization.json
+          if-no-files-found: error
       - name: Typecheck
         run: pnpm typecheck
       - name: Build
