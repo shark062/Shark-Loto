@@ -83,3 +83,13 @@ test("evolução genética não usa frequência, atraso ou momentum no crossover
  assert.match(body,/Crossover uniforme/);
  assert.match(body,/Mutação uniforme/);
 });
+
+test("Shark Master valida somente estrutura e não elimina paridade ou sequências",()=>{
+ const source=readFileSync(resolve(root,"artifacts/api-server/src/core/sharkEngine.ts"),"utf8");
+ const start=source.indexOf("function validarJogo(");
+ const end=source.indexOf("//  Estratégias clássicas",start);
+ const body=source.slice(start,end);
+ assert.match(body,/Number\.isInteger/);
+ assert.match(body,/new Set/);
+ assert.doesNotMatch(body,/parFactor|minPares|maxPares|maxSeq|seqFactor|% 2/);
+});
