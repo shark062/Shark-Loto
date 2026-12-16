@@ -27,6 +27,16 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: One-time post-ranking characterization refresh
+        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
+        run: UPDATE_CHARACTERIZATION=1 pnpm run test:characterization
+      - name: Upload refreshed characterization snapshot
+        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-ranking-characterization-refresh
+          path: scripts/tests/__snapshots__/characterization.json
+          if-no-files-found: error
       - name: Verify committed characterization baseline
         run: pnpm run test:characterization
       - name: Typecheck
