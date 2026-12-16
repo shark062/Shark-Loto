@@ -9,8 +9,16 @@ export function runSimulatedAnnealing(req:CoverageRequest):PortfolioResult{
  if(!rule||!dir)throw new Error("MODALITY_UNSUPPORTED:"+req.lotteryId);
  if(req.lotteryId!=="lotofacil"&&req.lotteryId!=="lotinha")throw new Error("SA só é permitida para Lotofácil e Lotinha.");
  const ticketSize=req.ticketSize??rule.minNumbers;
- const group=pickGroup(req.lotteryId,Math.max(req.groupSize??18,ticketSize),seed,req.group),initial=runGreedy({...req,strategy:"greedy",ticketSize,maxGames:req.maxGames??10,group});
- let current=initial.tickets.map(t=>({...t,numbers:[...t.numbers]})),best=current.map(t=>({...t,numbers:[...t.numbers]}));
+ const group=pickGroup(req.lotteryId,Math.max(req.groupSize??18,ticketSize),seed,req.group),maxGames=Math.max(1,Math.min(req.maxGames??10,500)),initial=runGreedy({...req,strategy:"greedy",ticketSize,maxGames,group});
+ let current=initial.tickets.map(t=>({...t,numbers:[...t.numbers]}));
+ const seen=new Set(current.map(t=>t.numbers.join(",")));
+ let fillAttempts=0;
+ while(current.length<maxGames&&fillAttempts<maxGames*100){
+  fillAttempts++;
+  const numbers=[...group].sort(()=>rand()-.5).slice(0,ticketSize).sort((a,b)=>a-b),key=numbers.join(",");
+  if(!seen.has(key)){seen.add(key);current.push({numbers,strategy:"sa",cost:req.ticketCost});}
+ }
+ let best=current.map(t=>({...t,numbers:[...t.numbers]}));
  const targets=combinations(group,rule.drawCount,50000),threshold=req.guarantee?.hits??11,score=(p:CoverageTicket[])=>targets.reduce((s,d)=>s+Number(p.some(t=>countHits(t.numbers,d)>=threshold)),0);
  let currentScore=score(current),bestScore=currentScore,temp=1,iterations=0;
  const timeoutMs=Math.max(0,Math.min(req.timeoutMs??dir.timeoutMs,dir.timeoutMs));
