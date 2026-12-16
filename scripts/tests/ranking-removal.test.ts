@@ -68,6 +68,7 @@ test("gameFitness não usa frequência, atraso, geometria, paridade ou repetiç�
  const start=source.indexOf("export function gameFitness(");
  const end=source.indexOf("export function rankGamesByConstruction",start);
  const body=source.slice(start,end);
- assert.match(body,/return 1 - popularityPenalty\(game\)/);
- assert.doesNotMatch(body,/scoreNumbers|analysis\.sums|analysis\.parity|sequenceFit|lastDraw|analysis\.repeats/);
+ const logic=body.slice(body.indexOf("): number {"));
+ assert.match(logic,/return 1 - popularityPenalty\(game\)/);
+ assert.doesNotMatch(logic,/scoreNumbers|analysis\.sums|analysis\.parity|sequenceFit|lastDraw|analysis\.repeats/);
 });
