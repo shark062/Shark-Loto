@@ -5,7 +5,7 @@ test("Mega-Sena mede cobertura condicional em grupo de 12 dezenas",()=>{
  const result=runGreedy({lotteryId:"megasena",ticketCost:0,maxGames:10,groupSize:12,seed:42});
  assert.ok(result.tickets.length<=10);
  assert.equal(result.coverage.totalSubsets,924);
- assert.ok(result.coverage.unionCoverage>=0&&result.coverage.unionCoverage<=1);
+ assert.ok(result.coverage.unionCoverage>=0.697, "cobertura do grupo deve atingir o baseline de 69,7%");
 });
 test("Quina, Dupla Sena, Timemania e Dia de Sorte executam sem garantia amostral falsa",()=>{
  const cases=[
