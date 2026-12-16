@@ -11,6 +11,7 @@ export function runGreedy(req:CoverageRequest):PortfolioResult{
  const start=Date.now(),seed=req.seed??0x5a4b4c,rule=getLotteryRule(req.lotteryId),dir=MODALITY_DIRECTIVES[req.lotteryId];
  if(!rule||!dir)throw new Error("MODALITY_UNSUPPORTED:"+req.lotteryId);
  const group=pickGroup(req.lotteryId,req.groupSize??dir.recommendedGroupSize??rule.minNumbers,seed,req.group);
+ if(dir.maxGroupSize!==undefined&&group.length>dir.maxGroupSize)throw new Error("groupSize excede o limite de "+dir.maxGroupSize+" para "+req.lotteryId+".");
  const ticketSize=req.ticketSize??rule.minNumbers;
  if(!Number.isInteger(ticketSize)||ticketSize<rule.minNumbers||ticketSize>rule.maxNumbers)throw new Error("ticketSize fora do intervalo da modalidade.");
  const maxGames=Math.max(1,Math.min(req.maxGames??10,500)),targetHits=req.guarantee?.hits??dir.minGuarantee?.hits??rule.drawCount;
@@ -31,5 +32,5 @@ export function runGreedy(req:CoverageRequest):PortfolioResult{
  const proof=verifyGuarantee({lotteryId:req.lotteryId,tickets:tickets.map(t=>t.numbers),group,hits:targetHits},{exhaustive:true,seed});
  const stopReason:PortfolioResult["stopReason"]=proof.verified?"guaranteeMet":tickets.length>=maxGames?"maxGames":tickets.length*cost+cost>budget?"budget":iterations>=dir.maxIterations?"iterations":"maxGames";
  let overlap=0,pairs=0;for(let i=0;i<tickets.length;i++)for(let j=i+1;j<tickets.length;j++){overlap+=countHits(tickets[i].numbers,tickets[j].numbers);pairs++;}
- return {tickets,coverage:{unionCoverage:targets.length?(targets.length-uncovered.size)/targets.length:0,guaranteedHits:proof.verified?targetHits:null,coveredSubsets:targets.length-uncovered.size,totalSubsets:targets.length,meanPairOverlap:pairs?overlap/pairs:0},guaranteeProof:proof,cost:tickets.reduce((s,t)=>s+t.cost,0),stopReason,fallbackUsed:false,diagnostics:{elapsedMs:Date.now()-start,iterations,seed},message:proof.verified?undefined:"Nenhuma garantia de cobertura foi emitida."};
+ return {tickets,coverage:{unionCoverage:targets.length?(targets.length-uncovered.size)/targets.length:0,guaranteedHits:proof.verified?targetHits:null,coveredSubsets:targets.length-uncovered.size,totalSubsets:targets.length,meanPairOverlap:pairs?overlap/pairs:0},guaranteeProof:proof,cost:tickets.reduce((s,t)=>s+t.cost,0),stopReason,fallbackUsed:false,diagnostics:{elapsedMs:Date.now()-start,iterations,seed},message:proof.verified?undefined:stopReason==="budget"?"Orçamento insuficiente para atingir a garantia "+targetHits+". Nenhuma garantia de cobertura foi emitida.":"Nenhuma garantia de cobertura foi emitida."};
 }
