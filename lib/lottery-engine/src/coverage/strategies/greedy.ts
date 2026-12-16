@@ -10,7 +10,7 @@ export function isSubset(a:number[],b:number[]){const s=new Set(b);return a.ever
 export function runGreedy(req:CoverageRequest):PortfolioResult{
  const start=Date.now(),seed=req.seed??0x5a4b4c,rule=getLotteryRule(req.lotteryId),dir=MODALITY_DIRECTIVES[req.lotteryId];
  if(!rule||!dir)throw new Error("MODALITY_UNSUPPORTED:"+req.lotteryId);
- const group=pickGroup(req.lotteryId,req.groupSize??dir.recommendedGroupSize??rule.minNumbers,seed,req.group);
+ const group=pickGroup(req.lotteryId,Math.max(req.groupSize??dir.recommendedGroupSize??rule.minNumbers,req.ticketSize??rule.minNumbers),seed,req.group);
  if(dir.maxGroupSize!==undefined&&group.length>dir.maxGroupSize)throw new Error("groupSize excede o limite de "+dir.maxGroupSize+" para "+req.lotteryId+".");
  const ticketSize=req.ticketSize??rule.minNumbers;
  if(!Number.isInteger(ticketSize)||ticketSize<rule.minNumbers||ticketSize>rule.maxNumbers)throw new Error("ticketSize fora do intervalo da modalidade.");
