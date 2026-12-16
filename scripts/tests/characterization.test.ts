@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ALL_LOTTERY_RULES, type LotteryRule } from "../../lib/lottery-engine/src/rules";
 import { analyzeDraws } from "../../lib/lottery-engine/src/engine";
 import { gerarJogosMaster } from "../../artifacts/api-server/src/core/sharkEngine";
 
-const SNAPSHOT_PATH = resolve("scripts/tests/__snapshots__/characterization.json");
+const SNAPSHOT_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "__snapshots__/characterization.json");
 const SEED = 0x5A4B4C;
 const GAMES = 10;
 const ENGINE_MODALITIES = new Set(["maismilionaria", "super6", "super5", "lotinha", "chispaloto"]);
