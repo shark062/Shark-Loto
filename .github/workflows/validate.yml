@@ -72,7 +72,7 @@ jobs:
         run: pnpm build
       - name: Tests
         env:
-          RUN_COVERAGE_SLOW: ${{ github.event_name == 'schedule' && '1' || '0' }}
+          RUN_COVERAGE_SLOW: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: pnpm -r --if-present test
       - name: Deployed API smoke tests (Render validation environment)
         env:
