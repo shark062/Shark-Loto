@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "0388c38e7242b0ab2e431abb65efd4e5be24f6b7",
+  "seed": 5917516,
+  "gamesPerModality": 10,
+  "sha256": "5224e27c9248a78a426af086d655e1ac3524046b6bc105ecd87304224fc41c13",
+  "note": "SHA-256 fingerprint of the complete deterministic legacy characterization payload; full payload is attached to the bootstrap workflow artifact."
+}
