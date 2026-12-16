@@ -152,7 +152,7 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
       unionCoverage: targets.length ? unionCovered / targets.length : 0,
       guaranteedHits: proof.verified ? targetHits : null,
       coveredSubsets: unionCovered,
-      totalSubsets: targetTotal,
+      totalSubsets: targets.length,
       meanPairOverlap: pairs ? overlap / pairs : 0,
     },
     guaranteeProof: proof,
