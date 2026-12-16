@@ -586,8 +586,10 @@ export function evolvePopulation(
 
   // Os mapas históricos continuam disponíveis para painéis/diagnóstico,
   // mas não participam da seleção, crossover, mutação ou ranking.
-  const score = (jogo: number[]) =>
-    computeMasterScore(jogo, config, {}, {}, {} as CoMatrix, {}, {} as GapProfile, {}, {});
+  const score = (jogo: number[]) => ({
+    score: Math.min(100, Math.round(scoreHumanPatternPenalty(jogo) * 100)),
+    riskLevel: "medio" as RiskLevel,
+  });
 
   let population: EvolvedCandidate[] = initialCandidates.map(c => {
     const { score: s, riskLevel } = score(c.jogo);
