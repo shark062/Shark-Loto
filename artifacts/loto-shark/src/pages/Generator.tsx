@@ -1014,6 +1014,16 @@ export default function Generator() {
                   <p className="text-xs text-muted-foreground rounded-md border border-white/10 bg-white/5 px-3 py-2">
                     Frequência, atraso e classificações quente/frio são indicadores descritivos do histórico; não têm efeito preditivo sobre o próximo sorteio.
                   </p>
+                  {ctx.coverageMessage && (
+                    <p className="text-xs text-amber-300 rounded-md border border-amber-400/20 bg-amber-400/5 px-3 py-2">
+                      {ctx.coverageMessage}
+                    </p>
+                  )}
+                  {ctx.guaranteeProof?.verified === true && (
+                    <p className="text-xs text-emerald-300 rounded-md border border-emerald-400/20 bg-emerald-400/5 px-3 py-2">
+                      Garantia condicional verificada dentro do grupo: pelo menos {ctx.coverageMetrics?.guaranteedHits} acertos.
+                    </p>
+                  )}
                   {/* Dezenas Quentes */}
                   {ctx.hot?.length > 0 && (
                     <div>
