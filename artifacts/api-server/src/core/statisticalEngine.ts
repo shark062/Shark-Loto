@@ -510,24 +510,14 @@ export function computeMasterScore(
     momentum:      momScore,
   };
 
-  // Pesos recalibrados v3.1
-  const raw =
-    dims.frequency     * 0.16 +
-    dims.delayAdjusted * 0.11 +
-    dims.sum           * 0.17 +   // ↑ mais relevante estatisticamente
-    dims.volante       * 0.12 +
-    dims.entropy       * 0.11 +
-    dims.parity        * 0.14 +   // ↑ paridade é altamente preditiva
-    dims.pairDiversity * 0.08 +
-    dims.gapFit        * 0.06 +
-    dims.positionFit   * 0.02 +
-    dims.humanPattern  * 0.01 +
-    dims.momentum      * 0.02;    // novo: tendência de curto prazo
+  // Apenas a penalidade de popularidade permanece no ranking.
+  // Frequência, atraso, soma, geometria, paridade, coocorrência,
+  // posição, momentum e confiança ficam como dimensões descritivas.
+  const raw = dims.humanPattern;
 
   const score = Math.min(100, Math.round(raw * 100));
 
-  const avg3 = (dims.frequency + dims.entropy + dims.pairDiversity) / 3;
-  const riskLevel: RiskLevel = avg3 >= 0.60 ? 'baixo' : avg3 >= 0.40 ? 'medio' : 'alto';
+  const riskLevel: RiskLevel = 'medio';
 
   return { score, dimensions: dims, riskLevel, confidence: confidenceScores };
 }
