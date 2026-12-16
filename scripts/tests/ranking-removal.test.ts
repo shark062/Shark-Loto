@@ -41,3 +41,13 @@ test("motor compartilhado usa pools uniformes e popularidade, não histórico, n
  assert.match(body,/balanced: numbers\.map\(\(number\) => \(\{ number, weight: 1 \}\)\)/);
  assert.match(body,/return Math\.round\(Math\.max\(0, Math\.min\(1, 1 - popularityPenalty\(game\)\)\)/);
 });
+
+test("Shark master usa amostragem uniforme, não pools quente/fria ou pesos históricos",()=>{
+ const source=readFileSync(resolve(root,"artifacts/api-server/src/core/sharkEngine.ts"),"utf8");
+ const start=source.indexOf("function gerarCandidatos(");
+ const end=source.indexOf("function combinacoes(",start);
+ const body=source.slice(start,end);
+ assert.match(body,/shuffle\(universe\)\.slice\(0, ctx\.minNumbers\)/);
+ assert.doesNotMatch(body,/ESTRATEGIAS_BASE|gerarPorPeso|ctx\.hot|ctx\.cold|recentFrequency|delay/);
+ assert.doesNotMatch(source,/function scoreCompleto\(/);
+});
