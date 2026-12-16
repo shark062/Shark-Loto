@@ -1011,6 +1011,9 @@ export default function Generator() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 p-4 pt-0">
+                  <p className="text-xs text-muted-foreground rounded-md border border-white/10 bg-white/5 px-3 py-2">
+                    Frequência, atraso e classificações quente/frio são indicadores descritivos do histórico; não têm efeito preditivo sobre o próximo sorteio.
+                  </p>
                   {/* Dezenas Quentes */}
                   {ctx.hot?.length > 0 && (
                     <div>
