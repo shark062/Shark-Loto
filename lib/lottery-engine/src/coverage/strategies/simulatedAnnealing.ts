@@ -192,6 +192,11 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   );
   const union = new Set(best.flatMap((ticket) => ticket.numbers));
   const unionCovered = targets.filter((draw) => draw.every((number) => union.has(number))).length;
+  const actualGuaranteedHits = proof.verified
+    ? best.some((ticket) => group.every((number) => ticket.numbers.includes(number)))
+      ? rule.drawCount
+      : Math.min(...targets.map((draw) => Math.max(0, ...best.map((ticket) => countHits(ticket.numbers, draw)))))
+    : null;
   let overlap = 0, pairs = 0;
   for (let i = 0; i < best.length; i++) for (let j = i + 1; j < best.length; j++) {
     overlap += countHits(best[i].numbers, best[j].numbers);
@@ -207,7 +212,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
     tickets: best,
     coverage: {
       unionCoverage: targets.length ? unionCovered / targets.length : 0,
-      guaranteedHits: proof.verified ? proofHits : null,
+      guaranteedHits: actualGuaranteedHits,
       coveredSubsets: unionCovered,
       totalSubsets: conditionalGroup ? targets.length : rule.totalNumbers >= 0 ? targets.length : 0,
       meanPairOverlap: pairs ? overlap / pairs : 0,
