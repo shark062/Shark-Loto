@@ -53,7 +53,7 @@ Os valores 71,7%→78,0%, 10,84%≈10,86% e 5,8%→69,7% são baselines fornecid
 
 ## Ranqueamento legado e indicadores
 
-A seleção de jogos não usa frequência, atraso, quente/frio, moldura, posição, paridade, soma histórica, coocorrência, momentum, periodicidade ou confiança de IA como pontuação de qualidade. O motor compartilhado gera pools uniformes e aplica penalidade de popularidade; o motor estatístico conserva suas dimensões históricas apenas como diagnóstico. A seleção final continua usando diversidade, limite de sobreposição e uso balanceado. O frontend informa que indicadores históricos são descritivos e não preditivos.
+A seleção de jogos não usa frequência, atraso, quente/frio, moldura, posição, paridade, soma histórica, coocorrência, momentum, periodicidade, centralidade, decaimento ou confiança de IA como pontuação de qualidade. Shark Master, Advanced e Ensemble usam propostas uniformes; os scores finais mantêm apenas a penalidade de popularidade. O motor compartilhado gera pools uniformes e aplica penalidade de popularidade; o motor estatístico conserva suas dimensões históricas apenas como diagnóstico. A seleção final continua usando diversidade, limite de sobreposição e uso balanceado. O frontend informa que indicadores históricos são descritivos e não preditivos.
 
 ## Proteções
 
