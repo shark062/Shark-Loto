@@ -102,23 +102,20 @@ test("legacy characterization covers every registered official and alternative m
 
   const serialized = JSON.stringify(snapshot, null, 2) + "\n";
   const fingerprint = createHash("sha256").update(serialized).digest("hex");
-  const baseline = {
-    schemaVersion: 1,
-    sourceCommit: snapshot.sourceCommit,
-    seed: SEED,
-    gamesPerModality: GAMES,
+  const committedSnapshot = {
+    ...snapshot,
     sha256: fingerprint,
-    note: "Post-ranking-removal SHA-256 fingerprint; the pre-change legacy fingerprint is preserved separately.",
+    stage: "post-ranking-removal",
   };
 
   if (process.env.UPDATE_CHARACTERIZATION === "1") {
     mkdirSync(dirname(SNAPSHOT_PATH), { recursive: true });
-    writeFileSync(SNAPSHOT_PATH, JSON.stringify(baseline, null, 2) + "\n");
+    writeFileSync(SNAPSHOT_PATH, JSON.stringify(committedSnapshot, null, 2) + "\n");
   }
 
   assert.ok(existsSync(SNAPSHOT_PATH), "Snapshot ausente. Execute UPDATE_CHARACTERIZATION=1 pnpm run test:characterization para gerar a referência inicial.");
   const committed = JSON.parse(readFileSync(SNAPSHOT_PATH, "utf8"));
-  assert.deepEqual(baseline, committed, "A saída do motor mudou em relação ao fingerprint pós-remoção.");
+  assert.deepEqual(committedSnapshot, committed, "A saída do motor mudou em relação ao snapshot completo pós-remoção.");
   const preRanking = JSON.parse(readFileSync(resolve(dirname(SNAPSHOT_PATH), "characterization-pre-ranking.json"), "utf8"));
   assert.equal(preRanking.sha256, "5224e27c9248a78a426af086d655e1ac3524046b6bc105ecd87304224fc41c13", "O baseline legado anterior deve permanecer preservado.");
 });
