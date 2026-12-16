@@ -29,3 +29,12 @@ test("verifier rejects out-of-universe groups instead of emitting a false proof"
  assert.equal(proof.verified,false);
  assert.equal(proof.checkedDraws,0);
 });
+
+test("SA respeita orçamento e não completa jogos além do valor disponível",()=>{
+ const result=runSimulatedAnnealing({lotteryId:"lotofacil",ticketCost:100,budget:0,maxGames:10,groupSize:18,seed:7,timeoutMs:100});
+ assert.equal(result.tickets.length,0);
+ assert.equal(result.stopReason,"budget");
+ assert.equal(result.cost,0);
+ assert.equal(result.guaranteeProof.verified,false);
+ assert.match(result.message??"",/Orçamento insuficiente/);
+});
