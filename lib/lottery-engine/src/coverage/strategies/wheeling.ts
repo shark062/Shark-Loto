@@ -1,11 +1,12 @@
 import { getLotteryRule } from "../../rules";
 import { buildFullWheel } from "../../wheeling";
 import { verifyGuarantee } from "../guarantee/verifier";
+import { pickGroup } from "./greedy";
 import type { CoverageRequest, PortfolioResult } from "../types";
 export function runWheeling(req:CoverageRequest):PortfolioResult{
  const start=Date.now(),rule=getLotteryRule(req.lotteryId);if(!rule)throw new Error("MODALITY_UNSUPPORTED:"+req.lotteryId);
  if(req.lotteryId!=="lotomania")throw new Error("Wheeling desta fase é exclusivo da Lotomania.");
- const group=req.group??Array.from({length:50},(_,i)=>i);
+ const group=pickGroup(req.lotteryId,50,req.seed??0x5a4b4c,req.group);
  if(group.length!==50)throw new Error("Lotomania wheeling exige grupo de exatamente 50 dezenas.");
  const hits=req.guarantee?.hits??15;
  const wheel=buildFullWheel(rule,{poolNumbers:group,gameSize:50,coverageStrength:Math.min(hits,50),maxGames:req.maxGames??10,ticketCost:req.ticketCost,budget:req.budget??(req.ticketCost*(req.maxGames??10))});
