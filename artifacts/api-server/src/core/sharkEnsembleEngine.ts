@@ -297,16 +297,9 @@ function computeCoverage(games: number[][], totalNumbers: number): CoverageInfo 
 
 // ── Score Final ───────────────────────────────────────────────
 function buildFinalScore(c: Omit<EnsembleCandidate, 'finalScore'>): number {
-  const raw =
-    c.frequencyScore  * 25 +
-    c.delayScore      * 20 +
-    c.patternScore    * 15 +
-    c.networkScore    * 15 +
-    c.geneticScore    * 10 +
-    c.simulationScore * 15 -
-    c.penaltyScore;
-
-  return Math.max(0, Math.min(100, raw));
+  // Os sinais históricos e o score de IA não participam mais do ranking.
+  // penaltyScore é a penalidade de popularidade da combinação.
+  return Math.max(0, Math.min(100, 100 - c.penaltyScore));
 }
 
 // ── Função principal de geração ───────────────────────────────
