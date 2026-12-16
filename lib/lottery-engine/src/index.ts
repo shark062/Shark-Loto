@@ -16,3 +16,10 @@ export * from "./alternative";
 export * from "./portfolio";
 
 export * from "./wheeling";
+
+export * from "./coverage/types";
+export * from "./coverage/directives";
+export * from "./coverage/facade";
+export * from "./coverage/registry";
+export * from "./coverage/metrics";
+export * from "./coverage/guarantee/verifier";
