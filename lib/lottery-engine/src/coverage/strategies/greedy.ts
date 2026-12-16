@@ -82,8 +82,8 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
 
   const random = seededRandom(seed ^ 0x12345678);
   const targetTotal = choose(group.length, rule.drawCount);
-  const targets = targetTotal <= 50_000
-    ? combinations(group, rule.drawCount, 50_000)
+  const targets = targetTotal <= 100_000
+    ? combinations(group, rule.drawCount, 100_000)
     : sampleDraws(group, rule.drawCount, 2_500, random);
   const candidateTotal = choose(group.length, ticketSize);
   const candidates = candidateTotal <= 5_000
@@ -142,7 +142,7 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
   const actualGuaranteedHits = proof.verified
     ? tickets.some((ticket) => group.every((number) => ticket.numbers.includes(number)))
       ? rule.drawCount
-      : Math.min(...targets.map((draw) => Math.max(0, ...tickets.map((ticket) => countHits(ticket.numbers, draw)))))
+      : targets.reduce((minimum, draw) => Math.min(minimum, Math.max(0, ...tickets.map((ticket) => countHits(ticket.numbers, draw)))), rule.drawCount)
     : null;
   const totalCost = tickets.reduce((sum, ticket) => sum + ticket.cost, 0);
   let overlap = 0, pairs = 0;
