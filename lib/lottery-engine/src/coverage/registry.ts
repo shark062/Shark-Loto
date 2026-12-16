@@ -1,5 +1,5 @@
 import { getLotteryRule } from "../rules";
-import { MODALITY_DIRECTIVES } from "./directives";
+import { MODALITY_DIRECTIVES, getTicketCost } from "./directives";
 import { computeMetrics, choose } from "./metrics";
 import { runGreedy, pickGroup, seededRandom } from "./strategies/greedy";
 import { runSimulatedAnnealing } from "./strategies/simulatedAnnealing";
@@ -36,7 +36,7 @@ export const COVERAGE_STRATEGIES: Record<string, (request: CoverageRequest) => P
       throw new Error("groupSize excede o limite de " + dir.maxGroupSize + " para " + req.lotteryId + ".");
     }
     const maxGames = Math.max(1, Math.min(req.maxGames ?? 10, 500));
-    const ticketCost = req.ticketCost;
+    const ticketCost = getTicketCost(req.lotteryId, rule.minNumbers, req.ticketCost);
     const budget = req.budget ?? Number.POSITIVE_INFINITY;
     if (!Number.isFinite(ticketCost) || ticketCost < 0 || Number.isNaN(budget) || budget < 0) {
       throw new Error("Orçamento ou ticketCost inválido.");
