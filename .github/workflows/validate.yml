@@ -10,8 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   validate:
@@ -28,42 +27,6 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Bootstrap deterministic characterization snapshot (feature branch only)
-        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
-        run: UPDATE_CHARACTERIZATION=1 pnpm run test:characterization
-      - name: Upload characterization snapshot bootstrap
-        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
-        uses: actions/upload-artifact@v4
-        with:
-          name: characterization-bootstrap
-          path: scripts/tests/__snapshots__/characterization.json
-          if-no-files-found: error
-      - name: Commit generated characterization snapshot
-        id: snapshot_commit
-        if: github.ref == 'refs/heads/feat/unified-coverage-phase0'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add scripts/tests/__snapshots__/characterization.json
-          if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Characterization snapshot unchanged."
-          else
-            git commit -m "Commit full characterization snapshots"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Re-run validation on committed snapshot
-        if: steps.snapshot_commit.outputs.changed == 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: "validate.yml",
-              ref: context.ref.replace("refs/heads/", "")
-            });
       - name: Verify committed characterization baseline
         run: pnpm run test:characterization
       - name: Typecheck
