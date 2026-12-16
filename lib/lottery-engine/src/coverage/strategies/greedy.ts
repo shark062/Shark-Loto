@@ -115,15 +115,21 @@ export function runGreedy(req: CoverageRequest): PortfolioResult {
       if (Date.now() - start >= timeoutMs || iterations >= directive.maxIterations) break;
       iterations++;
       let gain = 0;
+      const candidateSet = new Set(candidate);
       for (const index of uncovered) {
-        if (countHits(candidate, targets[index]) >= targetHits) gain++;
+        let hits = 0;
+        for (const number of targets[index]) if (candidateSet.has(number)) hits++;
+        if (hits >= targetHits) gain++;
       }
       if (gain > bestGain) { bestGain = gain; best = candidate; }
     }
     if (!best || bestGain === 0) break;
     tickets.push({ numbers: best, strategy: "greedy", cost });
+    const bestSet = new Set(best);
     for (const index of [...uncovered]) {
-      if (countHits(best, targets[index]) >= targetHits) uncovered.delete(index);
+      let hits = 0;
+      for (const number of targets[index]) if (bestSet.has(number)) hits++;
+      if (hits >= targetHits) uncovered.delete(index);
     }
   }
 
