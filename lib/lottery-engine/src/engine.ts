@@ -781,45 +781,14 @@ function buildSuggestedGames(
   const evLo = Math.max(0, Math.floor(percentileEvensLo(analysis) * scale));
   const evHi = Math.min(size, Math.ceil(percentileEvensHi(analysis) * scale));
 
-  const freq = new Map(analysis.frequencies.map((f) => [f.number, f]));
   const numbers = getUniverseNumbers(rule);
 
-  // Objetivo (strategy.ts): escolha de CONSTRUÇÃO, não de probabilidade.
-  // - faixas: lógicas equilibradas (balanced predominante — ver abaixo).
-  // - cravar: pesos achatados rumo ao uniforme (w^0.5) para cobrir o
-  //   universo em vez de concentrar nas dezenas "da moda", e teto de
-  //   sobreposição 1 menor entre os jogos do conjunto.
-  // Nenhum dos dois muda a probabilidade de um jogo com o mesmo tamanho.
-  const objective = options.objective;
-  const flatten = (w: number) => (objective === "cravar" ? Math.sqrt(Math.max(w, 0)) : w);
-
-  // Reforço do motor: os pesos de cada lógica recebem o fator dos sinais
-  // extras (geometria, pares/trios, janela recente, esqueleto posicional)
-  // com o perfil calibrado — mesmo motor, construção melhor.
-  const signalProfile = options.signalProfile ?? "equilibrado";
-  const signalFactor = new Map(
-    numbers.map((num) => [
-      num,
-      extraSignalFactor(rule, analysis, num, signalProfile),
-    ]),
-  );
+  // Sinais históricos ficam disponíveis em analysis/heatmap, mas não pesam na geração.
+  // Os pools são uniformes; a carteira é organizada por diversidade e cobertura.
   const pools: Record<GameLogic, Array<{ number: number; weight: number }>> = {
-    balanced: numbers.map((num) => {
-      const f = freq.get(num)!;
-      // Frequência perto da média + recente + pequeno bônus por atraso.
-      const freqScore = 1 + Math.max(-0.5, Math.min(0.5, f.deviation));
-      const recScore = 1 + (f.recentWeighted / 10) * 0.5;
-      const delayScore = 1 + Math.min(f.delay, 10) * 0.02;
-      return { number: num, weight: flatten(freqScore * recScore * delayScore) * (signalFactor.get(num) ?? 1) };
-    }),
-    hot: numbers.map((num) => {
-      const f = freq.get(num)!;
-      return { number: num, weight: flatten(f.temperature === "hot" ? 2 + f.recentWeighted : f.temperature === "warm" ? 1 : 0.25) * (signalFactor.get(num) ?? 1) };
-    }),
-    cold: numbers.map((num) => {
-      const f = freq.get(num)!;
-      return { number: num, weight: flatten(f.temperature === "cold" ? 2 + Math.min(f.delay, 15) * 0.15 : f.temperature === "warm" ? 1 : 0.25) * (signalFactor.get(num) ?? 1) };
-    }),
+    balanced: numbers.map((number) => ({ number, weight: 1 })),
+    hot: numbers.map((number) => ({ number, weight: 1 })),
+    cold: numbers.map((number) => ({ number, weight: 1 })),
   };
 
   const objectiveNote =
@@ -834,9 +803,9 @@ function buildSuggestedGames(
       ? " Na leva, o uso das dezenas é equilibrado entre os jogos para cobrir todo o volante sem repetir o mesmo núcleo — isso organiza a cobertura, não aumenta a chance de um jogo específico ser sorteado."
       : "";
   const explanations: Record<GameLogic, string> = {
-    balanced: `Mistura números com frequência perto da média histórica, alguns quentes recentes e poucos atrasados, com soma e paridade dentro das faixas observadas nos últimos ${analysis.drawsAnalyzed} concursos.${objectiveNote}${coverageNote}`,
-    hot: `Prioriza as dezenas com maior frequência recente nos últimos concursos, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}${coverageNote}`,
-    cold: `Prioriza as dezenas há mais concursos sem sair, mantendo soma e paridade dentro das faixas observadas.${objectiveNote}${coverageNote}`,
+    balanced: `Amostragem uniforme do universo, com seleção diversificada e controle de sobreposição.${objectiveNote}${coverageNote}`,
+    hot: `Modo compatível: amostragem uniforme; frequência histórica permanece apenas na análise descritiva.${objectiveNote}${coverageNote}`,
+    cold: `Modo compatível: amostragem uniforme; atraso histórico permanece apenas na análise descritiva.${objectiveNote}${coverageNote}`,
   };
 
   function evensOf(game: number[]): number {
@@ -844,40 +813,11 @@ function buildSuggestedGames(
   }
 
   function fitScore(game: number[]): number {
-    const sum = game.reduce((a, b) => a + b, 0);
-    const sumTarget = analysis.sums.mean * scale;
-    const sumSpan = Math.max(sumHi - sumLo, 1);
-    const evTarget = analysis.parity.meanEvens * scale;
-    const evSpan = Math.max(evHi - evLo, 1);
-    const sumFit = 1 - Math.min(Math.abs(sum - sumTarget) / sumSpan, 1);
-    const evFit = 1 - Math.min(Math.abs(evensOf(game) - evTarget) / evSpan, 1);
-    // Reforço: sequências dentro da faixa normal do estudo histórico,
-    // amplitude nas faixas observadas e penalidade de combinação
-    // popular (divide prêmio) entram no ajuste.
-    const sortedGame = [...game].sort((a, b) => a - b);
-    const consecFit = sequenceFit(analysis, sortedGame);
-    const rangeFit =
-      analysis.range.mean > 0 && sortedGame.length > 1
-        ? 1 -
-          Math.min(
-            Math.abs(
-              sortedGame[sortedGame.length - 1] - sortedGame[0] -
-                analysis.range.mean,
-            ) / Math.max(analysis.range.mean, 1),
-            1,
-          )
-        : 1;
-    const fit =
-      (sumFit + evFit + consecFit + rangeFit) / 4 -
-      popularityPenalty(sortedGame) * 0.5;
-    return Math.round(Math.max(0, Math.min(1, fit)) * 100) / 100;
+    return Math.round(Math.max(0, Math.min(1, 1 - popularityPenalty(game))) * 100) / 100;
   }
 
-  function inObservedRanges(game: number[], strict: boolean): boolean {
-    const sum = game.reduce((a, b) => a + b, 0);
-    const ev = evensOf(game);
-    if (strict) return sum >= sumLo && sum <= sumHi && ev >= evLo && ev <= evHi;
-    return sum >= sumMin && sum <= sumMax && ev >= 0 && ev <= size;
+  function inObservedRanges(_game: number[], _strict: boolean): boolean {
+    return true;
   }
 
   // Diversificação + cobertura de TODO o volante na leva.
