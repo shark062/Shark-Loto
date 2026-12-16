@@ -565,15 +565,15 @@ export interface EvolvedCandidate {
 export function evolvePopulation(
   initialCandidates: Array<{ jogo: number[]; origem: string }>,
   config: LotteryConfig,
-  compositeWeights: Record<number, number>,
-  adjustedDelay: Record<number, number>,
-  matrix: CoMatrix,
-  posWeights: Record<number, Record<number, number>>,
-  gapProfile: GapProfile,
-  confidenceScores: Record<number, number>,
+  _compositeWeights: Record<number, number>,
+  _adjustedDelay: Record<number, number>,
+  _matrix: CoMatrix,
+  _posWeights: Record<number, Record<number, number>>,
+  _gapProfile: GapProfile,
+  _confidenceScores: Record<number, number>,
   generations: number = 5,
   populationSize: number = 400,
-  momentumScores?: Record<number, number>,
+  _momentumScores?: Record<number, number>,
 ): EvolvedCandidate[] {
   const { totalNumbers, minNumbers } = config;
 
@@ -584,8 +584,10 @@ export function evolvePopulation(
 
   const allNums = Array.from({ length: totalNumbers }, (_, i) => i + 1);
 
+  // Os mapas históricos continuam disponíveis para painéis/diagnóstico,
+  // mas não participam da seleção, crossover, mutação ou ranking.
   const score = (jogo: number[]) =>
-    computeMasterScore(jogo, config, compositeWeights, adjustedDelay, matrix, posWeights, gapProfile, confidenceScores, momentumScores);
+    computeMasterScore(jogo, config, {}, {}, {} as CoMatrix, {}, {} as GapProfile, {}, {});
 
   let population: EvolvedCandidate[] = initialCandidates.map(c => {
     const { score: s, riskLevel } = score(c.jogo);
@@ -604,22 +606,15 @@ export function evolvePopulation(
     while (offspring.length < populationSize && attempts < populationSize * 6) {
       attempts++;
 
-      // Crossover: combina dois elites ponderado por confiança
+      // Crossover uniforme: combina dois pais sem pesos históricos.
       const p1 = elites[Math.floor(Math.random() * elites.length)].jogo;
       const p2 = elites[Math.floor(Math.random() * elites.length)].jogo;
       const union = [...new Set([...p1, ...p2])];
-
-      // Seleciona usando compositeWeight + delay + momentum como peso
-      const weightedUnion = union
-        .map(n => ({
-          n,
-          w: (compositeWeights[n] ?? 0) * 0.55
-           + (adjustedDelay[n] ?? 0) * 0.30
-           + ((momentumScores?.[n] ?? 0.5) - 0.5) * 0.15,
-        }))
-        .sort((a, b) => b.w - a.w);
-
-      let child = weightedUnion.slice(0, minNumbers).map(x => x.n);
+      for (let i = union.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [union[i], union[j]] = [union[j], union[i]];
+      }
+      let child = union.slice(0, minNumbers);
 
       // Mutação adaptativa: taxa cresce em gerações mais avançadas para evitar estagnação
       const mutRate      = 0.3 + gen * 0.05;
@@ -631,13 +626,8 @@ export function evolvePopulation(
         const available  = allNums.filter(n => !childSet.has(n));
         if (available.length === 0) continue;
 
-        // Prefere números com maior peso combinado na mutação
-        available.sort((a, b) =>
-          ((compositeWeights[b] ?? 0) + (adjustedDelay[b] ?? 0) + ((momentumScores?.[b] ?? 0.5) - 0.5)) -
-          ((compositeWeights[a] ?? 0) + (adjustedDelay[a] ?? 0) + ((momentumScores?.[a] ?? 0.5) - 0.5))
-        );
-        const pool   = available.slice(0, Math.ceil(available.length * 0.5));
-        const picked = pool[Math.floor(Math.random() * pool.length)];
+        // Mutação uniforme no universo disponível, sem frequência/atraso/momentum.
+        const picked = available[Math.floor(Math.random() * available.length)];
         child[removeIdx] = picked;
       }
 
