@@ -402,7 +402,7 @@ function gerarCandidatos(
 }
 
 // ============================================================
-//  Desdobramento por pool quente+fria
+//  Desdobramento por pool uniforme
 // ============================================================
 
 function combinacoes(arr: number[], k: number, limite: number): number[][] {
