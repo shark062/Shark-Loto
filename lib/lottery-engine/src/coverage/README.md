@@ -1,6 +1,6 @@
 # Motor unificado de cobertura
 
-O módulo é uma camada de otimização combinatória e não um previsor de sorteios. Ele opera sobre um grupo explícito de dezenas e mede cobertura condicional dentro desse grupo.
+O módulo é uma camada de otimização combinatória e não um previsor de sorteios. Ele opera sobre um grupo explícito de dezenas e mede cobertura condicional dentro desse grupo. `unionCoverage` significa a fração dos sorteios possíveis que está contida na união de todas as dezenas dos bilhetes; não significa acertos mínimos por bilhete. `coveredSubsets/totalSubsets` seguem essa mesma definição quando a enumeração é exata. O score de otimização por faixa de acertos é medido separadamente e nunca vira garantia sem prova exaustiva.
 
 ## Arquitetura
 
@@ -58,6 +58,8 @@ A seleção de jogos não usa frequência, atraso, quente/frio, moldura, posiç�
 ## Proteções
 
 - Timeout e máximo de iterações limitam SA.
+- Métricas exatas recusam espaços com mais de 100.000 subconjuntos, em vez de reportar silenciosamente uma enumeração truncada.
+- SA usa o universo completo para otimizar a métrica de 11+ acertos quando não é fornecido grupo/garantia; o grupo recomendado de 18 é aplicado em pedidos condicionais explícitos.
 - Orçamento é aplicado antes de adicionar cada bilhete.
 - Provas amostradas retornam `verified: false`.
 - Nenhuma garantia deve ser apresentada quando `guaranteeProof.verified !== true`.
