@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { runGreedy } from "../../lib/lottery-engine/src/coverage/strategies/greedy";
 import { runCoverage } from "../../lib/lottery-engine/src/coverage/registry";
 import { verifyGuarantee } from "../../lib/lottery-engine/src/coverage/guarantee/verifier";
+import { computeMetrics } from "../../lib/lottery-engine/src/coverage/metrics";
+import { getLotteryRule } from "../../lib/lottery-engine/src/rules";
 
 test("Greedy constrói carteira Lotofácil dentro do limite de jogos e do tempo",()=>{
  const result=runGreedy({lotteryId:"lotofacil",strategy:"greedy",ticketCost:0,maxGames:10,groupSize:18,seed:123});
@@ -22,4 +24,13 @@ test("Greedy com orçamento zero retorna stopReason budget e não emite garantia
 });
 test("Super Sete rejeita estratégia Greedy",()=>{
  assert.throws(()=>runCoverage({lotteryId:"supersete",strategy:"greedy",ticketCost:0}),/STRATEGY_NOT_ALLOWED/);
+});
+
+test("unionCoverage mede sorteios contidos na união dos bilhetes, separadamente de acertos por bilhete",()=>{
+ const rule=getLotteryRule("megasena")!;
+ const metrics=computeMetrics(rule,[{numbers:[1,2,3,4,5,6],strategy:"test",cost:0}],[1,2,3,4,5,6,7]);
+ assert.equal(metrics.totalSubsets,7);
+ assert.equal(metrics.coveredSubsets,1);
+ assert.equal(metrics.unionCoverage,1/7);
+ assert.equal(metrics.guaranteedHits,5);
 });
