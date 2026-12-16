@@ -1111,8 +1111,10 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     );
     let jogos: Array<{ jogo: number[]; score: number; origem: string }>;
     let contexto: { totalValidados: number; hot: number[]; warm: number[]; cold: number[]; totalCandidatos: number; estrategiasUsadas: string[] };
+    let coverageResult: PortfolioResult | null = null;
     if (facade.engine === "coverage") {
       const result = facade.result as PortfolioResult;
+      coverageResult = result;
       jogos = result.tickets.map(ticket => ({ jogo: ticket.numbers, score: result.guaranteeProof.verified ? 100 : 0, origem: "coverage-" + ticket.strategy }));
       contexto = { totalValidados: jogos.length, hot: [], warm: [], cold: [], totalCandidatos: jogos.length, estrategiasUsadas: [result.tickets[0]?.strategy ?? "coverage"] };
     } else {
@@ -1162,6 +1164,11 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
         coverageEngine: facade.engine,
         fallbackUsed: facade.fallbackUsed,
         fallbackReason: facade.fallbackReason ?? null,
+        coverageMetrics: coverageResult?.coverage ?? null,
+        guaranteeProof: coverageResult?.guaranteeProof ?? null,
+        coverageMessage: coverageResult && !coverageResult.guaranteeProof.verified
+          ? "Nenhuma garantia de cobertura foi emitida."
+          : null,
       },
       matches: 0,
       prizeWon: '0',
