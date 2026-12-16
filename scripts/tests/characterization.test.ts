@@ -108,7 +108,7 @@ test("legacy characterization covers every registered official and alternative m
     seed: SEED,
     gamesPerModality: GAMES,
     sha256: fingerprint,
-    note: "SHA-256 fingerprint of the complete deterministic legacy characterization payload; full payload is attached to the bootstrap workflow artifact.",
+    note: "Post-ranking-removal SHA-256 fingerprint; the pre-change legacy fingerprint is preserved separately.",
   };
 
   if (process.env.UPDATE_CHARACTERIZATION === "1") {
@@ -118,5 +118,7 @@ test("legacy characterization covers every registered official and alternative m
 
   assert.ok(existsSync(SNAPSHOT_PATH), "Snapshot ausente. Execute UPDATE_CHARACTERIZATION=1 pnpm run test:characterization para gerar a referência inicial.");
   const committed = JSON.parse(readFileSync(SNAPSHOT_PATH, "utf8"));
-  assert.deepEqual(baseline, committed, "A saída do motor legado mudou em relação ao fingerprint caracterizado.");
+  assert.deepEqual(baseline, committed, "A saída do motor mudou em relação ao fingerprint pós-remoção.");
+  const preRanking = JSON.parse(readFileSync(resolve(dirname(SNAPSHOT_PATH), "characterization-pre-ranking.json"), "utf8"));
+  assert.equal(preRanking.sha256, "5224e27c9248a78a426af086d655e1ac3524046b6bc105ecd87304224fc41c13", "O baseline legado anterior deve permanecer preservado.");
 });
