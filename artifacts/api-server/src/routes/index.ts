@@ -6,6 +6,7 @@ import { Request, Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, fetchDrawByContest, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
+import { generateWithFacade, runCoverage, type PortfolioResult } from "@workspace/lottery-engine";
 import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
@@ -1076,27 +1077,48 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     // pesosUsados no contexto registra o resultado final aplicado.
     const pesosFinais = ajustarPesosPorObjetivo(pesosBase, objective);
 
-    // Despacha para o motor correto conforme estratégia.
-    // (Fase 4) 'engine' usa o novo motor estatístico (@workspace/lottery-engine)
-    // com a mistura aprendida; os jogos saem no mesmo formato do motor master
-    // para reaproveitar o insert e a resposta abaixo.
+    // Façade única: por padrão preserva exatamente o despacho legado.
+    // Coverage só roda quando ENABLE_COVERAGE_ENGINE=true e a modalidade está explicitamente allowlisted.
+    type LegacyGeneration = {
+      jogos: Array<{ jogo: number[]; score: number; origem: string }>;
+      contexto: { totalValidados: number; hot: number[]; warm: number[]; cold: number[]; totalCandidatos: number; estrategiasUsadas: string[] };
+    };
+    const candidateCount = candidateCountFor(count, effectiveStrategy);
+    const facade = await generateWithFacade<LegacyGeneration>(
+      { lotteryId, strategy: "auto", ticketCost: Math.round(modeCheck.ticketValue * 100), maxGames: count, ticketSize: qty, seed: Date.now() >>> 0 },
+      async () => {
+        if (effectiveStrategy === 'engine') {
+          const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
+          const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
+          return {
+            jogos: selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective),
+            contexto: { totalValidados: candidatos.length, hot: [], warm: [], cold: [], totalCandidatos: candidatos.length, estrategiasUsadas: ['engine'] },
+          };
+        }
+        const legacy = strategy === 'avancado'
+          ? gerarJogosAvancado(draws, candidateCount, lottery.totalNumbers, qty, lotteryId, objective)
+          : gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosFinais, lotteryId);
+        return {
+          jogos: selectFinalGames(rankCandidates(lotteryId, draws, legacy.jogos, objective), count, lottery.totalNumbers, qty, objective),
+          contexto: legacy.contexto,
+        };
+      },
+      (coverageRequest) => {
+        const result = runCoverage(coverageRequest);
+        if (result.tickets.length === 0) throw new Error(result.message || "COVERAGE_EMPTY");
+        return result;
+      },
+    );
     let jogos: Array<{ jogo: number[]; score: number; origem: string }>;
     let contexto: { totalValidados: number; hot: number[]; warm: number[]; cold: number[]; totalCandidatos: number; estrategiasUsadas: string[] };
-    // Diversificação: candidatos extras (3×, teto 60) e seleção final com
-    // teto de sobreposição par a par. Só os selecionados são persistidos;
-    // totalCandidatos/totalValidados descrevem o pool de candidatos.
-    const candidateCount = candidateCountFor(count, effectiveStrategy);
-    if (effectiveStrategy === 'engine') {
-      const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
-      const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
-      jogos = selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective);
-      contexto = { totalValidados: candidatos.length, hot: [], warm: [], cold: [], totalCandidatos: candidatos.length, estrategiasUsadas: ['engine'] };
+    if (facade.engine === "coverage") {
+      const result = facade.result as PortfolioResult;
+      jogos = result.tickets.map(ticket => ({ jogo: ticket.numbers, score: result.guaranteeProof.verified ? 100 : 0, origem: "coverage-" + ticket.strategy }));
+      contexto = { totalValidados: jogos.length, hot: [], warm: [], cold: [], totalCandidatos: jogos.length, estrategiasUsadas: [result.tickets[0]?.strategy ?? "coverage"] };
     } else {
-      const r = strategy === 'avancado'
-        ? gerarJogosAvancado(draws, candidateCount, lottery.totalNumbers, qty, lotteryId, objective)
-        : gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosFinais, lotteryId);
-      jogos = selectFinalGames(rankCandidates(lotteryId, draws, r.jogos, objective), count, lottery.totalNumbers, qty, objective);
-      contexto = r.contexto;
+      const legacy = facade.result as LegacyGeneration;
+      jogos = legacy.jogos;
+      contexto = legacy.contexto;
     }
 
     if (jogos.length === 0) {
@@ -1120,7 +1142,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       userId: req.user!.id,
       lotteryId,
       selectedNumbers: result.jogo,
-      strategy: effectiveStrategy,
+      strategy: facade.engine === "coverage" ? "coverage" : effectiveStrategy,
       confidence: String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
       reasoning: `${STRATEGY_REASONING[effectiveStrategy] || (effectiveStrategy === "engine" ? "Motor estatístico por modalidade" : "Análise Shark")}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
       dataSource: `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`,
@@ -1137,6 +1159,9 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
         totalValidados:    contexto.totalValidados,
         estrategiasUsadas: contexto.estrategiasUsadas,
         sorteiosAnalisados: drawsUsed,
+        coverageEngine: facade.engine,
+        fallbackUsed: facade.fallbackUsed,
+        fallbackReason: facade.fallbackReason ?? null,
       },
       matches: 0,
       prizeWon: '0',
