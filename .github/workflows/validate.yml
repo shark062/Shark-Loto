@@ -74,6 +74,13 @@ jobs:
         env:
           RUN_COVERAGE_SLOW: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feat/unified-coverage-phase0') && '1' || '0' }}
         run: pnpm -r --if-present test
+      - name: Upload Monte Carlo coverage measurement
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feat/unified-coverage-phase0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lotofacil-coverage-monte-carlo
+          path: scripts/coverage-monte-carlo.json
+          if-no-files-found: error
       - name: Deployed API smoke tests (Render validation environment)
         env:
           SHARK_LOTO_API_BASE_URL: https://shark-loto-validation-api.onrender.com
