@@ -1,6 +1,6 @@
 import { getLotteryRule } from "../rules";
 import { MODALITY_DIRECTIVES } from "./directives";
-import { computeMetrics } from "./metrics";
+import { computeMetrics, choose } from "./metrics";
 import { runGreedy, pickGroup, seededRandom } from "./strategies/greedy";
 import { runSimulatedAnnealing } from "./strategies/simulatedAnnealing";
 import { runWheeling } from "./strategies/wheeling";
@@ -43,11 +43,18 @@ export const COVERAGE_STRATEGIES: Record<string, (request: CoverageRequest) => P
     }
     const affordableGames = ticketCost > 0 ? Math.floor(budget / ticketCost) : maxGames;
     const gameCount = Math.min(maxGames, affordableGames);
-    const tickets = Array.from({ length: gameCount }, () => ({
-      numbers: sample(group, rule.minNumbers, random).sort((a, b) => a - b),
-      strategy: "random",
-      cost: ticketCost,
-    }));
+    const tickets: Array<{ numbers: number[]; strategy: string; cost: number }> = [];
+    const seen = new Set<string>();
+    let attempts = 0;
+    while (tickets.length < gameCount && attempts < gameCount * 100) {
+      attempts++;
+      const numbers = sample(group, rule.minNumbers, random).sort((a, b) => a - b);
+      const key = numbers.join(",");
+      if (!seen.has(key)) {
+        seen.add(key);
+        tickets.push({ numbers, strategy: "random", cost: ticketCost });
+      }
+    }
     const hits = req.guarantee?.hits ?? dir.minGuarantee?.hits ?? rule.drawCount;
     const proof = verifyGuarantee({ lotteryId: req.lotteryId, tickets: tickets.map((ticket) => ticket.numbers), group, hits }, { exhaustive: true, seed });
     let metrics = { unionCoverage: 0, guaranteedHits: null as number | null, coveredSubsets: 0, totalSubsets: 0, meanPairOverlap: 0 };
@@ -55,9 +62,14 @@ export const COVERAGE_STRATEGIES: Record<string, (request: CoverageRequest) => P
       metrics = computeMetrics(rule, tickets, group);
     } catch {
       // Espaços grandes sem enumeração exata não recebem estimativa fabricada.
+      if (tickets.some((ticket) => group.every((number) => ticket.numbers.includes(number)))) {
+        const total = choose(group.length, rule.drawCount);
+        metrics = { unionCoverage: 1, guaranteedHits: rule.drawCount, coveredSubsets: total, totalSubsets: total, meanPairOverlap: 0 };
+      }
     }
     const cost = tickets.reduce((sum, ticket) => sum + ticket.cost, 0);
-    const stopReason: PortfolioResult["stopReason"] = gameCount < maxGames ? "budget" : proof.verified ? "guaranteeMet" : "maxGames";
+    const stopReason: PortfolioResult["stopReason"] = tickets.length < gameCount ? "iterations"
+      : gameCount < maxGames ? "budget" : proof.verified ? "guaranteeMet" : "maxGames";
     return {
       tickets,
       coverage: { ...metrics, guaranteedHits: proof.verified ? hits : null },
