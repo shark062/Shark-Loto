@@ -117,7 +117,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
   if (!current.length) throw new Error("SA não conseguiu inicializar a carteira.");
 
   const targets = group.length === rule.totalNumbers && !conditionalGroup
-    ? sampleDraws(group, rule.drawCount, 2_500, random)
+    ? sampleDraws(group, rule.drawCount, 5_000, random)
     : combinations(group, rule.drawCount, 50_000);
   const drawMasks = new Uint32Array(targets.map((draw) => toMask(draw, rule.startNumber)));
   let currentMasks = current.map((ticket) => toMask(ticket.numbers, rule.startNumber));
