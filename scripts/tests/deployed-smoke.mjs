@@ -19,9 +19,23 @@ async function authenticatedJson(path) {
 assert.ok(base, "SHARK_LOTO_API_BASE_URL is required");
 assert.ok(frontendOrigin, "SHARK_LOTO_FRONTEND_ORIGIN is required");
 
+async function fetchWithRateLimitRetry(url, options, attempts = 4) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const response = await fetch(url, options);
+    if (response.status !== 429 || attempt === attempts - 1) return response;
+    const retryAfter = Number(response.headers.get("retry-after")) * 1000;
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter, 8_000)
+      : Math.min(1_000 * (2 ** attempt), 8_000);
+    console.warn(`Validation API rate-limited ${url}; retrying in ${delay}ms (attempt ${attempt + 1}/${attempts - 1}).`);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  throw new Error("unreachable rate-limit retry state");
+}
+
 async function json(path) {
   const startedAt = performance.now();
-  const response = await fetch(`${base}${path}`, {
+  const response = await fetchWithRateLimitRetry(`${base}${path}`, {
     headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(30_000),
   });
