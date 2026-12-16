@@ -1,5 +1,5 @@
 import { getLotteryRule } from "../../rules";
-import { combinations, countHits } from "../metrics";
+import { combinations, countHits, choose } from "../metrics";
 import { verifyGuarantee } from "../guarantee/verifier";
 import { MODALITY_DIRECTIVES } from "../directives";
 import type { CoverageRequest, PortfolioResult, CoverageTicket } from "../types";
@@ -18,8 +18,15 @@ export function runGreedy(req:CoverageRequest):PortfolioResult{
  const budget=req.budget??Number.POSITIVE_INFINITY,cost=req.ticketCost;
  if(!Number.isFinite(cost)||cost<0)throw new Error("ticketCost inválido.");
  const targets=combinations(group,rule.drawCount,50000),random=seededRandom(seed^0x12345678);
- let candidates=combinations(group,ticketSize,5000);
- if(candidates.length===5000){const seen=new Set(candidates.map(x=>x.join(",")));while(candidates.length<5000){const c=sample(group,ticketSize,random).sort((a,b)=>a-b),k=c.join(",");if(!seen.has(k)){seen.add(k);candidates.push(c);}}}
+ const candidateCount=choose(group.length,ticketSize);
+ let candidates:number[][];
+ if(candidateCount<=5000) candidates=combinations(group,ticketSize,5000);
+ else {
+  candidates=[];const seen=new Set<string>();let attempts=0;
+  while(candidates.length<5000&&attempts<50000){attempts++;const candidate=sample(group,ticketSize,random).sort((a,b)=>a-b),key=candidate.join(",");
+   if(!seen.has(key)){seen.add(key);candidates.push(candidate);}
+  }
+ }
  if(!candidates.length)throw new Error("Grupo insuficiente para formar jogo.");
  const uncovered=new Set(targets.map((_,i)=>i)),tickets:CoverageTicket[]=[];let iterations=0;
  const timeoutMs=Math.max(0,Math.min(req.timeoutMs??dir.timeoutMs,dir.timeoutMs));
@@ -31,7 +38,9 @@ export function runGreedy(req:CoverageRequest):PortfolioResult{
   if(iterations>=dir.maxIterations)break;
  }
  const proof=verifyGuarantee({lotteryId:req.lotteryId,tickets:tickets.map(t=>t.numbers),group,hits:targetHits},{exhaustive:true,seed});
+ const ticketUnion=new Set(tickets.flatMap(ticket=>ticket.numbers));
+ const unionCovered=targets.filter(draw=>draw.every(number=>ticketUnion.has(number))).length;
  const stopReason:PortfolioResult["stopReason"]=proof.verified?"guaranteeMet":Date.now()-start>=timeoutMs?"timeout":tickets.length>=maxGames?"maxGames":tickets.length*cost+cost>budget?"budget":iterations>=dir.maxIterations?"iterations":"maxGames";
  let overlap=0,pairs=0;for(let i=0;i<tickets.length;i++)for(let j=i+1;j<tickets.length;j++){overlap+=countHits(tickets[i].numbers,tickets[j].numbers);pairs++;}
- return {tickets,coverage:{unionCoverage:targets.length?(targets.length-uncovered.size)/targets.length:0,guaranteedHits:proof.verified?targetHits:null,coveredSubsets:targets.length-uncovered.size,totalSubsets:targets.length,meanPairOverlap:pairs?overlap/pairs:0},guaranteeProof:proof,cost:tickets.reduce((s,t)=>s+t.cost,0),stopReason,fallbackUsed:false,diagnostics:{elapsedMs:Date.now()-start,iterations,seed},message:proof.verified?undefined:stopReason==="budget"?"Orçamento insuficiente para atingir a garantia "+targetHits+". Nenhuma garantia de cobertura foi emitida.":"Nenhuma garantia de cobertura foi emitida."};
+ return {tickets,coverage:{unionCoverage:targets.length?unionCovered/targets.length:0,guaranteedHits:proof.verified?targetHits:null,coveredSubsets:unionCovered,totalSubsets:targets.length,meanPairOverlap:pairs?overlap/pairs:0},guaranteeProof:proof,cost:tickets.reduce((s,t)=>s+t.cost,0),stopReason,fallbackUsed:false,diagnostics:{elapsedMs:Date.now()-start,iterations,seed},message:proof.verified?undefined:stopReason==="budget"?"Orçamento insuficiente para atingir a garantia "+targetHits+". Nenhuma garantia de cobertura foi emitida.":"Nenhuma garantia de cobertura foi emitida."};
 }
