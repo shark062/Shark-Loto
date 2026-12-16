@@ -16,7 +16,7 @@
 // ============================================================
 
 import type { MasterOutput } from './sharkEngine';
-import type { GameObjective } from '@workspace/lottery-engine';
+import { popularityPenalty, type GameObjective } from '@workspace/lottery-engine';
 
 // ── Utilitário: shuffle Fisher-Yates ─────────────────────────────────────────
 function shuffle<T>(arr: T[]): T[] {
@@ -257,21 +257,9 @@ function isValidGame(jogo: number[], totalNumbers: number, minNumbers: number): 
 }
 
 // ── 9. Score do Jogo (média dos scores dos números selecionados) ──────────────
-function scoreGame(
-  jogo: number[],
-  composite: Record<number, number>,
-  decay: Record<number, number>,
-  periodicity: Record<number, number>,
-  centrality: Record<number, number>,
-): number {
-  let s = 0;
-  for (const n of jogo) {
-    s += (composite[n]   || 0) * 30;
-    s += (decay[n]       || 0) * 25;
-    s += (periodicity[n] || 0) * 25;
-    s += (centrality[n]  || 0) * 20;
-  }
-  return parseFloat((s / jogo.length).toFixed(2));
+function scoreGame(jogo: number[]): number {
+  // Frequência, decaimento, periodicidade e centralidade não ranqueiam jogos.
+  return -popularityPenalty(jogo);
 }
 
 // ── Similaridade entre dois jogos (Jaccard) ───────────────────────────────────
