@@ -23,6 +23,10 @@ export function countHits(ticket: number[], draw: number[]): number {
   const set = new Set(ticket); return draw.reduce((n, value) => n + Number(set.has(value)), 0);
 }
 export function computeMetrics(rule: LotteryRule, tickets: CoverageTicket[], group: number[], targetDraws?: number[][]) {
+  const totalPossible = choose(group.length, rule.drawCount);
+  if (!targetDraws && totalPossible > 100_000) {
+    throw new Error("METRICS_COMBINATION_LIMIT:" + totalPossible + " — forneça uma amostra explícita ou reduza o grupo.");
+  }
   const draws = targetDraws ?? combinations(group, rule.drawCount);
   const union = new Set(tickets.flatMap((ticket) => ticket.numbers));
   let unionCovered = 0, guaranteedHits = draws.length ? Number.POSITIVE_INFINITY : 0;
