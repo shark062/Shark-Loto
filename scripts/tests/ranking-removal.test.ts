@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const root = resolve(process.cwd(), "..");
 
 test("API candidate ranking no longer recalibrates historical hot/cold signals",()=>{
  const source=readFileSync(resolve(root,"artifacts/api-server/src/routes/index.ts"),"utf8");
