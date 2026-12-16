@@ -4,5 +4,5 @@
   "seed": 5917516,
   "gamesPerModality": 10,
   "sha256": "7aa2b5044043422751e9c8eff001f8924f738692b816b8fadfa6254470b3d980",
-  "note": "Post-ranking-removal fingerprint. Full deterministic payload is attached to the CI bootstrap artifact."
+  "note": "Post-ranking-removal SHA-256 fingerprint; the pre-change legacy fingerprint is preserved separately."
 }
