@@ -5,6 +5,8 @@ on:
     branches: [main]
   push:
     branches: [main, feat/alternative-lottery-analysis-pipeline, feat/unified-coverage-phase0]
+  schedule:
+    - cron: "0 7 * * *"
 
 permissions:
   contents: read
@@ -41,6 +43,8 @@ jobs:
       - name: Build
         run: pnpm build
       - name: Tests
+        env:
+          RUN_COVERAGE_SLOW: ${{ github.event_name == 'schedule' && '1' || '0' }}
         run: pnpm -r --if-present test
       - name: Deployed API smoke tests (Render validation environment)
         env:
