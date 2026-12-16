@@ -13,13 +13,11 @@ import {
   analyzeDraws,
   analyzePortfolio,
   buildFullWheel,
-  calibrateSignalProfile,
   getAlternativeRow,
   getAlternativeTable,
   getLotteryRule,
   ALL_LOTTERY_RULES,
   overlapCap,
-  rankGamesByConstruction,
   selectDiversified,
   type CheckMode,
   type GameObjective,
@@ -348,24 +346,15 @@ function selectFinalGames<T extends { jogo: number[] }>(
  * só escolhe os candidatos mais bem construídos do próprio motor.
  */
 function rankCandidates<T extends { jogo: number[] }>(
-  lotteryId: string,
-  draws: number[][],
+  _lotteryId: string,
+  _draws: number[][],
   candidatos: T[],
-  objective?: GameObjective,
+  _objective?: GameObjective,
 ): T[] {
-  const rule = getLotteryRule(lotteryId);
-  if (!rule || candidatos.length <= 1) return candidatos;
-  try {
-    const profile = calibrateSignalProfile(rule, draws);
-    const analysis = analyzeDraws(rule, draws, { gamesCount: 0 });
-    return rankGamesByConstruction(analysis, candidatos, {
-      objective,
-      signalProfile: profile,
-      lastDraw: draws[0],
-    });
-  } catch {
-    return candidatos;
-  }
+  // Frequência, atraso, quente/frio, moldura e tendência são descritivos,
+  // não critérios de ordenação. A seleção final usa diversidade, overlapCap
+  // e uso balanceado das dezenas em selectDiversified().
+  return candidatos;
 }
 
 router.post("/lottery/generate", requireAuth, async (req: Request, res: Response) => {
