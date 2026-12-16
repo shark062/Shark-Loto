@@ -1,7 +1,7 @@
 import { getLotteryRule } from "../../rules";
 import { combinations, countHits } from "../metrics";
 import { verifyGuarantee } from "../guarantee/verifier";
-import { MODALITY_DIRECTIVES } from "../directives";
+import { MODALITY_DIRECTIVES, getTicketCost } from "../directives";
 import { pickGroup, runGreedy, seededRandom } from "./greedy";
 import type { CoverageRequest, PortfolioResult, CoverageTicket } from "../types";
 
@@ -66,7 +66,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
 
   const ticketSize = req.ticketSize ?? rule.minNumbers;
   const maxGames = Math.max(1, Math.min(req.maxGames ?? 10, 500));
-  const ticketCost = req.ticketCost;
+  const ticketCost = getTicketCost(req.lotteryId, ticketSize, req.ticketCost);
   const budget = req.budget ?? Number.POSITIVE_INFINITY;
   if (!Number.isFinite(ticketCost) || ticketCost < 0 || Number.isNaN(budget) || budget < 0) {
     throw new Error("Orçamento ou ticketCost inválido.");
@@ -131,7 +131,7 @@ export function runSimulatedAnnealing(req: CoverageRequest): PortfolioResult {
     const key = numbers.join(",");
     if (!seen.has(key)) {
       seen.add(key);
-      current.push({ numbers, strategy: "sa", cost: req.ticketCost });
+      current.push({ numbers, strategy: "sa", cost: ticketCost });
     }
   }
   if (!current.length) {
