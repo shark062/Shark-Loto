@@ -14,7 +14,7 @@ test("Greedy constrói carteira Lotofácil dentro do limite de jogos e do tempo"
  if(!result.guaranteeProof.verified) assert.equal(result.coverage.guaranteedHits,null);
 });
 test("garantia amostrada nunca é anunciada como verificada",()=>{
- const proof=verifyGuarantee({lotteryId:"lotomania",tickets:[],group:Array.from({length:50},(_,i)=>i),hits:15},{exhaustive:false,sampleSize:100,seed:1});
+ const proof=verifyGuarantee({lotteryId:"lotomania",tickets:[Array.from({length:50},(_,i)=>i)],group:Array.from({length:50},(_,i)=>i+50),hits:15},{exhaustive:false,sampleSize:100,seed:1});
  assert.equal(proof.mode,"sampled"); assert.equal(proof.verified,false);
 });
 test("Greedy com orçamento zero retorna stopReason budget e não emite garantia",()=>{
