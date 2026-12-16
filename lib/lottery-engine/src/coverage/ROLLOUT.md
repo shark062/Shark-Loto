@@ -24,7 +24,7 @@ Cada modalidade permanece desativada até:
 
 | Modalidade | Implementação no branch | Produção | Métricas pós-deploy |
 |---|---|---|---|
-| Lotofácil | SA + Greedy inicial | OFF | Não medidas |
+| Lotofácil | SA + Greedy inicial | OFF | Pré-produção: 75,167% em 200.000 sorteios; sem medição de produção |
 | Lotinha | SA + Greedy inicial | OFF | Não medidas |
 | Lotomania | Wheeling | OFF | Não medidas |
 | Mega-Sena | Greedy | OFF | Não medidas |
@@ -42,6 +42,6 @@ Cada modalidade permanece desativada até:
 
 ## Baselines da auditoria
 
-Os valores 71,7%→78,0% (Lotofácil), 10,84%≈10,86% (Lotomania) e 5,8%→69,7% (cobertura do grupo Mega-Sena) são referências do relatório fornecido, não medições de produção deste branch. O teste Monte Carlo de 200 mil sorteios está opt-in e não foi executado no CI comum.
+Os valores 71,7%→78,0% (Lotofácil), 10,84%≈10,86% (Lotomania) e 5,8%→69,7% (cobertura do grupo Mega-Sena) são referências do relatório fornecido, não medições de produção. No CI de pré-produção da branch, a Lotofácil mediu 75,167% (150.334/200.000) para P(algum jogo ≥11), seed 20261216; superou o baseline de 71,7%, mas não atingiu o alvo de 78,0%. Evidência no workflow run 49792184370. Os demais resultados de garantia são condicionais aos grupos descritos nos testes; não equivalem a métricas de produção.
 
 **Conclusão:** a implementação do módulo não equivale à validação de todas as modalidades em produção. Não afirmar que as melhorias estão operacionais em produção até cumprir a sequência de sete dias por modalidade.
