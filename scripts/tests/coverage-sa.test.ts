@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { runSimulatedAnnealing } from "../../lib/lottery-engine/src/coverage/strategies/simulatedAnnealing";
 import { runGreedy } from "../../lib/lottery-engine/src/coverage/strategies/greedy";
 import { getLotteryRule } from "../../lib/lottery-engine/src/rules";
@@ -26,7 +28,9 @@ test("Monte Carlo 200 mil sorteios (opt-in) mede P(algum jogo com 11+ acertos)",
   if(portfolio.tickets.some(t=>t.numbers.filter(n=>draw.includes(n)).length>=11))success++;
  }
  const probability=success/200000;
- assert.ok(probability>=0&&probability<=1);
+ writeFileSync(resolve(process.cwd(),"coverage-monte-carlo.json"),JSON.stringify({lotteryId:"lotofacil",seed:20261216,trials:200000,successes:success,probability,baseline:0.717},null,2)+"\\n");
+ t.diagnostic("P(algum jogo >=11) em 200.000 sorteios: "+probability.toFixed(4)+"; baseline: 0.7170.");
+ assert.ok(probability>=0.717,"SA ficou abaixo do baseline histórico de 71,7%: "+probability.toFixed(4));
 });
 
 test("Lotofácil verifica exaustivamente 13 acertos em grupo de 18 com seis jogos",()=>{
