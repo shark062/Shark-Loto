@@ -337,7 +337,7 @@ export function gerarJogosAvancado(
   for (let r = 0; r < rounds; r++) {
     // Varia temperatura levemente para diversidade natural
     const t = baseTemp * (0.7 + Math.random() * 0.6);
-    const probs = softmaxSample(ensemble, t);
+    const probs = Array.from({ length: totalNumbers }, () => 1 / totalNumbers);
     const jogo  = weightedSampleWithoutReplacement(probs, minNumbers, totalNumbers);
 
     if (!isValidGame(jogo, totalNumbers, minNumbers)) continue;
