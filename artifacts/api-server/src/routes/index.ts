@@ -1158,6 +1158,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
         coverageScope: lotteryId === "maismilionaria" ? "somente matriz principal; trevos não incluídos na prova conjunta"
           : lotteryId === "duplasena" ? "somente a matriz avaliada; não representa prova conjunta dos dois sorteios"
           : lotteryId === "supersete" ? "sete colunas do Super Sete"
+          : lotteryId === "lotofacil" || lotteryId === "lotinha" ? "universo completo da modalidade; nenhuma garantia condicional de grupo foi solicitada"
           : "grupo de dezenas informado/selecionado",
         coverageMessage: coverageResult && !coverageResult.guaranteeProof.verified
           ? "Nenhuma garantia de cobertura foi emitida."
