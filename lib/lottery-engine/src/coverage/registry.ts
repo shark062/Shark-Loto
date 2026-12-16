@@ -29,7 +29,9 @@ export const COVERAGE_STRATEGIES: Record<string, (request: CoverageRequest) => P
     if (!rule || !dir) throw new Error("MODALITY_UNSUPPORTED:" + req.lotteryId);
     const seed = req.seed ?? 0x5a4b4c;
     const random = seededRandom(seed);
-    const group = pickGroup(req.lotteryId, req.groupSize ?? dir.recommendedGroupSize ?? rule.minNumbers, seed, req.group);
+    const requestedGroupSize = Math.max(req.groupSize ?? dir.recommendedGroupSize ?? rule.minNumbers, rule.minNumbers);
+    const group = pickGroup(req.lotteryId, requestedGroupSize, seed, req.group);
+    if (group.length < rule.minNumbers) throw new Error("groupSize menor que o tamanho mínimo do bilhete.");
     if (dir.maxGroupSize !== undefined && group.length > dir.maxGroupSize) {
       throw new Error("groupSize excede o limite de " + dir.maxGroupSize + " para " + req.lotteryId + ".");
     }
