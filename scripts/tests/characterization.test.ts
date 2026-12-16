@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ALL_LOTTERY_RULES, type LotteryRule } from "../../lib/lottery-engine/src/rules";
@@ -99,12 +100,23 @@ test("legacy characterization covers every registered official and alternative m
     modalities,
   };
 
+  const serialized = JSON.stringify(snapshot, null, 2) + "\n";
+  const fingerprint = createHash("sha256").update(serialized).digest("hex");
+  const baseline = {
+    schemaVersion: 1,
+    sourceCommit: snapshot.sourceCommit,
+    seed: SEED,
+    gamesPerModality: GAMES,
+    sha256: fingerprint,
+    note: "SHA-256 fingerprint of the complete deterministic legacy characterization payload; full payload is attached to the bootstrap workflow artifact.",
+  };
+
   if (process.env.UPDATE_CHARACTERIZATION === "1") {
     mkdirSync(dirname(SNAPSHOT_PATH), { recursive: true });
-    writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + "\n");
+    writeFileSync(SNAPSHOT_PATH, JSON.stringify(baseline, null, 2) + "\n");
   }
 
   assert.ok(existsSync(SNAPSHOT_PATH), "Snapshot ausente. Execute UPDATE_CHARACTERIZATION=1 pnpm run test:characterization para gerar a referência inicial.");
   const committed = JSON.parse(readFileSync(SNAPSHOT_PATH, "utf8"));
-  assert.deepEqual(snapshot, committed, "A saída do motor legado mudou em relação ao snapshot caracterizado.");
+  assert.deepEqual(baseline, committed, "A saída do motor legado mudou em relação ao fingerprint caracterizado.");
 });
