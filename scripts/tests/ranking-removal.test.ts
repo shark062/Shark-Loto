@@ -51,3 +51,14 @@ test("Shark master usa amostragem uniforme, não pools quente/fria ou pesos hist
  assert.doesNotMatch(body,/ESTRATEGIAS_BASE|gerarPorPeso|ctx\.hot|ctx\.cold|recentFrequency|delay/);
  assert.doesNotMatch(source,/function scoreCompleto\(/);
 });
+
+test("Advanced e Ensemble propõem jogos uniformemente, sem escolher por sinais históricos",()=>{
+ const advanced=readFileSync(resolve(root,"artifacts/api-server/src/core/advancedEngine.ts"),"utf8");
+ const ensemble=readFileSync(resolve(root,"artifacts/api-server/src/core/sharkEnsembleEngine.ts"),"utf8");
+ assert.match(advanced,/const probs = Array\.from\(\{ length: totalNumbers \}, \(\) => 1 \/ totalNumbers\)/);
+ const start=ensemble.indexOf("// Propostas uniformes:");
+ const end=ensemble.indexOf("// 9. Calcular scores",start);
+ const proposal=ensemble.slice(start,end);
+ assert.match(proposal,/pickN\(nums, minNumbers\)/);
+ assert.doesNotMatch(proposal,/rankedFreq|rankedDelay|rankedNet|rankedAdaptive|generateWithStrategy|intelligentMutate/);
+});
