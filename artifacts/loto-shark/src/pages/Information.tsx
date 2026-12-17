@@ -274,7 +274,7 @@ const getDrawDaysInPortuguese = (drawDays: string[]) => {
 
 // Componente que busca e exibe dados reais de premiação para cada loteria
 function LotteryGuideItem({ lottery, prizeColor }: {
-  lottery: { id: string; displayName: string; minNumbers: number; maxNumbers: number; totalNumbers: number; drawDays: string; drawTime: string; description: string; minBet: string; categories: any[] };
+  lottery: { id: string; displayName: string; minNumbers: number; maxNumbers: number; totalNumbers: number; drawDays: string; drawTime: string; description: string; minBet: string; betLabel?: string; categories: any[] };
   prizeColor: string;
 }) {
   const [, setLocation] = useLocation();
