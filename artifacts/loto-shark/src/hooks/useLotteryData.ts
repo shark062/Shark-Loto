@@ -17,6 +17,7 @@ export interface AlternativeDrawInfo {
   drawTime: string | null;
   prizeDisplay: string;
   maxPrize: number;
+  quotes: Array<{ markedNumbers: number; prizeForBaseBet: number; prizeFormatted: string }>;
   minimumBet: number | null;
   minNumbers: number | null;
   maxNumbers: number | null;
