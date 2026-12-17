@@ -10,6 +10,7 @@ export interface AlternativeDrawInfo {
   drawTime: string | null;
   prizeDisplay: string;
   maxPrize: number;
+  quotes: Array<{ markedNumbers: number; prizeForBaseBet: number; prizeFormatted: string }>;
   minimumBet: number | null;
   minNumbers: number | null;
   maxNumbers: number | null;
@@ -126,6 +127,17 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
     throw new Error(`A cotação de prêmio de ${source.name} não foi encontrada na fonte.`);
   }
 
+  const quotes = [...text.matchAll(/(\d{1,2})\s+dezenas\s+R\$\s*([0-9.]+(?:,[0-9]{1,2})?)/gi)]
+    .map((match) => {
+      const markedNumbers = Number(match[1]);
+      const prizeForBaseBet = parseMoney(match[2]);
+      return { markedNumbers, prizeForBaseBet, prizeFormatted: formatBRL(prizeForBaseBet) };
+    })
+    .filter((quote) => Number.isInteger(quote.markedNumbers) && quote.markedNumbers > 0 && quote.prizeForBaseBet > 0);
+  if (lotteryId === "super6" && quotes.length !== 12) {
+    throw new Error(`A fonte apresentou ${quotes.length} de 12 faixas de cotação do Super 6.`);
+  }
+
   const minBetMatch = /APOSTAS?\s+A PARTIR DE\s+R\$\s*([0-9.,]+)/i.exec(text);
   const minBet = minBetMatch ? parseMoney(minBetMatch[1]) : null;
   const rulesMatch = /Escolha de\s*(\d+)\s*a\s*(\d+)\s*números\s*\(de\s*0?1\s*até\s*(\d+)\)/i.exec(text);
@@ -142,6 +154,7 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
     drawTime: scheduleTime,
     prizeDisplay: `Até ${formatBRL(maxPrize)}`,
     maxPrize,
+    quotes,
     minimumBet: minBet,
     minNumbers: rulesMatch ? Number(rulesMatch[1]) : null,
     maxNumbers: rulesMatch ? Number(rulesMatch[2]) : null,
@@ -217,7 +230,6 @@ export async function fetchAlternativeDrawInfo(
     value.drawDate = nextDraw.toISOString();
     value.drawTime = scheduleTime;
     value.stale = false;
-    value.sourceUrl = `https://loterias.caixa.gov.br/Paginas/${caixaLotteryId === "megasena" ? "mega-sena" : caixaLotteryId}.aspx`;
   }
   cache.set(id, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   return value;
