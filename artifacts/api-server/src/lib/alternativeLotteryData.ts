@@ -111,14 +111,13 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   const source = SOURCES[lotteryId];
   const text = decodeText(html);
 
-  // A página pode chegar com separadores de células (|) ou apenas espaços,
-  // dependendo da forma como o servidor entrega o HTML.
-  const table = /Tipo[\s|]+Concurso[\s|]+Data do Sorteio[\s|]+([\s\S]{0,500}?)Escolha seus números/i.exec(text)?.[1] ?? "";
+  // O HTML pode variar na marcação da tabela. Procura o primeiro registro
+  // do concurso em todo o texto já normalizado, sem depender dos cabeçalhos.
   const contestPattern = new RegExp(
-    "\\b(" + source.contestPrefix + "\\d+[A-Z]?)[\\s|]+(\\d{2}/\\d{2}/\\d{4})[\\s|]+(\\d{2}:\\d{2}:\\d{2})",
+    "\\b(" + source.contestPrefix + "\\d+[A-Z]?)\\s+(\\d{2}/\\d{2}/\\d{4})\\s+(\\d{2}:\\d{2}:\\d{2})",
     "i",
   );
-  const contest = contestPattern.exec(table);
+  const contest = contestPattern.exec(text);
   if (!contest) {
     throw new Error(`A fonte não apresentou o próximo concurso de ${source.name}.`);
   }
