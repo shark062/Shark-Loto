@@ -115,7 +115,7 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   // dependendo da forma como o servidor entrega o HTML.
   const table = /Tipo[\s|]+Concurso[\s|]+Data do Sorteio[\s|]+([\s\S]{0,500}?)Escolha seus números/i.exec(text)?.[1] ?? "";
   const contestPattern = new RegExp(
-    \`\\b(\${source.contestPrefix}\\d+[A-Z]?)[\\\\s|]+(\\\\d{2}/\\\\d{2}/\\\\d{4})[\\\\s|]+(\\\\d{2}:\\\\d{2}:\\\\d{2})\`,
+    "\\b(" + source.contestPrefix + "\\d+[A-Z]?)[\\s|]+(\\d{2}/\\d{2}/\\d{4})[\\s|]+(\\d{2}:\\d{2}:\\d{2})",
     "i",
   );
   const contest = contestPattern.exec(table);
