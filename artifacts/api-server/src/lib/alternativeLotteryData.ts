@@ -111,9 +111,11 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   const source = SOURCES[lotteryId];
   const text = decodeText(html);
 
-  const table = /Tipo\s+Concurso\s+Data do Sorteio\s+(.{0,260}?)\s+Escolha seus números/i.exec(text)?.[1] ?? "";
+  // A página pode chegar com separadores de células (|) ou apenas espaços,
+  // dependendo da forma como o servidor entrega o HTML.
+  const table = /Tipo[\s|]+Concurso[\s|]+Data do Sorteio[\s|]+([\s\S]{0,500}?)Escolha seus números/i.exec(text)?.[1] ?? "";
   const contestPattern = new RegExp(
-    `\\b(${source.contestPrefix}\\d+[A-Z]?)\\s+(\\d{2}/\\d{2}/\\d{4})\\s+(\\d{2}:\\d{2}:\\d{2})`,
+    \`\\b(\${source.contestPrefix}\\d+[A-Z]?)[\\\\s|]+(\\\\d{2}/\\\\d{2}/\\\\d{4})[\\\\s|]+(\\\\d{2}:\\\\d{2}:\\\\d{2})\`,
     "i",
   );
   const contest = contestPattern.exec(table);
@@ -127,7 +129,7 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
     throw new Error(`A cotação de prêmio de ${source.name} não foi encontrada na fonte.`);
   }
 
-  const quotes = [...text.matchAll(/(\d{1,2})\s+dezenas\s+R\$\s*([0-9.]+(?:,[0-9]{1,2})?)/gi)]
+  const quotes = [...text.matchAll(/(\d{1,2})\s+dezenas[\s|]+R\$\s*([0-9.]+(?:,[0-9]{1,2})?)/gi)]
     .map((match) => {
       const markedNumbers = Number(match[1]);
       const prizeForBaseBet = parseMoney(match[2]);
