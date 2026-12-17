@@ -95,6 +95,20 @@ const getCategoriesForLottery = (id: string) => {
       { name: 'Quadra (4 números)', probability: '1 em 1.357', prize: 'R$ 100', prizeType: 'Fixo' },
       { name: 'Terno (3 números)', probability: '1 em 81', prize: 'R$ 5', prizeType: 'Fixo' },
     ],
+    'super6': [
+      { name: '6 acertos com 14 dezenas', probability: '1 em 16.671', prize: 'R$ 8.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 15 dezenas', probability: '1 em 10.003', prize: 'R$ 6.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 16 dezenas', probability: '1 em 6.252', prize: 'R$ 4.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 17 dezenas', probability: '1 em 4.045', prize: 'R$ 2.500,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 18 dezenas', probability: '1 em 2.697', prize: 'R$ 1.500,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 19 dezenas', probability: '1 em 1.845', prize: 'R$ 1.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 20 dezenas', probability: '1 em 1.292', prize: 'R$ 750,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 25 dezenas', probability: '1 em 283', prize: 'R$ 170,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 30 dezenas', probability: '1 em 84', prize: 'R$ 52,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 35 dezenas', probability: '1 em 31', prize: 'R$ 19,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 40 dezenas', probability: '1 em 13', prize: 'R$ 10,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 50 dezenas', probability: '1 em 3', prize: 'R$ 2,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+    ],
     'supersete': [
       { name: '7 colunas', probability: '1 em 10.000.000', prize: 'R$ 4.000.000', prizeType: 'Estimado' },
       { name: '6 colunas', probability: '1 em 1.000.000', prize: 'R$ 8.000', prizeType: 'Fixo' },
@@ -139,6 +153,7 @@ const getDescriptionForLottery = (id: string) => {
     'quina': 'Sorteios diários de segunda a sábado.',
     'lotomania': 'Escolha 50 números e concorra a prêmios milionários.',
     'duplasena': 'Uma aposta, dois sorteios! Mais chances de ganhar.',
+    'super6': 'Modalidade alternativa: escolha de 14 a 50 dezenas entre 1 e 60. O sorteio considera 6 dezenas; a tabela de cotação paga a faixa de 6 acertos conforme a quantidade marcada. Não é uma modalidade oficial da Caixa.',
     'supersete': 'Modalidade com sorteios três vezes por semana.',
     'maisMilionaria': 'A loteria com os maiores prêmios do Brasil.',
     'timemania': 'A loteria do seu time do coração.',
@@ -179,6 +194,12 @@ const getTipsForLottery = (id: string) => {
       'Distribua números equilibradamente (1 a 50)',
       'Evite sequências óbvias',
       'Considere números que não saíram recentemente'
+    ],
+    'super6': [
+      'Escolha de 14 a 50 dezenas no universo de 1 a 60.',
+      'A faixa de premiação cadastrada exige os 6 números sorteados dentro do jogo.',
+      'A cotação varia conforme a quantidade de dezenas marcadas e usa bilhete-base de R$ 1,00.',
+      'As probabilidades exibidas são combinatórias, não previsões do próximo resultado.',
     ],
     'supersete': [
       'Escolha números de 0 a 9 para cada coluna',
@@ -228,6 +249,7 @@ const getMinBetForLottery = (id: string): string => {
     duplasena:   'R$ 2,50',
     timemania:   'R$ 3,50',
     diadesorte:  'R$ 2,50',
+    super6:      'Base de cotação: R$ 1,00',
     supersete:   'R$ 2,50',
     milionaria:  'R$ 6,00',
     maismilionaria: 'R$ 6,00',
@@ -290,7 +312,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
           {[
             { label: 'Números', value: `${lottery.minNumbers}–${lottery.maxNumbers}` },
             { label: 'Faixa Total', value: `1 a ${lottery.totalNumbers}` },
-            { label: 'Aposta Mín.', value: lottery.minBet, highlight: true },
+            { label: lottery.betLabel || 'Aposta Mín.', value: lottery.minBet, highlight: true },
             { label: 'Horário', value: lottery.drawTime },
           ].map(item => (
             <div key={item.label} className="text-center p-2.5 bg-black/30 rounded-lg border border-white/5">
@@ -463,7 +485,8 @@ export default function Information() {
     categories: getCategoriesForLottery(lottery.id),
     description: getDescriptionForLottery(lottery.id),
     tips: getTipsForLottery(lottery.id),
-    minBet: getMinBetForLottery(lottery.id)
+    minBet: getMinBetForLottery(lottery.id),
+    betLabel: lottery.id === 'super6' ? 'Bilhete-base' : 'Aposta Mín.'
   })) || [];
 
   return (
