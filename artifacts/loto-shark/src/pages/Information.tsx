@@ -21,7 +21,7 @@ import {
   Lightbulb,
   BarChart3
 } from "lucide-react";
-import { useLotteryTypes, useLotteryPrizes } from "@/hooks/useLotteryData";
+import { useLotteryTypes, useLotteryPrizes, useAlternativeDrawInfo } from "@/hooks/useLotteryData";
 import { RefreshCw, Trophy, TrendingUp } from "lucide-react";
 import LotteryIcon from "@/components/LotteryIcon";
 
@@ -95,6 +95,20 @@ const getCategoriesForLottery = (id: string) => {
       { name: 'Quadra (4 números)', probability: '1 em 1.357', prize: 'R$ 100', prizeType: 'Fixo' },
       { name: 'Terno (3 números)', probability: '1 em 81', prize: 'R$ 5', prizeType: 'Fixo' },
     ],
+    'super6': [
+      { name: '6 acertos com 14 dezenas', probability: '1 em 16.671', prize: 'R$ 8.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 15 dezenas', probability: '1 em 10.003', prize: 'R$ 6.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 16 dezenas', probability: '1 em 6.252', prize: 'R$ 4.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 17 dezenas', probability: '1 em 4.045', prize: 'R$ 2.500,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 18 dezenas', probability: '1 em 2.697', prize: 'R$ 1.500,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 19 dezenas', probability: '1 em 1.845', prize: 'R$ 1.000,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 20 dezenas', probability: '1 em 1.292', prize: 'R$ 750,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 25 dezenas', probability: '1 em 283', prize: 'R$ 170,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 30 dezenas', probability: '1 em 84', prize: 'R$ 52,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 35 dezenas', probability: '1 em 31', prize: 'R$ 19,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 40 dezenas', probability: '1 em 13', prize: 'R$ 10,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+      { name: '6 acertos com 50 dezenas', probability: '1 em 3', prize: 'R$ 2,00', prizeType: 'Tabela alternativa · base R$ 1,00' },
+    ],
     'supersete': [
       { name: '7 colunas', probability: '1 em 10.000.000', prize: 'R$ 4.000.000', prizeType: 'Estimado' },
       { name: '6 colunas', probability: '1 em 1.000.000', prize: 'R$ 8.000', prizeType: 'Fixo' },
@@ -139,6 +153,7 @@ const getDescriptionForLottery = (id: string) => {
     'quina': 'Sorteios diários de segunda a sábado.',
     'lotomania': 'Escolha 50 números e concorra a prêmios milionários.',
     'duplasena': 'Uma aposta, dois sorteios! Mais chances de ganhar.',
+    'super6': 'Modalidade alternativa: escolha de 14 a 50 dezenas entre 1 e 60. O sorteio considera 6 dezenas; a tabela de cotação paga a faixa de 6 acertos conforme a quantidade marcada. Não é uma modalidade oficial da Caixa.',
     'supersete': 'Modalidade com sorteios três vezes por semana.',
     'maisMilionaria': 'A loteria com os maiores prêmios do Brasil.',
     'timemania': 'A loteria do seu time do coração.',
@@ -179,6 +194,12 @@ const getTipsForLottery = (id: string) => {
       'Distribua números equilibradamente (1 a 50)',
       'Evite sequências óbvias',
       'Considere números que não saíram recentemente'
+    ],
+    'super6': [
+      'Escolha de 14 a 50 dezenas no universo de 1 a 60.',
+      'A faixa de premiação cadastrada exige os 6 números sorteados dentro do jogo.',
+      'A cotação varia conforme a quantidade de dezenas marcadas e usa bilhete-base de R$ 1,00.',
+      'As probabilidades exibidas são combinatórias, não previsões do próximo resultado.',
     ],
     'supersete': [
       'Escolha números de 0 a 9 para cada coluna',
@@ -228,6 +249,7 @@ const getMinBetForLottery = (id: string): string => {
     duplasena:   'R$ 2,50',
     timemania:   'R$ 3,50',
     diadesorte:  'R$ 2,50',
+    super6:      'Base de cotação: R$ 1,00',
     supersete:   'R$ 2,50',
     milionaria:  'R$ 6,00',
     maismilionaria: 'R$ 6,00',
@@ -252,11 +274,13 @@ const getDrawDaysInPortuguese = (drawDays: string[]) => {
 
 // Componente que busca e exibe dados reais de premiação para cada loteria
 function LotteryGuideItem({ lottery, prizeColor }: {
-  lottery: { id: string; displayName: string; minNumbers: number; maxNumbers: number; totalNumbers: number; drawDays: string; drawTime: string; description: string; minBet: string; categories: any[] };
+  lottery: { id: string; displayName: string; minNumbers: number; maxNumbers: number; totalNumbers: number; drawDays: string; drawTime: string; description: string; minBet: string; betLabel?: string; categories: any[] };
   prizeColor: string;
 }) {
   const [, setLocation] = useLocation();
+  const isSuper6 = lottery.id === "super6";
   const { data: prizes, isLoading, error, refetch } = useLotteryPrizes(lottery.id);
+  const { data: super6Info, isLoading: super6Loading, error: super6Error, refetch: refetchSuper6 } = useAlternativeDrawInfo(isSuper6 ? "super6" : undefined);
 
   const formatDate = (isoDate: string | null) => {
     if (!isoDate) return '—';
@@ -290,7 +314,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
           {[
             { label: 'Números', value: `${lottery.minNumbers}–${lottery.maxNumbers}` },
             { label: 'Faixa Total', value: `1 a ${lottery.totalNumbers}` },
-            { label: 'Aposta Mín.', value: lottery.minBet, highlight: true },
+            { label: lottery.betLabel || 'Aposta Mín.', value: lottery.minBet, highlight: true },
             { label: 'Horário', value: lottery.drawTime },
           ].map(item => (
             <div key={item.label} className="text-center p-2.5 bg-black/30 rounded-lg border border-white/5">
@@ -309,11 +333,14 @@ function LotteryGuideItem({ lottery, prizeColor }: {
             Estrutura de Prêmios
           </h4>
           <div className="flex items-center gap-2">
-            {prizes && (
+            {isSuper6 && super6Info?.contestNumber && (
+              <span className="text-xs text-muted-foreground">Concurso #{super6Info.contestNumber}</span>
+            )}
+            {!isSuper6 && prizes && (
               <span className="text-xs text-muted-foreground">Concurso #{prizes.contestNumber}</span>
             )}
             <button
-              onClick={(e) => { e.stopPropagation(); refetch(); }}
+              onClick={(e) => { e.stopPropagation(); isSuper6 ? refetchSuper6() : refetch(); }}
               className="p-1 hover:text-primary text-muted-foreground transition-colors"
               title="Atualizar dados"
             >
@@ -323,7 +350,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
         </div>
 
         {/* Prêmio Estimado Próximo Concurso */}
-        {prizes && prizes.estimatedPrize > 0 && (
+        {!isSuper6 && prizes && prizes.estimatedPrize > 0 && (
           <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-yellow-500/10 to-transparent rounded-lg border border-yellow-500/20">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-yellow-400" />
@@ -338,79 +365,105 @@ function LotteryGuideItem({ lottery, prizeColor }: {
           </div>
         )}
 
-        {/* Lista de faixas de prêmio */}
-        <div className="space-y-2">
-          {isLoading ? (
-            // Skeleton de carregamento
-            [...Array(lottery.categories.length || 3)].map((_, i) => (
-              <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg animate-pulse">
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 bg-white/10 rounded-full" />
-                  <div className="space-y-1">
-                    <div className="h-3 bg-white/10 rounded w-28" />
-                    <div className="h-2 bg-white/10 rounded w-36" />
-                  </div>
-                </div>
-                <div className="space-y-1 text-right">
-                  <div className="h-4 bg-white/10 rounded w-24" />
-                  <div className="h-2 bg-white/10 rounded w-16" />
-                </div>
+        {/* Cotação alternativa obtida diretamente da página do Super 6. */}
+        {isSuper6 ? (
+          <div className="space-y-2">
+            <div className="grid grid-cols-[1fr_auto] gap-3 px-3 text-xs font-semibold text-muted-foreground">
+              <span>Dezenas marcadas</span><span>Prêmio por R$ 1,00</span>
+            </div>
+            {super6Loading ? (
+              [...Array(6)].map((_, i) => <div key={i} className="h-11 rounded-lg bg-white/5 animate-pulse" />)
+            ) : super6Error || !super6Info?.quotes?.length ? (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-muted-foreground">
+                Cotação temporariamente indisponível. A tabela será exibida quando as 12 faixas forem confirmadas na fonte.
+                <button onClick={() => refetchSuper6()} className="ml-2 text-primary underline">Tentar novamente</button>
               </div>
-            ))
-          ) : error || !prizes || prizes.prizes.length === 0 ? (
-            // Fallback para dados estáticos quando API falha
-            lottery.categories.map((cat: any, i: number) => (
-              <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5">
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full">
-                    {i + 1}
-                  </Badge>
-                  <div>
-                    <div className="text-sm font-medium text-foreground">{cat.name}</div>
-                    <div className="text-xs text-muted-foreground">Prob: {cat.probability}</div>
-                  </div>
+            ) : (
+              super6Info.quotes.map((quote) => (
+                <div key={quote.markedNumbers} className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                  <span className="text-sm text-foreground">{quote.markedNumbers} dezenas</span>
+                  <span className="text-sm font-bold text-emerald-400">{quote.prizeFormatted}</span>
                 </div>
-                <div className="text-right">
-                  <div className="text-sm font-bold text-emerald-400">{cat.prize}</div>
-                  <div className="text-xs text-muted-foreground">{cat.prizeType}</div>
-                </div>
-              </div>
-            ))
-          ) : (
-            // Dados REAIS da Caixa
-            prizes.prizes.map((tier, i) => {
-              const staticCat = lottery.categories[i];
-              return (
-                <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5 hover:border-white/10 transition-colors">
+              ))
+            )}
+            {super6Info?.sourceUrl && <a href={super6Info.sourceUrl} target="_blank" rel="noreferrer" className="block text-xs text-muted-foreground underline">Fonte da cotação • SuperJogo</a>}
+            <p className="text-xs text-muted-foreground">Valores publicados para uma aposta-base de R$ 1,00. Limite máximo informado pela plataforma: R$ 75.000 por modalidade e cliente.</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {isLoading ? (
+              // Skeleton de carregamento
+              [...Array(lottery.categories.length || 3)].map((_, i) => (
+                <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg animate-pulse">
                   <div className="flex items-center gap-3">
-                    <Badge
-                      variant="secondary"
-                      className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full shrink-0 bg-white/10"
-                    >
-                      {tier.tier}
+                    <div className="w-6 h-6 bg-white/10 rounded-full" />
+                    <div className="space-y-1">
+                      <div className="h-3 bg-white/10 rounded w-28" />
+                      <div className="h-2 bg-white/10 rounded w-36" />
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-right">
+                    <div className="h-4 bg-white/10 rounded w-24" />
+                    <div className="h-2 bg-white/10 rounded w-16" />
+                  </div>
+                </div>
+              ))
+            ) : error || !prizes || prizes.prizes.length === 0 ? (
+              // Fallback para dados estáticos quando API falha
+              lottery.categories.map((cat: any, i: number) => (
+                <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5">
+                  <div className="flex items-center gap-3">
+                    <Badge variant="secondary" className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full">
+                      {i + 1}
                     </Badge>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-foreground truncate">{tier.name}</div>
+                    <div>
+                      <div className="text-sm font-medium text-foreground">{cat.name}</div>
+                      <div className="text-xs text-muted-foreground">Prob: {cat.probability}</div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-emerald-400">{cat.prize}</div>
+                    <div className="text-xs text-muted-foreground">{cat.prizeType}</div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              // Dados REAIS da Caixa
+              prizes.prizes.map((tier, i) => {
+                const staticCat = lottery.categories[i];
+                return (
+                  <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5 hover:border-white/10 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <Badge
+                        variant="secondary"
+                        className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full shrink-0 bg-white/10"
+                      >
+                        {tier.tier}
+                      </Badge>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-foreground truncate">{tier.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {staticCat?.probability ? `Prob: ${staticCat.probability}` : ''}
+                          {tier.winners > 0 ? ` · ${tier.winners.toLocaleString('pt-BR')} ganhador${tier.winners !== 1 ? 'es' : ''}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 ml-2">
+                      <div className={`text-sm font-bold ${tier.isAccumulated ? 'text-yellow-400' : 'text-emerald-400'}`}>
+                        {tier.prizeFormatted}
+                      </div>
                       <div className="text-xs text-muted-foreground">
-                        {staticCat?.probability ? `Prob: ${staticCat.probability}` : ''}
-                        {tier.winners > 0 ? ` · ${tier.winners.toLocaleString('pt-BR')} ganhador${tier.winners !== 1 ? 'es' : ''}` : ''}
+                        {tier.isAccumulated ? '🔄 Acumulado' : tier.winners > 0 ? 'Rateado' : 'Fixo'}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0 ml-2">
-                    <div className={`text-sm font-bold ${tier.isAccumulated ? 'text-yellow-400' : 'text-emerald-400'}`}>
-                      {tier.prizeFormatted}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {tier.isAccumulated ? '🔄 Acumulado' : tier.winners > 0 ? 'Rateado' : 'Fixo'}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
+                );
+              })
+            )}
+          </div>
+  
+  
+        )}
         {/* Última atualização */}
         {prizes?.drawDate && (
           <p className="text-xs text-muted-foreground text-center">
@@ -463,7 +516,8 @@ export default function Information() {
     categories: getCategoriesForLottery(lottery.id),
     description: getDescriptionForLottery(lottery.id),
     tips: getTipsForLottery(lottery.id),
-    minBet: getMinBetForLottery(lottery.id)
+    minBet: getMinBetForLottery(lottery.id),
+    betLabel: lottery.id === 'super6' ? 'Bilhete-base' : 'Aposta Mín.'
   })) || [];
 
   return (
