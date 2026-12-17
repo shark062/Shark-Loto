@@ -21,7 +21,7 @@ import {
   Lightbulb,
   BarChart3
 } from "lucide-react";
-import { useLotteryTypes, useLotteryPrizes } from "@/hooks/useLotteryData";
+import { useLotteryTypes, useLotteryPrizes, useAlternativeDrawInfo } from "@/hooks/useLotteryData";
 import { RefreshCw, Trophy, TrendingUp } from "lucide-react";
 import LotteryIcon from "@/components/LotteryIcon";
 
@@ -278,7 +278,9 @@ function LotteryGuideItem({ lottery, prizeColor }: {
   prizeColor: string;
 }) {
   const [, setLocation] = useLocation();
+  const isSuper6 = lottery.id === "super6";
   const { data: prizes, isLoading, error, refetch } = useLotteryPrizes(lottery.id);
+  const { data: super6Info, isLoading: super6Loading, error: super6Error, refetch: refetchSuper6 } = useAlternativeDrawInfo(isSuper6 ? "super6" : undefined);
 
   const formatDate = (isoDate: string | null) => {
     if (!isoDate) return '—';
@@ -331,11 +333,14 @@ function LotteryGuideItem({ lottery, prizeColor }: {
             Estrutura de Prêmios
           </h4>
           <div className="flex items-center gap-2">
-            {prizes && (
+            {isSuper6 && super6Info?.contestNumber && (
+              <span className="text-xs text-muted-foreground">Concurso #{super6Info.contestNumber}</span>
+            )}
+            {!isSuper6 && prizes && (
               <span className="text-xs text-muted-foreground">Concurso #{prizes.contestNumber}</span>
             )}
             <button
-              onClick={(e) => { e.stopPropagation(); refetch(); }}
+              onClick={(e) => { e.stopPropagation(); isSuper6 ? refetchSuper6() : refetch(); }}
               className="p-1 hover:text-primary text-muted-foreground transition-colors"
               title="Atualizar dados"
             >
@@ -345,7 +350,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
         </div>
 
         {/* Prêmio Estimado Próximo Concurso */}
-        {prizes && prizes.estimatedPrize > 0 && (
+        {!isSuper6 && prizes && prizes.estimatedPrize > 0 && (
           <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-yellow-500/10 to-transparent rounded-lg border border-yellow-500/20">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-yellow-400" />
@@ -360,79 +365,105 @@ function LotteryGuideItem({ lottery, prizeColor }: {
           </div>
         )}
 
-        {/* Lista de faixas de prêmio */}
-        <div className="space-y-2">
-          {isLoading ? (
-            // Skeleton de carregamento
-            [...Array(lottery.categories.length || 3)].map((_, i) => (
-              <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg animate-pulse">
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 bg-white/10 rounded-full" />
-                  <div className="space-y-1">
-                    <div className="h-3 bg-white/10 rounded w-28" />
-                    <div className="h-2 bg-white/10 rounded w-36" />
-                  </div>
-                </div>
-                <div className="space-y-1 text-right">
-                  <div className="h-4 bg-white/10 rounded w-24" />
-                  <div className="h-2 bg-white/10 rounded w-16" />
-                </div>
+        {/* Cotação alternativa obtida diretamente da página do Super 6. */}
+        {isSuper6 ? (
+          <div className="space-y-2">
+            <div className="grid grid-cols-[1fr_auto] gap-3 px-3 text-xs font-semibold text-muted-foreground">
+              <span>Dezenas marcadas</span><span>Prêmio por R$ 1,00</span>
+            </div>
+            {super6Loading ? (
+              [...Array(6)].map((_, i) => <div key={i} className="h-11 rounded-lg bg-white/5 animate-pulse" />)
+            ) : super6Error || !super6Info?.quotes?.length ? (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-muted-foreground">
+                Cotação temporariamente indisponível. A tabela será exibida quando as 12 faixas forem confirmadas na fonte.
+                <button onClick={() => refetchSuper6()} className="ml-2 text-primary underline">Tentar novamente</button>
               </div>
-            ))
-          ) : error || !prizes || prizes.prizes.length === 0 ? (
-            // Fallback para dados estáticos quando API falha
-            lottery.categories.map((cat: any, i: number) => (
-              <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5">
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full">
-                    {i + 1}
-                  </Badge>
-                  <div>
-                    <div className="text-sm font-medium text-foreground">{cat.name}</div>
-                    <div className="text-xs text-muted-foreground">Prob: {cat.probability}</div>
-                  </div>
+            ) : (
+              super6Info.quotes.map((quote) => (
+                <div key={quote.markedNumbers} className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-black/20 p-3">
+                  <span className="text-sm text-foreground">{quote.markedNumbers} dezenas</span>
+                  <span className="text-sm font-bold text-emerald-400">{quote.prizeFormatted}</span>
                 </div>
-                <div className="text-right">
-                  <div className="text-sm font-bold text-emerald-400">{cat.prize}</div>
-                  <div className="text-xs text-muted-foreground">{cat.prizeType}</div>
-                </div>
-              </div>
-            ))
-          ) : (
-            // Dados REAIS da Caixa
-            prizes.prizes.map((tier, i) => {
-              const staticCat = lottery.categories[i];
-              return (
-                <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5 hover:border-white/10 transition-colors">
+              ))
+            )}
+            {super6Info?.sourceUrl && <a href={super6Info.sourceUrl} target="_blank" rel="noreferrer" className="block text-xs text-muted-foreground underline">Fonte da cotação • SuperJogo</a>}
+            <p className="text-xs text-muted-foreground">Valores publicados para uma aposta-base de R$ 1,00. Limite máximo informado pela plataforma: R$ 75.000 por modalidade e cliente.</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {isLoading ? (
+              // Skeleton de carregamento
+              [...Array(lottery.categories.length || 3)].map((_, i) => (
+                <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg animate-pulse">
                   <div className="flex items-center gap-3">
-                    <Badge
-                      variant="secondary"
-                      className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full shrink-0 bg-white/10"
-                    >
-                      {tier.tier}
+                    <div className="w-6 h-6 bg-white/10 rounded-full" />
+                    <div className="space-y-1">
+                      <div className="h-3 bg-white/10 rounded w-28" />
+                      <div className="h-2 bg-white/10 rounded w-36" />
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-right">
+                    <div className="h-4 bg-white/10 rounded w-24" />
+                    <div className="h-2 bg-white/10 rounded w-16" />
+                  </div>
+                </div>
+              ))
+            ) : error || !prizes || prizes.prizes.length === 0 ? (
+              // Fallback para dados estáticos quando API falha
+              lottery.categories.map((cat: any, i: number) => (
+                <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5">
+                  <div className="flex items-center gap-3">
+                    <Badge variant="secondary" className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full">
+                      {i + 1}
                     </Badge>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-foreground truncate">{tier.name}</div>
+                    <div>
+                      <div className="text-sm font-medium text-foreground">{cat.name}</div>
+                      <div className="text-xs text-muted-foreground">Prob: {cat.probability}</div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-emerald-400">{cat.prize}</div>
+                    <div className="text-xs text-muted-foreground">{cat.prizeType}</div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              // Dados REAIS da Caixa
+              prizes.prizes.map((tier, i) => {
+                const staticCat = lottery.categories[i];
+                return (
+                  <div key={i} className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/5 hover:border-white/10 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <Badge
+                        variant="secondary"
+                        className="w-6 h-6 flex items-center justify-center text-xs p-0 rounded-full shrink-0 bg-white/10"
+                      >
+                        {tier.tier}
+                      </Badge>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-foreground truncate">{tier.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {staticCat?.probability ? `Prob: ${staticCat.probability}` : ''}
+                          {tier.winners > 0 ? ` · ${tier.winners.toLocaleString('pt-BR')} ganhador${tier.winners !== 1 ? 'es' : ''}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 ml-2">
+                      <div className={`text-sm font-bold ${tier.isAccumulated ? 'text-yellow-400' : 'text-emerald-400'}`}>
+                        {tier.prizeFormatted}
+                      </div>
                       <div className="text-xs text-muted-foreground">
-                        {staticCat?.probability ? `Prob: ${staticCat.probability}` : ''}
-                        {tier.winners > 0 ? ` · ${tier.winners.toLocaleString('pt-BR')} ganhador${tier.winners !== 1 ? 'es' : ''}` : ''}
+                        {tier.isAccumulated ? '🔄 Acumulado' : tier.winners > 0 ? 'Rateado' : 'Fixo'}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0 ml-2">
-                    <div className={`text-sm font-bold ${tier.isAccumulated ? 'text-yellow-400' : 'text-emerald-400'}`}>
-                      {tier.prizeFormatted}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {tier.isAccumulated ? '🔄 Acumulado' : tier.winners > 0 ? 'Rateado' : 'Fixo'}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
+                );
+              })
+            )}
+          </div>
+  
+  
+        )}
         {/* Última atualização */}
         {prizes?.drawDate && (
           <p className="text-xs text-muted-foreground text-center">
