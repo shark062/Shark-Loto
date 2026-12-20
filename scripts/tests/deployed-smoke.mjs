@@ -51,6 +51,8 @@ const health = await json("/api/health");
 assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JSON.stringify(health.checks)}`);
 const databaseHealth = health.checks?.database;
 assert.equal(typeof databaseHealth === "string" ? databaseHealth : databaseHealth?.status, "ok", "PostgreSQL connection failed");
+assert.equal(health.checks?.databaseTarget, "ok", "validation API is not using the dedicated isolated Render PostgreSQL database");
+assert.equal(health.checks?.schema, "ok", "required database schema is incomplete");
 // HTTP 200 with status "ok" is emitted only after SELECT 1, the isolated
 // validation-database guard, and the complete required schema check pass.
 // Keep the public smoke independent of internal health JSON details.
