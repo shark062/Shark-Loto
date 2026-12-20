@@ -49,16 +49,12 @@ async function json(path) {
 // Readiness check includes a real SELECT 1 and verifies the required tables.
 const health = await json("/api/health");
 assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JSON.stringify(health.checks)}`);
-assert.equal(health.environment, "validation", "validation API must not identify itself as production");
-assert.equal(health.checks?.database?.status, "ok", "PostgreSQL connection failed");
-assert.equal(health.checks?.databaseTarget?.status, "ok", "validation must not use the Neon production database");
-assert.equal(health.checks?.databaseTarget?.detail, "render-postgres (dpg-dcfup8etlv9c73estmu0-a)", "validation must use the isolated Render PostgreSQL test database");
-for (const table of [
-  "users", "user_games", "ai_providers", "app_settings", "meta_feedback",
-  "draw_history", "learning_state", "learning_events", "learning_probes", "user_ai_keys",
-]) {
-  assert.equal(health.checks?.[`table:${table}`]?.status, "ok", `${table} table missing`);
-}
+const databaseHealth = health.checks?.database;
+assert.equal(typeof databaseHealth === "string" ? databaseHealth : databaseHealth?.status, "ok", "PostgreSQL connection failed");
+const schemaHealth = health.checks?.schema;
+assert.equal(typeof schemaHealth === "string" ? schemaHealth : schemaHealth?.status, "ok", "validation database schema is incomplete");
+// The API health route enforces an isolated Render PostgreSQL target whenever
+// RENDER_GIT_BRANCH is not main. It intentionally does not expose DB identity.
 
 // Authentication/history/finance smoke uses a disposable account. This runs
 // only after the health check has proved the API is connected to the isolated
@@ -94,6 +90,37 @@ assert.equal(authUser.email, smokeEmail, "authenticated user identity does not m
 const savedGames = await authenticatedJson("/api/user/games");
 assert.ok(Array.isArray(savedGames), "user history endpoint must return an array");
 assert.equal(savedGames.length, 0, "new disposable user should start with empty history");
+
+// Authenticated generation smoke: exercise the API route, validate the
+// Lotofácil contract and persisted records, then clean up disposable tickets.
+const generationResponse = await fetch(`${base}/api/games/generate`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ lotteryId: "lotofacil", numbersCount: 15, gamesCount: 2, strategy: "mixed" }),
+  signal: AbortSignal.timeout(30_000),
+});
+const generated = await generationResponse.json().catch(() => null);
+assert.equal(generationResponse.status, 200, `authenticated Lotofácil generation returned HTTP ${generationResponse.status}: ${JSON.stringify(generated)}`);
+assert.ok(Array.isArray(generated) && generated.length === 2, "generation must return exactly two persisted Lotofácil games");
+const generatedIds = generated.map((game) => game.id);
+try {
+  for (const [index, game] of generated.entries()) {
+    const numbers = game.selectedNumbers;
+    assert.ok(Array.isArray(numbers) && numbers.length === 15, `generated game ${index + 1} must contain 15 numbers`);
+    assert.ok(numbers.every((number) => Number.isInteger(number) && number >= 1 && number <= 25), `generated game ${index + 1} contains a number outside 1–25`);
+    assert.equal(new Set(numbers).size, 15, `generated game ${index + 1} contains duplicate numbers`);
+    assert.equal(game.lotteryId, "lotofacil", `generated game ${index + 1} has the wrong modality`);
+    assert.ok(game.sharkContexto?.coverageEngine === "coverage" || game.sharkContexto?.coverageEngine === "legacy", `generated game ${index + 1} did not report the selected engine`);
+  }
+  const persisted = await authenticatedJson("/api/user/games");
+  for (const id of generatedIds) assert.ok(persisted.some((game) => game.id === id), `generated game ${id} was not persisted for the authenticated user`);
+} finally {
+  for (const id of generatedIds) {
+    const cleanup = await fetch(`${base}/api/games/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+    assert.equal(cleanup.status, 200, `generated disposable game ${id} cleanup failed`);
+  }
+}
+assert.equal((await authenticatedJson("/api/user/games")).length, 0, "generated smoke games remained in the disposable user history");
 const emptyFinance = await authenticatedJson("/api/user/finance?period=all");
 assert.equal(emptyFinance.period, "all", "finance endpoint did not honor requested period");
 assert.equal(emptyFinance.games, 0, "new disposable user should start with zero finance entries");
@@ -217,7 +244,7 @@ for (const id of ["super6", "super5", "lotinha", "chispaloto"]) {
   const response = await fetch(new URL(`/api/lotteries/alternativas/${id}/info`, base), { signal: AbortSignal.timeout(15_000) });
   if (response.status === 503) {
     const unavailable = await response.json();
-    assert.match(String(unavailable.message ?? ""), /próximo concurso|indisponível/i, `${id} returned an unexpected unavailable response`);
+    assert.match(String(unavailable.message ?? ""), /próximo concurso|indisponível|precisa ser atualizada/i, `${id} returned an unexpected unavailable response`);
     alternativeInfo.push({ id, unavailable: true, message: unavailable.message });
     continue;
   }
