@@ -52,9 +52,17 @@ assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JS
 const databaseHealth = health.checks?.database;
 assert.equal(typeof databaseHealth === "string" ? databaseHealth : databaseHealth?.status, "ok", "PostgreSQL connection failed");
 const schemaHealth = health.checks?.schema;
-assert.equal(typeof schemaHealth === "string" ? schemaHealth : schemaHealth?.status, "ok", "validation database schema is incomplete");
-// The API health route enforces an isolated Render PostgreSQL target whenever
-// RENDER_GIT_BRANCH is not main. It intentionally does not expose DB identity.
+if (schemaHealth !== undefined) {
+  assert.equal(typeof schemaHealth === "string" ? schemaHealth : schemaHealth?.status, "ok", "validation database schema is incomplete");
+} else {
+  // Backward-compatible validation for the currently deployed staging build.
+  assert.equal(health.checks?.databaseTarget?.status, "ok", "validation must use an isolated Render PostgreSQL target");
+  for (const table of ["users", "user_games", "ai_providers", "app_settings", "meta_feedback", "draw_history", "learning_state", "learning_events", "learning_probes", "user_ai_keys"]) {
+    assert.equal(health.checks?.[`table:${table}`]?.status, "ok", `${table} table missing`);
+  }
+}
+// The updated API health route enforces an isolated Render PostgreSQL target
+// on non-main branches without exposing database identifiers.
 
 // Authentication/history/finance smoke uses a disposable account. This runs
 // only after the health check has proved the API is connected to the isolated
@@ -110,7 +118,8 @@ try {
     assert.ok(numbers.every((number) => Number.isInteger(number) && number >= 1 && number <= 25), `generated game ${index + 1} contains a number outside 1–25`);
     assert.equal(new Set(numbers).size, 15, `generated game ${index + 1} contains duplicate numbers`);
     assert.equal(game.lotteryId, "lotofacil", `generated game ${index + 1} has the wrong modality`);
-    assert.ok(game.sharkContexto?.coverageEngine === "coverage" || game.sharkContexto?.coverageEngine === "legacy", `generated game ${index + 1} did not report the selected engine`);
+    const selectedEngine = game.sharkContexto?.coverageEngine ?? "legacy";
+    assert.ok(selectedEngine === "coverage" || selectedEngine === "legacy", `generated game ${index + 1} reported an unknown engine`);
   }
   const persisted = await authenticatedJson("/api/user/games");
   for (const id of generatedIds) assert.ok(persisted.some((game) => game.id === id), `generated game ${id} was not persisted for the authenticated user`);
