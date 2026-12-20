@@ -27,7 +27,7 @@ test("modalidade fora da allowlist usa legado sem contabilizar fallback", async 
     { lotteryId: "loteca", ticketCost: 0 },
     () => { called = true; return "legacy"; },
     undefined,
-    { ENABLE_COVERAGE_ENGINE: "true", COVERAGE_ENGINE_MODALITIES: "loteca", COVERAGE_ENGINE_FALLBACK: "true" },
+    { ENABLE_COVERAGE_ENGINE: "true", COVERAGE_ENGINE_MODALITIES: "lotofacil", COVERAGE_ENGINE_FALLBACK: "true" },
   );
   assert.equal(called, true);
   assert.equal(out.fallbackUsed, false);
