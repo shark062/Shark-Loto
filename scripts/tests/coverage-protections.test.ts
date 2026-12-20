@@ -47,6 +47,19 @@ test("feature flag OFF preserva legado sem marcar fallback", async () => {
   assert.equal(out.fallbackReason, undefined);
 });
 
+test("estratégia explicitamente legacy não aciona cobertura nem conta fallback", async () => {
+  let coverageCalled = false;
+  const out = await generateWithFacade(
+    { lotteryId: "lotofacil", strategy: "legacy", ticketCost: 0 },
+    () => "legacy",
+    () => { coverageCalled = true; throw new Error("COVERAGE_SHOULD_NOT_RUN"); },
+    { ENABLE_COVERAGE_ENGINE: "true", COVERAGE_ENGINE_MODALITIES: "lotofacil", COVERAGE_ENGINE_FALLBACK: "true" },
+  );
+  assert.equal(coverageCalled, false);
+  assert.equal(out.engine, "legacy");
+  assert.equal(out.fallbackUsed, false);
+});
+
 test("erro real de cobertura seguido de legado bem-sucedido conta um fallback", async () => {
   const out = await generateWithFacade(
     { lotteryId: "lotofacil", ticketCost: 0 },
@@ -100,6 +113,19 @@ test("validador exige quantidade solicitada, 15 dezenas únicas e faixa 1–25 n
 
   assert.equal(validateGeneratedGames({
     lotteryId: "lotofacil", games: [validGames[0]], expectedGames: 2, expectedNumbers: 15,
+  }).valid, false);
+});
+
+test("validador rejeita jogo vazio, tamanho incorreto e cardinalidade inesperada", () => {
+  const valid = Array.from({ length: 15 }, (_, i) => i + 1);
+  assert.equal(validateGeneratedGames({
+    lotteryId: "lotofacil", games: [[]], expectedGames: 1, expectedNumbers: 15,
+  }).valid, false);
+  assert.equal(validateGeneratedGames({
+    lotteryId: "lotofacil", games: [valid.slice(0, 14)], expectedGames: 1, expectedNumbers: 15,
+  }).valid, false);
+  assert.equal(validateGeneratedGames({
+    lotteryId: "lotofacil", games: [valid, valid], expectedGames: 1, expectedNumbers: 15,
   }).valid, false);
 });
 
