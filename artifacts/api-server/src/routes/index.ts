@@ -1043,15 +1043,10 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
 
   try {
-    // O motor de cobertura não depende de histórico externo. O legado continua
-    // exigindo dois concursos reais; falha da fonte não bloqueia cobertura.
+    // Histórico é carregado sob demanda, somente se o legado for selecionado
+    // ou acionado como fallback. A cobertura não espera fontes externas.
     let draws: Awaited<ReturnType<typeof fetchAnalysisHistoricalDraws>> = [];
-    try {
-      draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
-    } catch (historyError) {
-      logger.warn({ err: historyError, lotteryId }, "generation.history_unavailable");
-    }
-    const drawsUsed = draws.length;
+    let drawsUsed = 0;
 
     // Pesos: usa do request se veio (estratégia shark com pesos customizados), senão usa o padrão da estratégia
     const pesosReq = body.pesos;
@@ -1077,6 +1072,12 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     const facade = await generateWithFacade<LegacyGeneration>(
       { lotteryId, strategy: "auto", ticketCost: Math.round(modeCheck.ticketValue * 100), maxGames: count, ticketSize: qty, seed: Date.now() >>> 0 },
       async () => {
+        try {
+          draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
+        } catch (historyError) {
+          logger.warn({ err: historyError, lotteryId }, "generation.history_unavailable");
+        }
+        drawsUsed = draws.length;
         if (drawsUsed < 2) {
           throw new Error("HISTORICAL_DRAWS_UNAVAILABLE");
         }
