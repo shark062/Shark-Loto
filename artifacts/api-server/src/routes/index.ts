@@ -1070,7 +1070,7 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     };
     const candidateCount = candidateCountFor(count, effectiveStrategy);
     const facade = await generateWithFacade<LegacyGeneration>(
-      { lotteryId, strategy: "auto", ticketCost: Math.round(modeCheck.ticketValue * 100), maxGames: count, ticketSize: qty, seed: Date.now() >>> 0 },
+      { lotteryId, strategy: strategy === "legacy" ? "legacy" : "auto", ticketCost: Math.round(modeCheck.ticketValue * 100), maxGames: count, ticketSize: qty, seed: Date.now() >>> 0 },
       async () => {
         try {
           draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
