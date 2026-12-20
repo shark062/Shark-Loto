@@ -482,35 +482,35 @@ export default function Generator() {
         icon: <Flame className="h-4 w-4 text-destructive" />,
         emoji: '🔥',
         name: 'Números Quentes',
-        description: 'Foca nos números que mais saem',
+        description: 'Frequência recente como critério descritivo de construção; não prevê sorteios',
         color: 'text-destructive',
       },
       cold: {
         icon: <Snowflake className="h-4 w-4 text-primary" />,
         emoji: '❄️',
         name: 'Números Frios',
-        description: 'Foca nos números que menos saem',
+        description: 'Atraso histórico como critério descritivo de construção; não prevê sorteios',
         color: 'text-primary',
       },
       mixed: {
         icon: <Sun className="h-4 w-4 text-amber-500" />,
         emoji: '♨️',
         name: 'Estratégia Mista',
-        description: '40% quentes, 30% mornos, 30% frios',
+        description: 'Combina critérios descritivos do histórico, sem vantagem preditiva',
         color: 'text-amber-500',
       },
       ai: {
         icon: <Brain className="h-4 w-4 text-secondary" />,
         emoji: '🤖',
         name: 'IA Avançada',
-        description: 'Análise inteligente com padrões',
+        description: 'Organiza a construção com critérios estatísticos; não prevê resultados',
         color: 'text-secondary',
       },
       shark: {
         icon: <Brain className="h-4 w-4 text-primary" />,
         emoji: '',
         name: 'Análise com IA',
-        description: 'Motor autônomo: simula milhares de combinações e seleciona as melhores com aprendizado contínuo',
+        description: 'Motor de construção e diversificação; não identifica padrões capazes de prever sorteios',
         color: 'text-primary',
       },
       manual: {
@@ -906,8 +906,8 @@ export default function Generator() {
                             </div>
                             <ul className="space-y-1 ml-6">
                               <li>• Seleciona números que saíram mais vezes recentemente</li>
-                              <li>• Baseado na tendência de repetição</li>
-                              <li>• Ideal para quem acredita em "sequências quentes"</li>
+                              <li>• Frequência passada descreve o histórico e não prevê o próximo sorteio</li>
+                              <li>• Não aumenta a probabilidade individual de uma combinação</li>
                             </ul>
                           </div>
                         )}
@@ -919,8 +919,8 @@ export default function Generator() {
                             </div>
                             <ul className="space-y-1 ml-6">
                               <li>• Seleciona números que não saem há mais tempo</li>
-                              <li>• Baseado na teoria de compensação</li>
-                              <li>• Ideal para quem acredita que "tudo se equilibra"</li>
+                              <li>• Atrasos passados não tornam uma dezena mais provável no próximo sorteio</li>
+                              <li>• Não existe compensação obrigatória em sorteios independentes</li>
                             </ul>
                           </div>
                         )}
@@ -944,7 +944,7 @@ export default function Generator() {
                                 <div className="text-xs">❄️ Frios</div>
                               </div>
                             </div>
-                            <p className="text-xs">Combina diferentes temperaturas para balancear riscos e oportunidades</p>
+                            <p className="text-xs">Combina critérios de construção. A distribuição histórica não altera as probabilidades do sorteio.</p>
                           </div>
                         )}
                         {form.watch('strategy') === 'ai' && (
@@ -972,7 +972,7 @@ export default function Generator() {
                               <li>• 🏆 Gera e valida milhares de combinações</li>
                               <li>• 📊 Pontua cada jogo por frequência + atraso + repetição</li>
                               <li>• ✅ Valida paridade e sequências para cada modalidade</li>
-                              <li>• 🧠 Aprende com os resultados anteriores registrados</li>
+                              <li>• 🧠 Registros anteriores não permitem prever resultados futuros</li>
                             </ul>
                           </div>
                         )}

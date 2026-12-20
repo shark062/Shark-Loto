@@ -21,7 +21,7 @@ const lotteryIdSchema = z
   .max(30)
   .regex(/^[a-z0-9]+$/, "lotteryId inválido");
 
-const strategySchema = z.enum(["hot", "cold", "mixed", "ai", "shark", "avancado", "manual", "random", "engine"]);
+const strategySchema = z.enum(["hot", "cold", "mixed", "ai", "shark", "avancado", "manual", "random", "engine", "legacy"]);
 
 /**
  * Objetivo do jogo (strategy.ts do motor): "faixas" mira as faixas de

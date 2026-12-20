@@ -23,3 +23,5 @@ export * from "./coverage/facade";
 export * from "./coverage/registry";
 export * from "./coverage/metrics";
 export * from "./coverage/guarantee/verifier";
+
+export * from "./coverage/validation";

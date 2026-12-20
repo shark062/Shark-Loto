@@ -11,6 +11,18 @@ export function getFacadeConfig(env: Env = readEnv()) {
   return { enabled, modalities, fallbackOnError: env.COVERAGE_ENGINE_FALLBACK !== "false" };
 }
 
+export class FacadeGenerationError extends Error {
+  readonly code = "COVERAGE_AND_LEGACY_FAILED";
+
+  constructor(
+    readonly coverageError: unknown,
+    readonly legacyError: unknown,
+  ) {
+    super("COVERAGE_AND_LEGACY_FAILED");
+    this.name = "FacadeGenerationError";
+  }
+}
+
 export async function generateWithFacade<T>(
   req: CoverageRequest,
   legacyGenerator: LegacyGenerator<T>,
@@ -19,13 +31,24 @@ export async function generateWithFacade<T>(
 ): Promise<FacadeResult<T>> {
   const config = getFacadeConfig(env);
   if (!config.enabled || !config.modalities.has(req.lotteryId.toLowerCase()) || req.strategy === "legacy") {
-    return { result: await legacyGenerator(), fallbackUsed: true, engine: "legacy", fallbackReason: "coverage_disabled_or_modality_not_enabled" };
+    // A planned legacy route is not a fallback. Only recovery after a real
+    // coverage failure increments fallback telemetry.
+    return { result: await legacyGenerator(), fallbackUsed: false, engine: "legacy" };
   }
   try {
     const result = await coverageGenerator(req);
     return { result, fallbackUsed: false, engine: "coverage" };
   } catch (error) {
     if (!config.fallbackOnError) throw error;
-    return { result: await legacyGenerator(), fallbackUsed: true, engine: "legacy", fallbackReason: error instanceof Error ? error.message : String(error) };
+    try {
+      return {
+        result: await legacyGenerator(),
+        fallbackUsed: true,
+        engine: "legacy",
+        fallbackReason: error instanceof Error ? error.message : String(error),
+      };
+    } catch (legacyError) {
+      throw new FacadeGenerationError(error, legacyError);
+    }
   }
 }

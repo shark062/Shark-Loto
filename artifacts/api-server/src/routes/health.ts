@@ -9,27 +9,25 @@ router.get("/healthz", (_req, res) => {
   res.json(data);
 });
 
+/**
+ * Public readiness endpoint. It exposes only operational state; deployment
+ * environment, database identifiers, table names, row counts and raw errors
+ * remain private in server-side logs.
+ */
 router.get("/health", async (_req: Request, res: Response) => {
-  const startedAt = new Date().toISOString();
-  const checks: Record<string, { status: "ok" | "error"; detail?: string }> = {};
+  const timestamp = new Date().toISOString();
   const deployBranch = process.env.RENDER_GIT_BRANCH;
   const isValidation = Boolean(deployBranch && deployBranch !== "main");
   const databaseTarget = getDatabaseTargetInfo();
 
-  let dbOk = false;
+  let databaseOk = false;
+  let schemaOk = false;
 
   try {
     const client = await pool.connect();
     try {
       await client.query("SELECT 1");
-      dbOk = true;
-      checks.database = { status: "ok" };
-      checks.databaseTarget = {
-        status: !isValidation || databaseTarget.provider === "render-postgres" ? "ok" : "error",
-        detail: databaseTarget.resourceId
-          ? `${databaseTarget.provider} (${databaseTarget.resourceId})`
-          : databaseTarget.provider,
-      };
+      databaseOk = true;
 
       const tablesResult = await client.query(`
         SELECT table_name
@@ -40,57 +38,38 @@ router.get("/health", async (_req: Request, res: Response) => {
             'meta_feedback', 'draw_history', 'learning_state',
             'learning_events', 'learning_probes', 'user_ai_keys'
           )
-        ORDER BY table_name
       `);
-
-      const existingTables = tablesResult.rows.map((r: { table_name: string }) => r.table_name) as string[];
+      const existingTables = new Set(
+        tablesResult.rows.map((row: { table_name: string }) => row.table_name as string),
+      );
       const expectedTables = [
-        "users",
-        "user_games",
-        "ai_providers",
-        "app_settings",
-        "meta_feedback",
-        "draw_history",
-        "learning_state",
-        "learning_events",
-        "learning_probes",
-        "user_ai_keys",
+        "users", "user_games", "ai_providers", "app_settings",
+        "meta_feedback", "draw_history", "learning_state",
+        "learning_events", "learning_probes", "user_ai_keys",
       ];
-
-      for (const t of expectedTables) {
-        if (existingTables.includes(t)) {
-          if (t === "ai_providers" || t === "user_games") {
-            const countResult = await client.query(`SELECT COUNT(*) AS total FROM "${t}"`);
-            checks[`table:${t}`] = {
-              status: "ok",
-              detail: `${countResult.rows[0].total} registros`,
-            };
-          } else {
-            checks[`table:${t}`] = { status: "ok", detail: "tabela disponível" };
-          }
-        } else {
-          checks[`table:${t}`] = { status: "error", detail: "tabela não encontrada" };
-        }
-      }
+      schemaOk = expectedTables.every((table) => existingTables.has(table));
     } finally {
       client.release();
     }
-  } catch (err) {
-    checks.database = { status: "error", detail: err instanceof Error ? err.message : "falha na conexão" };
+  } catch {
+    // Raw database errors are intentionally not exposed by this public route.
   }
 
-  const allOk = Object.values(checks).every((c) => c.status === "ok");
-  const httpStatus = allOk ? 200 : 503;
-  const environment = deployBranch
-    ? (deployBranch === "main" ? "production" : "validation")
-    : process.env.NODE_ENV ?? "unknown";
-
-  res.status(httpStatus).json({
+  const expectedValidationDatabaseResourceId =
+    process.env.RENDER_VALIDATION_DATABASE_RESOURCE_ID ?? "dpg-dcfup8etlv9c73estmu0-a";
+  const databaseTargetOk = !isValidation || (
+    databaseTarget.provider === "render-postgres" &&
+    databaseTarget.resourceId === expectedValidationDatabaseResourceId
+  );
+  const allOk = databaseOk && databaseTargetOk && schemaOk;
+  res.status(allOk ? 200 : 503).json({
     status: allOk ? "ok" : "degraded",
-    timestamp: startedAt,
-    uptime: Math.floor(process.uptime()),
-    environment,
-    checks,
+    timestamp,
+    checks: {
+      database: databaseOk ? "ok" : "error",
+      databaseTarget: databaseTargetOk ? "ok" : "error",
+      schema: schemaOk ? "ok" : "error",
+    },
   });
 });
 
