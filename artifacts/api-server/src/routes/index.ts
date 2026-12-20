@@ -6,7 +6,7 @@ import { Request, Response } from "express";
 import { LOTTERIES, fetchLatestDraw, fetchHistoricalDraws, fetchDrawByContest, computeFrequencies, type LatestDraw } from "../lib/lotteryData";
 import { gerarJogosMaster, gerarDesdobramento } from "../core/sharkEngine";
 import { generateEngineGames } from "../lib/orchestrator";
-import { generateWithFacade, runCoverage, type PortfolioResult } from "@workspace/lottery-engine";
+import { generateWithFacade, runCoverage, validateGeneratedGames, FacadeGenerationError, type PortfolioResult } from "@workspace/lottery-engine";
 import { fetchAnalysisHistoricalDraws, fetchAnalysisLatestDraw } from "../lib/alternativeAnalysisData";
 import { gerarJogosAvancado } from "../core/advancedEngine";
 import {
@@ -1009,6 +1009,7 @@ router.post("/user/games/check-import", requireAuth, async (req: Request, res: R
 });
 
 router.post("/games/generate", requireAuth, async (req: Request, res: Response) => {
+  const generationStartedAt = Date.now();
   const body = parseBody(generateGamesSchema, req, res);
   if (!body) return;
   const { lotteryId = 'megasena', numbersCount, gamesCount = 1, strategy = 'mixed', objective, specialChoice, checkMode, ticketValue } = body;
@@ -1042,15 +1043,15 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
   const count = Math.min(Math.max(gamesCount, 1), MAX_GAMES_PER_REQUEST);
 
   try {
-    // SEMPRE busca os 30 últimos sorteios reais para TODAS as estratégias
-    const draws     = await fetchAnalysisHistoricalDraws(lotteryId, 30);
-    const drawsUsed = draws.length;
-
-    if (drawsUsed < 2) {
-      res.status(503).json({
-        message: `Não foi possível buscar sorteios reais da ${lottery.displayName}. Aguarde e tente novamente.`,
-      }); return;
+    // O motor de cobertura não depende de histórico externo. O legado continua
+    // exigindo dois concursos reais; falha da fonte não bloqueia cobertura.
+    let draws: Awaited<ReturnType<typeof fetchAnalysisHistoricalDraws>> = [];
+    try {
+      draws = await fetchAnalysisHistoricalDraws(lotteryId, 30);
+    } catch (historyError) {
+      logger.warn({ err: historyError, lotteryId }, "generation.history_unavailable");
     }
+    const drawsUsed = draws.length;
 
     // Pesos: usa do request se veio (estratégia shark com pesos customizados), senão usa o padrão da estratégia
     const pesosReq = body.pesos;
@@ -1076,25 +1077,40 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
     const facade = await generateWithFacade<LegacyGeneration>(
       { lotteryId, strategy: "auto", ticketCost: Math.round(modeCheck.ticketValue * 100), maxGames: count, ticketSize: qty, seed: Date.now() >>> 0 },
       async () => {
+        if (drawsUsed < 2) {
+          throw new Error("HISTORICAL_DRAWS_UNAVAILABLE");
+        }
         if (effectiveStrategy === 'engine') {
           const engineGames = await generateEngineGames(lotteryId, draws, candidateCount, qty, undefined, objective);
           const candidatos = engineGames.map(g => ({ jogo: g.numbers, score: Math.round(g.fitScore * 100), origem: 'lottery-engine' }));
+          const selected = selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective);
+          const validation = validateGeneratedGames({ lotteryId, games: selected.map((game) => game.jogo), expectedGames: count, expectedNumbers: qty });
+          if (!validation.valid) throw new Error("LEGACY_OUTPUT_INVALID:" + validation.errors.join("|"));
           return {
-            jogos: selectFinalGames(rankCandidates(lotteryId, draws, candidatos, objective), count, lottery.totalNumbers, qty, objective),
+            jogos: selected,
             contexto: { totalValidados: candidatos.length, hot: [], warm: [], cold: [], totalCandidatos: candidatos.length, estrategiasUsadas: ['engine'] },
           };
         }
         const legacy = strategy === 'avancado'
           ? gerarJogosAvancado(draws, candidateCount, lottery.totalNumbers, qty, lotteryId, objective)
           : gerarJogosMaster(draws, candidateCount, lottery.totalNumbers, qty, pesosFinais, lotteryId);
+        const selected = selectFinalGames(rankCandidates(lotteryId, draws, legacy.jogos, objective), count, lottery.totalNumbers, qty, objective);
+        const validation = validateGeneratedGames({ lotteryId, games: selected.map((game) => game.jogo), expectedGames: count, expectedNumbers: qty });
+        if (!validation.valid) throw new Error("LEGACY_OUTPUT_INVALID:" + validation.errors.join("|"));
         return {
-          jogos: selectFinalGames(rankCandidates(lotteryId, draws, legacy.jogos, objective), count, lottery.totalNumbers, qty, objective),
+          jogos: selected,
           contexto: legacy.contexto,
         };
       },
       (coverageRequest) => {
         const result = runCoverage(coverageRequest);
-        if (result.tickets.length === 0) throw new Error(result.message || "COVERAGE_EMPTY");
+        const validation = validateGeneratedGames({
+          lotteryId,
+          games: result.tickets.map((ticket) => ticket.numbers),
+          expectedGames: count,
+          expectedNumbers: qty,
+        });
+        if (!validation.valid) throw new Error("COVERAGE_OUTPUT_INVALID:" + validation.errors.join("|"));
         return result;
       },
     );
@@ -1112,8 +1128,15 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       contexto = legacy.contexto;
     }
 
-    if (jogos.length === 0) {
-      res.status(422).json({ message: `Não foi possível gerar jogos válidos com ${qty} dezenas para ${lottery.displayName}. Tente um número menor de dezenas.` });
+    const finalValidation = validateGeneratedGames({
+      lotteryId,
+      games: jogos.map((game) => game.jogo),
+      expectedGames: count,
+      expectedNumbers: qty,
+    });
+    if (!finalValidation.valid) {
+      logger.error({ event: "generation.contract_rejected", lotteryId, errors: finalValidation.errors }, "generation output rejected before persistence");
+      res.status(502).json({ code: "GENERATION_CONTRACT_VIOLATION", message: "O gerador não produziu a quantidade e o formato de jogos solicitados. Nenhum jogo foi salvo." });
       return;
     }
 
@@ -1136,7 +1159,9 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       strategy: facade.engine === "coverage" ? "coverage" : effectiveStrategy,
       confidence: facade.engine === "coverage" ? null : String(parseFloat(Math.min(0.95, 0.55 + result.score / 600).toFixed(2))),
       reasoning: facade.engine === "coverage" ? `Otimizador combinatório de cobertura dentro do grupo selecionado. Não prevê sorteios nem aumenta a probabilidade individual de uma combinação. ${coverageResult?.guaranteeProof.verified ? "Garantia condicional verificada exaustivamente." : "Nenhuma garantia de cobertura foi emitida."}` : `${STRATEGY_REASONING[effectiveStrategy] || (effectiveStrategy === "engine" ? "Motor estatístico por modalidade" : "Análise Shark")}${objective ? ` | objetivo: ${objective} (construção — não muda a probabilidade)` : ''} | ${contexto.totalValidados} jogos validados`,
-      dataSource: `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`,
+      dataSource: drawsUsed > 0
+        ? `${drawsUsed} sorteios reais — ${({ super6: "Mega-Sena/CAIXA", super5: "Quina/CAIXA", lotinha: "Lotofácil/CAIXA", chispaloto: "SuperJogo" } as Record<string, string>)[lotteryId] || "CAIXA"}`
+        : "Motor de cobertura — sem dependência de histórico externo",
       sharkScore: String(result.score),
       sharkOrigem: result.origem,
       sharkContexto: {
@@ -1201,10 +1226,39 @@ router.post("/games/generate", requireAuth, async (req: Request, res: Response) 
       portfolio,
     }));
 
+    logger.info({
+      event: "generation.completed",
+      lotteryId,
+      engine: facade.engine,
+      fallbackUsed: facade.fallbackUsed,
+      fallbackReason: facade.fallbackReason ?? null,
+      requestedGames: count,
+      returnedGames: games.length,
+      validGames: games.length,
+      durationMs: Date.now() - generationStartedAt,
+      historicalDrawsUsed: drawsUsed,
+    }, "games/generate completed");
     res.json(games);
   } catch (err) {
-    logger.error({ err }, "games/generate: falha ao gerar jogos");
-    res.status(500).json({ message: 'Erro ao buscar dados da Caixa. Tente novamente.' });
+    const doubleEngineFailure = err instanceof FacadeGenerationError;
+    const historyUnavailable = err instanceof Error && err.message === "HISTORICAL_DRAWS_UNAVAILABLE";
+    logger.error({
+      event: "generation.failed",
+      lotteryId,
+      durationMs: Date.now() - generationStartedAt,
+      failureCode: doubleEngineFailure ? err.code : historyUnavailable ? "HISTORICAL_DRAWS_UNAVAILABLE" : "GENERATION_FAILED",
+      err,
+    }, "games/generate failed");
+    if (doubleEngineFailure || historyUnavailable) {
+      res.status(503).json({
+        code: doubleEngineFailure ? "COVERAGE_AND_LEGACY_FAILED" : "HISTORICAL_DRAWS_UNAVAILABLE",
+        message: doubleEngineFailure
+          ? "Os motores de geração estão temporariamente indisponíveis. Nenhum jogo foi salvo."
+          : `Não foi possível obter sorteios históricos reais da ${lottery.displayName}. Tente novamente mais tarde.`,
+      });
+      return;
+    }
+    res.status(500).json({ code: "GENERATION_FAILED", message: "Não foi possível gerar os jogos. Nenhum jogo foi salvo." });
   }
 });
 
