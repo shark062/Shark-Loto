@@ -31,7 +31,14 @@ router.get("/health", async (_req: Request, res: Response) => {
 
       // Keep the validation-environment database guard without exposing the
       // provider or resource identifier to unauthenticated callers.
-      const targetOk = !isValidation || databaseTarget.provider === "render-postgres";
+      // Validation must use the dedicated Render PostgreSQL resource.
+      // The public response reports only pass/fail, never the resource identifier.
+      const expectedValidationDatabaseResourceId =
+        process.env.RENDER_VALIDATION_DATABASE_RESOURCE_ID ?? "dpg-dcfup8etlv9c73estmu0-a";
+      const databaseTargetOk = !isValidation || (
+        databaseTarget.provider === "render-postgres" &&
+        databaseTarget.resourceId === expectedValidationDatabaseResourceId
+      );
       const tablesResult = await client.query(`
         SELECT table_name
         FROM information_schema.tables
@@ -50,7 +57,7 @@ router.get("/health", async (_req: Request, res: Response) => {
         "meta_feedback", "draw_history", "learning_state",
         "learning_events", "learning_probes", "user_ai_keys",
       ];
-      schemaOk = targetOk && expectedTables.every((table) => existingTables.has(table));
+      schemaOk = expectedTables.every((table) => existingTables.has(table));
     } finally {
       client.release();
     }
@@ -58,12 +65,19 @@ router.get("/health", async (_req: Request, res: Response) => {
     // Raw database errors are intentionally not exposed by this public route.
   }
 
-  const allOk = databaseOk && schemaOk;
+  const expectedValidationDatabaseResourceId =
+    process.env.RENDER_VALIDATION_DATABASE_RESOURCE_ID ?? "dpg-dcfup8etlv9c73estmu0-a";
+  const databaseTargetOk = !isValidation || (
+    databaseTarget.provider === "render-postgres" &&
+    databaseTarget.resourceId === expectedValidationDatabaseResourceId
+  );
+  const allOk = databaseOk && databaseTargetOk && schemaOk;
   res.status(allOk ? 200 : 503).json({
     status: allOk ? "ok" : "degraded",
     timestamp,
     checks: {
       database: databaseOk ? "ok" : "error",
+      databaseTarget: databaseTargetOk ? "ok" : "error",
       schema: schemaOk ? "ok" : "error",
     },
   });
