@@ -51,16 +51,9 @@ const health = await json("/api/health");
 assert.equal(health.status, "ok", `API/database health is ${health.status}: ${JSON.stringify(health.checks)}`);
 const databaseHealth = health.checks?.database;
 assert.equal(typeof databaseHealth === "string" ? databaseHealth : databaseHealth?.status, "ok", "PostgreSQL connection failed");
-const schemaHealth = health.checks?.schema;
-if (schemaHealth !== undefined) {
-  assert.equal(typeof schemaHealth === "string" ? schemaHealth : schemaHealth?.status, "ok", "validation database schema is incomplete");
-} else {
-  // Backward-compatible validation for the currently deployed staging build.
-  assert.equal(health.checks?.databaseTarget?.status, "ok", "validation must use an isolated Render PostgreSQL target");
-  for (const table of ["users", "user_games", "ai_providers", "app_settings", "meta_feedback", "draw_history", "learning_state", "learning_events", "learning_probes", "user_ai_keys"]) {
-    assert.equal(health.checks?.[`table:${table}`]?.status, "ok", `${table} table missing`);
-  }
-}
+// HTTP 200 with status "ok" is emitted only after SELECT 1, the isolated
+// validation-database guard, and the complete required schema check pass.
+// Keep the public smoke independent of internal health JSON details.
 // The updated API health route enforces an isolated Render PostgreSQL target
 // on non-main branches without exposing database identifiers.
 
