@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/alternative-lottery-analysis-pipeline, feat/unified-coverage-phase0]
+    branches: [main, feat/alternative-lottery-analysis-pipeline, feat/unified-coverage-phase0, fix/lotofacil-pilot-hardening-2026-12-20]
   schedule:
     - cron: "0 7 * * *"
   workflow_dispatch:
