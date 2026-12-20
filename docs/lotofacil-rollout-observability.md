@@ -39,14 +39,30 @@ Do not expand the allowlist until all of the following are evidenced:
 5. HTTP error rate, p50/p95/p99 latency, availability, CPU, memory, and restarts are compared against approved SLOs.
 6. No regression is observed in other modalities.
 
-## SLO values requiring owner approval
+## Provisional pilot SLOs
 
-The repository did not contain approved numerical SLOs at the time of the audit. Therefore this document intentionally does not invent thresholds. Before rollout approval, the service owner must record:
+The repository did not contain owner-approved numerical SLOs. The following conservative engineering gates are therefore proposed for this pilot and must be treated as provisional until explicitly ratified:
 
-- Availability target and measurement window.
-- Maximum HTTP 5xx rate.
-- p95 and p99 latency targets for generation and health endpoints.
-- Observation/stabilization window.
-- Restart and resource saturation thresholds.
+| Signal | Pilot gate | Window / sample |
+|---|---:|---|
+| API availability | >= 99.0% | rolling 7 days |
+| HTTP 5xx rate on generation endpoints | <= 1.0% | rolling 7 days |
+| Generation latency | p95 <= 5 s; p99 <= 15 s | at least 500 successful requests |
+| Readiness latency | p95 <= 1 s | rolling 7 days |
+| Real coverage fallback | < 1.0% | at least 500 successful Lotofácil generations |
+| CPU and memory | p95 below 80% of plan limit | rolling 7 days |
+| Invalid or partial persisted tickets | 0 | every request |
+| P1/P2 regressions in other modalities | 0 | full observation window |
 
-Until these values and complete telemetry exist, the pilot status remains **INCONCLUSIVE**. Render Free plan metrics limitations must not be interpreted as zero utilization or zero errors.
+A request counts as a successful Lotofácil generation only when the exact requested number of tickets is validated and persisted. A fallback is counted only when the coverage engine fails and the legacy engine successfully recovers. Planned legacy routing is not a fallback. Failed requests are reported separately.
+
+If fewer than 500 successful Lotofácil generations occur during the seven-day window, the fallback SLO is **not demonstrated**; extend the observation window rather than treating a small sample as proof. The 500-request gate is a minimum sample rule, not a claim that the application will receive that traffic.
+
+## Telemetry sources
+
+- API request latency/status: existing `pino-http` request logs (`responseTime`, HTTP status and method/path); never log query strings, authorization headers, ticket numbers or user identifiers.
+- Generation outcome and engine/fallback: `generation.completed`, `generation.failed`, and `generation.contract_rejected` events.
+- CPU, memory, restarts and deploy state: Render service metrics/events.
+- Missing or incomplete series are **unknown**, never zero.
+
+Until a complete staging smoke test runs against this exact candidate commit, and the seven-day production observation window meets these gates, the pilot remains **INCONCLUSIVE**. Render Free plan metrics limitations must not be interpreted as zero utilization or zero errors.
