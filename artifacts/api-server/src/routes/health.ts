@@ -29,16 +29,6 @@ router.get("/health", async (_req: Request, res: Response) => {
       await client.query("SELECT 1");
       databaseOk = true;
 
-      // Keep the validation-environment database guard without exposing the
-      // provider or resource identifier to unauthenticated callers.
-      // Validation must use the dedicated Render PostgreSQL resource.
-      // The public response reports only pass/fail, never the resource identifier.
-      const expectedValidationDatabaseResourceId =
-        process.env.RENDER_VALIDATION_DATABASE_RESOURCE_ID ?? "dpg-dcfup8etlv9c73estmu0-a";
-      const databaseTargetOk = !isValidation || (
-        databaseTarget.provider === "render-postgres" &&
-        databaseTarget.resourceId === expectedValidationDatabaseResourceId
-      );
       const tablesResult = await client.query(`
         SELECT table_name
         FROM information_schema.tables
