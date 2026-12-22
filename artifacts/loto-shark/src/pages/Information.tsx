@@ -344,7 +344,7 @@ function LotteryGuideItem({ lottery, prizeColor }: {
               className="p-1 hover:text-primary text-muted-foreground transition-colors"
               title="Atualizar dados"
             >
-              <RefreshCw className={`h-3 w-3 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3 w-3 ${(isSuper6 ? super6Loading : isLoading) ? 'animate-spin' : ''}`} />
             </button>
           </div>
         </div>
@@ -368,6 +368,11 @@ function LotteryGuideItem({ lottery, prizeColor }: {
         {/* Cotação alternativa obtida diretamente da página do Super 6. */}
         {isSuper6 ? (
           <div className="space-y-2">
+            {super6Info?.stale && (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
+                O calendário do próximo sorteio não foi confirmado por uma fonte atual. A tabela de cotação abaixo permanece limitada aos valores publicados pela fonte indicada.
+              </div>
+            )}
             <div className="grid grid-cols-[1fr_auto] gap-3 px-3 text-xs font-semibold text-muted-foreground">
               <span>Dezenas marcadas</span><span>Prêmio por R$ 1,00</span>
             </div>
