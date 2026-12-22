@@ -168,8 +168,11 @@ export async function fetchAnalysisDrawByContest(
   contestNumber: number,
 ): Promise<number[] | null> {
   if (lotteryId === "chispaloto") {
-    const html = await fetchChispalotoPage();
-    return parsePlatformDraws(html).find((draw) => draw.contest === contestNumber)?.numbers ?? null;
+    // processLottery já carrega/persiste o histórico publicado no início do
+    // ciclo. Reutiliza o cache de 5 min de getChispalotoData em vez de baixar
+    // a mesma página novamente para cada concurso pendente do catch-up.
+    const { records } = await getChispalotoData();
+    return records.find((draw) => draw.contest === contestNumber)?.numbers ?? null;
   }
   const sourceId = OFFICIAL_SOURCE[lotteryId];
   return fetchDrawByContest(sourceId ?? lotteryId, contestNumber);
