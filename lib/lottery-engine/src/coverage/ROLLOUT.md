@@ -4,16 +4,16 @@ Data de preparação: 16/12/2026
 Branch integrada: `main`
 Commit publicado: `42b8e4ac25565a85f1303799c8820ee9b9b41285`
 
-## Estado de produção
+## Estado de produção — piloto controlado Lotofácil
 
-- `ENABLE_COVERAGE_ENGINE=false` no `render.yaml`.
-- `COVERAGE_ENGINE_MODALITIES=` vazio.
-- `COVERAGE_ENGINE_FALLBACK=true`.
-- Nenhuma modalidade de cobertura foi ativada em produção.
-- Frontend e API foram publicados no Render a partir do commit acima; ambos os deploys ficaram `live`.
-- Deploy frontend: `dep-dch8akek1f9s73blgutg`.
-- Deploy API: `dep-dch8akek1f9s73blguo0`.
-- A publicação contém a façade e as proteções, mas o botão Gerar permanece no caminho legado enquanto as flags estiverem OFF.
+- Início do piloto: 22/12/2026.
+- `ENABLE_COVERAGE_ENGINE=true`.
+- `COVERAGE_ENGINE_MODALITIES=lotofacil` — nenhuma outra modalidade habilitada.
+- `COVERAGE_ENGINE_FALLBACK=true` — em falha/saída inválida, retorna ao gerador legado.
+- O piloto usa a carteira SA da Lotofácil, com limite interno de 4,5 s e até 20 jogos por requisição.
+- A CI completa do commit `dec20164` foi aprovada antes da ativação.
+- A ativação não constitui aprovação das demais modalidades nem garantia de prêmio.
+- Observar por sete dias: fallback, 5xx, latência, quantidade/contrato de jogos e comportamento de geração; reverter as flags se houver regressão.
 
 ## Critérios para ativação
 
@@ -28,7 +28,7 @@ Cada modalidade permanece desativada até:
 
 | Modalidade | Implementação no branch | Produção | Métricas pós-deploy |
 |---|---|---|---|
-| Lotofácil | SA + Greedy inicial | OFF | Pré-produção: 76,815% em 200.000 sorteios; produção com cobertura OFF, sem medição do novo motor |
+| Lotofácil | SA + Greedy inicial | PILOTO ON (22/12/2026) | Pré-produção: 76,815% em 200.000 sorteios; métricas de produção ainda não disponíveis |
 | Lotinha | SA + Greedy inicial | OFF | Não medidas |
 | Lotomania | Wheeling | OFF | Não medidas |
 | Mega-Sena | Greedy | OFF | Não medidas |
