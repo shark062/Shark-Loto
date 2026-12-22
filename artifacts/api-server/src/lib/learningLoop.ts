@@ -180,6 +180,7 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
       // Concursos com sondas/jogos aguardando cujo sorteio não foi
       // persistido (instância dormiu): busca cada um pelo número exato.
       const needing = await getContestsNeedingDraw(lotteryId, contest);
+      const unavailableCatchUp: number[] = [];
       for (const needed of needing) {
         const nums = await deps.fetchByContest(lotteryId, needed);
         if (nums && nums.length > 0) {
@@ -189,11 +190,22 @@ async function processLottery(lotteryId: string, deps: LearningLoopDeps): Promis
             "learningLoop: sorteio de catch-up persistido",
           );
         } else {
-          logger.warn(
-            { lotteryId, contestNumber: needed },
-            "learningLoop: sorteio de catch-up indisponível — tenta no próximo ciclo",
-          );
+          unavailableCatchUp.push(needed);
         }
+      }
+      // A fonte do Chispaloto publica uma janela limitada de concursos.
+      // Consolida ausências em um único aviso por ciclo para evitar uma
+      // linha de log por concurso pendente, sem descartar pendências ou
+      // marcar resultados ausentes como aprendidos.
+      if (unavailableCatchUp.length > 0) {
+        logger.warn(
+          {
+            lotteryId,
+            unavailableCount: unavailableCatchUp.length,
+            contestNumbers: unavailableCatchUp,
+          },
+          "learningLoop: concursos de catch-up ainda não publicados pela fonte — serão reavaliados no próximo ciclo",
+        );
       }
     }
   } else if (latest?.stale) {
