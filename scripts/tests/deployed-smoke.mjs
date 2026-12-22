@@ -96,6 +96,7 @@ assert.equal(savedGames.length, 0, "new disposable user should start with empty 
 
 // Authenticated generation smoke: exercise the API route, validate the
 // Lotofácil contract and persisted records, then clean up disposable tickets.
+const generationStartedAt = performance.now();
 const generationResponse = await fetch(`${base}/api/games/generate`, {
   method: "POST",
   headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
@@ -103,6 +104,7 @@ const generationResponse = await fetch(`${base}/api/games/generate`, {
   signal: AbortSignal.timeout(30_000),
 });
 const generated = await generationResponse.json().catch(() => null);
+timings["/api/games/generate"] = Math.round(performance.now() - generationStartedAt);
 assert.equal(generationResponse.status, 200, `authenticated Lotofácil generation returned HTTP ${generationResponse.status}: ${JSON.stringify(generated)}`);
 assert.ok(Array.isArray(generated) && generated.length === 2, "generation must return exactly two persisted Lotofácil games");
 const generatedIds = generated.map((game) => game.id);
@@ -113,8 +115,8 @@ try {
     assert.ok(numbers.every((number) => Number.isInteger(number) && number >= 1 && number <= 25), `generated game ${index + 1} contains a number outside 1–25`);
     assert.equal(new Set(numbers).size, 15, `generated game ${index + 1} contains duplicate numbers`);
     assert.equal(game.lotteryId, "lotofacil", `generated game ${index + 1} has the wrong modality`);
-    const selectedEngine = game.sharkContexto?.coverageEngine ?? "legacy";
-    assert.ok(selectedEngine === "coverage" || selectedEngine === "legacy", `generated game ${index + 1} reported an unknown engine`);
+    assert.equal(game.sharkContexto?.coverageEngine, "coverage", `generated game ${index + 1} did not use the Lotofácil coverage pilot`);
+    assert.equal(game.sharkContexto?.fallbackUsed, false, `generated game ${index + 1} unexpectedly fell back to the legacy engine`);
   }
   const persisted = await authenticatedJson("/api/user/games");
   for (const id of generatedIds) assert.ok(persisted.some((game) => game.id === id), `generated game ${id} was not persisted for the authenticated user`);
