@@ -199,41 +199,49 @@ export async function fetchAlternativeDrawInfo(
   const caixaLotteryId = CAIXA_SOURCE[id];
   if (caixaLotteryId) {
     const official = await fetchLatestDraw(caixaLotteryId);
-    // A API principal da CAIXA pode bloquear requisições do Render (HTTP 403).
-    // fetchLatestDraw usa mirrors que reproduzem os concursos da CAIXA e valida
-    // a atualidade pelo calendário. Aceitamos esses mirrors somente quando
-    // o dado está fresco; nunca usamos cache expirado nem fallback estático.
+    // A disponibilidade do calendário oficial não pode bloquear a tabela
+    // comercial de cotação. Sem um próximo sorteio atual e verificável,
+    // devolve os prêmios publicados, mas omite a data e marca o calendário
+    // como desatualizado — nunca usa dados estáticos como atuais.
     if (
       !official ||
       official.stale ||
       official.source === "static-fallback" ||
       official.source === "cache-expirado"
     ) {
-      throw new Error(`Resultado da CAIXA indisponível ou desatualizado para ${source.name}.`);
+      value.drawDate = null;
+      value.stale = true;
+    } else {
+      const nextContest = Number(official.numeroConcursoProximo);
+      const nextDate = official.dataProximoConcurso;
+      const dateMatch = typeof nextDate === "string"
+        ? /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})$/.exec(nextDate)
+        : null;
+      const scheduleTime = nextDate ? scheduledDrawTime(text, nextDate, id) : null;
+
+      if (
+        Number.isFinite(nextContest) &&
+        nextContest > 0 &&
+        dateMatch &&
+        scheduleTime
+      ) {
+        const [, day, month, year] = dateMatch;
+        const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
+        if (!Number.isNaN(nextDraw.getTime()) && nextDraw.getTime() > Date.now()) {
+          // O ID exibido continua sendo o da modalidade alternativa,
+          // nunca o número da loteria oficial usada para o calendário.
+          value.drawDate = nextDraw.toISOString();
+          value.drawTime = scheduleTime;
+          value.stale = false;
+        } else {
+          value.drawDate = null;
+          value.stale = true;
+        }
+      } else {
+        value.drawDate = null;
+        value.stale = true;
+      }
     }
-    const nextContest = Number(official.numeroConcursoProximo);
-    const nextDate = official.dataProximoConcurso;
-    if (!Number.isFinite(nextContest) || nextContest <= 0 || !nextDate) {
-      throw new Error(`A CAIXA não informou o próximo concurso/data ou a plataforma não informou o horário de ${source.name}.`);
-    }
-    const dateMatch = /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})$/.exec(nextDate);
-    if (!dateMatch) throw new Error(`Data oficial inválida para ${source.name}.`);
-    const [, day, month, year] = dateMatch;
-    // A coluna "Data do Sorteio" da grade é o encerramento das apostas
-    // (20:55/10:55), não o horário efetivo do sorteio. A sessão oficial
-    // ocorre às 21h em dias noturnos e às 11h aos domingos.
-    const scheduleTime = scheduledDrawTime(text, nextDate, id);
-    if (!scheduleTime) throw new Error(`Horário efetivo do próximo sorteio de ${source.name} não encontrado para a data oficial.`);
-    const nextDraw = new Date(`${year}-${month}-${day}T${scheduleTime}:00-03:00`);
-    if (Number.isNaN(nextDraw.getTime()) || nextDraw.getTime() <= Date.now()) {
-      throw new Error(`A data/horário do próximo sorteio de ${source.name} precisa ser atualizada.`);
-    }
-    // O concurso exibido no card pertence à modalidade alternativa
-    // (SP6..., SP5..., LTN...), não ao concurso da loteria oficial usada
-    // apenas para fornecer a extração e o calendário.
-    value.drawDate = nextDraw.toISOString();
-    value.drawTime = scheduleTime;
-    value.stale = false;
   }
   cache.set(id, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   return value;
