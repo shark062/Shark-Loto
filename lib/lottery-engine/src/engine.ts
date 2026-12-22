@@ -76,7 +76,7 @@ export function sanitizeDraws(rule: LotteryRule, draws: Draw[]): Draw[] {
     const nums = raw
       .map(Number)
       .filter((n) => Number.isInteger(n) && n >= min && n <= max);
-    const cleaned = allowRepeats ? [...nums].sort((a, b) => a - b) : [...new Set(nums)].sort((a, b) => a - b);
+    const cleaned = allowRepeats ? nums : [...new Set(nums)].sort((a, b) => a - b);
     if (cleaned.length === rule.drawCount) out.push(cleaned);
   }
   return out;
@@ -857,7 +857,7 @@ function buildSuggestedGames(
           }
           candidate.push(pick);
         }
-        candidate.sort((a, b) => a - b);
+        if (!allowRepeats) candidate.sort((a, b) => a - b);
       } else {
         candidate = weightedSample(pool, size, random);
       }
@@ -1228,15 +1228,16 @@ export function validateGame(
 ): { valid: boolean; issues: string[] } {
   const issues: string[] = [];
   const { min, max } = getUniverse(rule);
-  if (numbers.length !== rule.minNumbers) {
-    issues.push(`O jogo deve ter ${rule.minNumbers} dezenas (tem ${numbers.length}).`);
+  if (numbers.length < rule.minNumbers || numbers.length > rule.maxNumbers ||
+      (rule.id === "supersete" && numbers.length !== rule.minNumbers)) {
+    issues.push(`O tamanho do jogo deve respeitar ${rule.minNumbers} a ${rule.maxNumbers} dezenas (tem ${numbers.length}).`);
   }
   const outOfRange = numbers.filter((n) => !Number.isInteger(n) || n < min || n > max);
   if (outOfRange.length) issues.push(`Dezenas fora do universo ${min}–${max}: ${outOfRange.join(", ")}.`);
   if (rule.id !== "supersete" && new Set(numbers).size !== numbers.length) {
     issues.push("O jogo tem dezenas repetidas.");
   }
-  if (analysis && analysis.drawsAnalyzed >= 2 && numbers.length === rule.minNumbers) {
+  if (rule.id !== "supersete" && analysis && analysis.drawsAnalyzed >= 2 && numbers.length === rule.minNumbers) {
     // O jogo pode ter tamanho diferente do sorteio (ex.: Lotomania: jogo de
     // 50 dezenas, sorteio de 20). Escala as faixas observadas pelo tamanho.
     const scale = numbers.length / rule.drawCount;
