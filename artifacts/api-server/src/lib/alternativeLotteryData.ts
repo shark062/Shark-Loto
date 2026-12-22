@@ -117,10 +117,10 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
     "\\b(" + source.contestPrefix + "\\d+[A-Z]?)\\s+(\\d{2}/\\d{2}/\\d{4})\\s+(\\d{2}:\\d{2}:\\d{2})",
     "i",
   );
+  // A tabela de cotação pode continuar válida mesmo quando a página
+  // comercial não publica temporariamente o próximo concurso. A ausência
+  // desse metadado não deve bloquear as informações de prêmio.
   const contest = contestPattern.exec(text);
-  if (!contest) {
-    throw new Error(`A fonte não apresentou o próximo concurso de ${source.name}.`);
-  }
 
   const maxPrizeMatch = /Prêmio máximo[^.]{0,100}?R\$\s*([0-9.]+(?:,[0-9]{2})?)/i.exec(text);
   const maxPrize = maxPrizeMatch ? parseMoney(maxPrizeMatch[1]) : 0;
@@ -142,15 +142,18 @@ function extractInfo(html: string, lotteryId: AlternativeLotteryId): Alternative
   const minBetMatch = /APOSTAS?\s+A PARTIR DE\s+R\$\s*([0-9.,]+)/i.exec(text);
   const minBet = minBetMatch ? parseMoney(minBetMatch[1]) : null;
   const rulesMatch = /Escolha de\s*(\d+)\s*a\s*(\d+)\s*números\s*\(de\s*0?1\s*até\s*(\d+)\)/i.exec(text);
-  const scheduleTime = scheduledDrawTime(text, contest[2], lotteryId);
-  if (!scheduleTime) throw new Error(`Horário efetivo do sorteio de ${source.name} não encontrado na descrição da plataforma.`);
-  const drawDate = parseContestDate(contest[2], `${scheduleTime}:00`);
+  const scheduleTime = contest ? scheduledDrawTime(text, contest[2], lotteryId) : null;
+  if (contest && !scheduleTime) {
+    throw new Error(`Horário efetivo do sorteio de ${source.name} não encontrado na descrição da plataforma.`);
+  }
+  const drawDate = contest && scheduleTime ? parseContestDate(contest[2], `${scheduleTime}:00`) : null;
   const stale = !drawDate || new Date(drawDate).getTime() <= Date.now();
 
   return {
     lotteryId,
     displayName: source.name,
-    contestNumber: contest[1].toUpperCase(),
+    // Não inferir o ID da modalidade alternativa pelo concurso da Caixa.
+    contestNumber: contest?.[1].toUpperCase() ?? "",
     drawDate: stale ? null : drawDate,
     drawTime: scheduleTime,
     prizeDisplay: `Até ${formatBRL(maxPrize)}`,
