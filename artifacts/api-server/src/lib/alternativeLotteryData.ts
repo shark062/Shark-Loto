@@ -107,7 +107,7 @@ function scheduledDrawTime(text: string, date: string, lotteryId?: AlternativeLo
   return null;
 }
 
-function extractInfo(html: string, lotteryId: AlternativeLotteryId): AlternativeDrawInfo {
+export function extractInfo(html: string, lotteryId: AlternativeLotteryId): AlternativeDrawInfo {
   const source = SOURCES[lotteryId];
   const text = decodeText(html);
 
