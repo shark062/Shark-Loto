@@ -59,8 +59,8 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: ENABLE_COVERAGE_ENGINE
-        value: "false"
+        value: "true"
       - key: COVERAGE_ENGINE_MODALITIES
-        value: ""
+        value: "lotofacil"
       - key: COVERAGE_ENGINE_FALLBACK
         value: "true"
